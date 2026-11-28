@@ -60,9 +60,9 @@ const fallbackApi = {
   async updateGameStatus() { return null },
   async openExternal(url) { window.open(url, '_blank'); return { success: true } },
   window: { minimize() {}, maximize() {}, close() {}, async captureScreen() { return { success: true } }, async captureRect() { return { success: true, dataUrl: '' } }, async saveBragCollage() { return { success: true } }, async openCapturesFolder() { return { success: true } }, async openPicturesFolder() { return { success: true } } },
-  database: { async seedCheck() { return { seeded: false, count: 0 } }, async getGames() { return [] }, async getLibraryStats() { return { totalGames: 0, installedGames: 0, utilityTools: 0, installedUtilities: 0, visibleGames: 0, visibleInstalledGames: 0, dlcGames: 0, installedDlc: 0, hiddenGames: 0, hiddenInstalledGames: 0, hiddenDlc: 0, hiddenInstalledDlc: 0, readyToInstallCount: 0, artworkCovered: 0, missingArtwork: 0, totalStorageGb: 0, platformBreakdown: [] } }, async getLibrarySettings() { return { autoHideSupportEntries: true, customScanFolders: [], steamGridDbApiKey: '', preferAnimatedArtwork: false, preferAnimatedCovers: false, overlayShortcut: 'CommandOrControl+Shift+Space', fpsShortcut: 'CommandOrControl+Shift+F', searchShortcut: 'CommandOrControl+F', fpsEnabled: false, fpsPosition: 'top-right', fpsOpacity: 80, fpsStyle: 'minimalist-pill' } }, async getActivityLog() { return [] }, async getLibraryHealth() { return { totalGames: 0, installedGames: 0, lastBackupTimestamp: null, lastBackupPath: null, lastScanTimestamp: null, backupsDirectory: null } }, async backupNow() { return { ok: true, backupPath: '' } }, async listBackups() { return { directory: 'UserData/backups', backups: [] } }, async openBackupsFolder() { return { success: true } }, async chooseBackupFile() { return null }, async restoreBackup() { return { success: true } }, async setLibrarySettings() { return { autoHideSupportEntries: true, customScanFolders: [], steamGridDbApiKey: '', preferAnimatedArtwork: false, preferAnimatedCovers: false, overlayShortcut: 'CommandOrControl+Shift+Space', fpsShortcut: 'CommandOrControl+Shift+F', searchShortcut: 'CommandOrControl+F', fpsEnabled: false, fpsPosition: 'top-right', fpsOpacity: 80, fpsStyle: 'minimalist-pill' } }, async setGameHidden() { return null }, async updateGameStatus() { return null }, async updateGameMetadata() { return null }, async deleteGames() { return null }, async bulkUpdateGames() { return null }, async bulkMoveGameCategory() { return null }, async bulkSetGameHidden() { return null }, async moveGameCategory() { return null }, async exportCsv() { return null }, async exportSelectedCsv() { return null }, async purgeLibrary() { return { deletedGames: 0 } }, async backupArtworkCache() { return null }, async restoreArtworkCache() { return null }, onUpdated() { return () => {} } },
+  database: { async seedCheck() { return { seeded: false, count: 0 } }, async getGames() { return [] }, async getLibraryStats() { return { totalGames: 0, installedGames: 0, utilityTools: 0, installedUtilities: 0, visibleGames: 0, visibleInstalledGames: 0, dlcGames: 0, installedDlc: 0, hiddenGames: 0, hiddenInstalledGames: 0, hiddenDlc: 0, hiddenInstalledDlc: 0, readyToInstallCount: 0, artworkCovered: 0, missingArtwork: 0, totalStorageGb: 0, platformBreakdown: [] } }, async getLibrarySettings() { return { autoHideSupportEntries: true, customScanFolders: [], steamGridDbApiKey: '', preferAnimatedArtwork: false, preferAnimatedCovers: false, overlayShortcut: 'CommandOrControl+Shift+Space', fpsShortcut: 'CommandOrControl+Shift+F', searchShortcut: 'CommandOrControl+F', fpsEnabled: false, fpsPosition: 'top-right', fpsOpacity: 80, fpsStyle: 'minimalist-pill' } }, async getActivityLog() { return [] }, async getLibraryHealth() { return { totalGames: 0, installedGames: 0, lastBackupTimestamp: null, lastBackupPath: null, lastScanTimestamp: null, backupsDirectory: null } }, async backupNow() { return { ok: true, backupPath: '' } }, async listBackups() { return { directory: 'UserData/backups', backups: [] } }, async openBackupsFolder() { return { success: true } }, async openArchivedSavesFolder() { return { success: true } }, async chooseBackupFile() { return null }, async restoreBackup() { return { success: true } }, async setLibrarySettings() { return { autoHideSupportEntries: true, customScanFolders: [], steamGridDbApiKey: '', preferAnimatedArtwork: false, preferAnimatedCovers: false, overlayShortcut: 'CommandOrControl+Shift+Space', fpsShortcut: 'CommandOrControl+Shift+F', searchShortcut: 'CommandOrControl+F', fpsEnabled: false, fpsPosition: 'top-right', fpsOpacity: 80, fpsStyle: 'minimalist-pill' } }, async setGameHidden() { return null }, async updateGameStatus() { return null }, async updateGameMetadata() { return null }, async deleteGames() { return null }, async bulkUpdateGames() { return null }, async bulkMoveGameCategory() { return null }, async bulkSetGameHidden() { return null }, async moveGameCategory() { return null }, async exportCsv() { return null }, async exportSelectedCsv() { return null }, async purgeLibrary() { return { deletedGames: 0 } }, async backupArtworkCache() { return null }, async restoreArtworkCache() { return null }, onUpdated() { return () => {} } },
   scanner: { async scanAll() { return {} }, async chooseFolder() { return null }, async chooseImportFile() { return null }, async importFile() { return {} }, async importBuffer() { return {} }, onProgress() { return () => {} } },
-  games: { async openUri() {}, async getMedia() { return { success: false, screenshots: [], movies: [] } }, async changeArtwork() { return null }, async refetchArtwork() { return null }, async refetchSelectedArtwork() { return null }, async chooseAndSaveArtwork() { return null }, async chooseExecutable() { return null }, async launchExecutable() { return null }, async addCustomGame() { return null }, async openInstallFolder() { return true }, async triggerUninstallCopy() { return {} }, async markSourceUninstalled() { return {} }, async updateModProfile() { return true } },
+  games: { async openUri() {}, async getMedia() { return { success: false, screenshots: [], movies: [] } }, async changeArtwork() { return null }, async refetchArtwork() { return null }, async refetchSelectedArtwork() { return null }, async chooseAndSaveArtwork() { return null }, async chooseExecutable() { return null }, async launchExecutable() { return null }, async addCustomGame() { return null }, async openInstallFolder() { return true }, async triggerUninstallCopy() { return {} }, async getUninstallInfo() { return null }, async uninstall() { return {} }, async markSourceUninstalled() { return {} }, async updateModProfile() { return true } },
   roulette: { async pick() { return null } },
   scraper: { async isSyncing() { return false }, async fetchMissingArt() { return { candidates: 0, matched: 0, covers: 0, heroes: 0 } }, async runBulkArtworkSync() { return { candidates: 0, updated: 0, matched: 0, skipped: 0, failed: 0 } }, async cancelSync() { return { cancelled: false } }, async syncMetadataAndArt() { return { candidates: 0, fastTracked: 0, updated: 0, metadataUpdated: 0, heroesUpdated: 0, matched: 0, skipped: 0, failed: 0 } }, async syncMetadata() { return { candidates: 0, metadataUpdated: 0, heroesUpdated: 0, matched: 0, skipped: 0, failed: 0 } }, async generateAutomaticFallbacks() { return { candidates: 0, fallbackCovers: 0, fallbackHeroes: 0, steamAssets: 0 } }, async testIgdb() { return { success: false, error: 'Unavailable' } }, async fetchGameMetadata() { return null }, async backupCache() { return null }, async restoreCache() { return null }, onProgress() { return () => {} }, onUpdated() { return () => {} }, async chooseOverride() { return null } },
   steam: { async getFamilyLocks() { return {} }, onFamilyLocksUpdated() { return () => {} } },
@@ -4585,6 +4585,10 @@ function HeroView({
   const familyLock = useMemo(() => getFamilyLockForGame(activeGame, familyLocks), [activeGame, familyLocks])
   const duplicateInfo = useMemo(() => analyzeDuplicateInstalls(activeGame), [activeGame])
   const [dupNoticeMsg, setDupNoticeMsg] = useState('')
+  const [uninstallModalOpen, setUninstallModalOpen] = useState(false)
+  const [uninstallInfo, setUninstallInfo] = useState(null)
+  const [uninstallBusy, setUninstallBusy] = useState(false)
+  const [keepSaveBackups, setKeepSaveBackups] = useState(true)
   const [internalActiveTab, setInternalActiveTab] = useState('overview')
   const activeTab = dossierActiveTab !== undefined ? dossierActiveTab : internalActiveTab
   const setActiveTab = useCallback((tab) => {
@@ -5160,6 +5164,15 @@ function HeroView({
               </div>
             )}
 
+            {!duplicateInfo && dupNoticeMsg && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '8px 12px', marginBottom: 12, borderRadius: 10, border: '1px solid rgba(245, 158, 11, 0.35)', background: 'rgba(245, 158, 11, 0.1)', fontSize: 12.5 }}>
+                <span>{dupNoticeMsg}</span>
+                <button type="button" className="icon-button" onClick={() => setDupNoticeMsg('')} title="Dismiss">
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+
             {/* Launch Trigger */}
             <div className="hero-cta-row">
               <div className="hero-action-anchor" ref={launchMenuRef} style={launchMenuOpen ? { zIndex: 100 } : undefined}>
@@ -5284,20 +5297,45 @@ function HeroView({
                     })}
 
                     {activeGame.executable_path ? (
-                      <button
-                        type="button"
-                        className="hero-menu-item"
-                        onClick={() => {
-                          setLaunchMenuOpen(false)
-                          api.games.launchExecutable(activeGame.executable_path, activeGame.launch_arguments || '', {
-                            gameId: activeGame.id,
-                            title: activeGame.canonical_title,
-                          })
-                        }}
-                      >
-                        <FolderOpen size={14} />
-                        <span>Launch Executable (.exe)</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className="hero-menu-item"
+                          onClick={async () => {
+                            setLaunchMenuOpen(false)
+                            try {
+                              await api.games.launchExecutable(activeGame.executable_path, activeGame.launch_arguments || '', {
+                                gameId: activeGame.id,
+                                title: activeGame.canonical_title,
+                              })
+                            } catch (err) {
+                              setDupNoticeMsg(err?.message || 'Could not launch executable.')
+                            }
+                          }}
+                        >
+                          <FolderOpen size={14} />
+                          <span>Launch Executable (.exe)</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="hero-menu-item"
+                          onClick={async () => {
+                            setLaunchMenuOpen(false)
+                            try {
+                              await api.games.launchExecutable(activeGame.executable_path, activeGame.launch_arguments || '', {
+                                gameId: activeGame.id,
+                                title: activeGame.canonical_title,
+                                asAdmin: true,
+                              })
+                            } catch (err) {
+                              setDupNoticeMsg(err?.message || 'Administrator access is required to launch this game.')
+                            }
+                          }}
+                        >
+                          <ShieldCheck size={14} />
+                          <span>Run as Administrator</span>
+                        </button>
+                      </>
                     ) : null}
 
                     <div className="hero-menu-divider" />
@@ -5565,6 +5603,35 @@ function HeroView({
 
                     <div className="hero-menu-divider" />
 
+                    {activeGame.is_installed && (
+                      <button
+                        type="button"
+                        className="hero-menu-item hero-menu-danger"
+                        onClick={async () => {
+                          setMoreMenuOpen(false)
+                          try {
+                            const info = await api.games?.getUninstallInfo?.(activeGame.id)
+                            setUninstallInfo(info || {
+                              gameId: activeGame.id,
+                              title: activeGame.canonical_title,
+                              storeName: activeGame.store_name || 'Standalone',
+                              installPath: activeGame.install_path || null,
+                              installSizeBytes: activeGame.install_size_bytes || 0,
+                              saveBackupsCount: 0,
+                              isStandaloneOnly: true,
+                            })
+                            setKeepSaveBackups(true)
+                            setUninstallModalOpen(true)
+                          } catch (err) {
+                            setDupNoticeMsg(err?.message || 'Could not inspect uninstall options.')
+                          }
+                        }}
+                      >
+                        <Trash2 size={14} />
+                        <span>Uninstall Game...</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       className="hero-menu-item hero-menu-danger"
@@ -5580,6 +5647,150 @@ function HeroView({
                 )}
               </div>
             </div>
+
+            {uninstallModalOpen && uninstallInfo && (
+              <div className="modal-backdrop" style={{ zIndex: 1200 }} onClick={() => !uninstallBusy && setUninstallModalOpen(false)}>
+                <div className="modal-card" style={{ maxWidth: 460, padding: '22px' }} onClick={(e) => e.stopPropagation()}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                    <strong style={{ fontSize: 16 }}>Uninstall {uninstallInfo.title}</strong>
+                    <button type="button" className="icon-button" disabled={uninstallBusy} onClick={() => setUninstallModalOpen(false)}>
+                      <X size={16} />
+                    </button>
+                  </div>
+                  <p style={{ fontSize: 13, opacity: 0.85, marginBottom: 12 }}>
+                    Store: <strong>{uninstallInfo.storeName}</strong>
+                    {uninstallInfo.installSizeBytes > 0 ? ` · ${formatBytes(uninstallInfo.installSizeBytes)}` : ''}
+                  </p>
+                  {uninstallInfo.installPath ? (
+                    <div style={{ fontSize: 12, fontFamily: 'monospace', padding: '8px 10px', borderRadius: 8, background: 'rgba(255,255,255,0.05)', marginBottom: 12, wordBreak: 'break-all' }}>
+                      {uninstallInfo.installPath}
+                    </div>
+                  ) : null}
+                  {uninstallInfo.saveBackupsCount > 0 ? (
+                    <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12.5, marginBottom: 14, cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={keepSaveBackups}
+                        onChange={(e) => setKeepSaveBackups(e.target.checked)}
+                        style={{ marginTop: 2 }}
+                      />
+                      <span>
+                        Keep {uninstallInfo.saveBackupsCount} save-game backup{uninstallInfo.saveBackupsCount === 1 ? '' : 's'} in Logpile&apos;s <code>archived_saves</code> folder (uncheck to delete with game)
+                      </span>
+                    </label>
+                  ) : null}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
+                    <button type="button" className="outline-button small-button" disabled={uninstallBusy} onClick={() => setUninstallModalOpen(false)}>
+                      Cancel
+                    </button>
+                    {uninstallInfo.steamAppId && (
+                      <button
+                        type="button"
+                        className="primary-button small-button"
+                        disabled={uninstallBusy}
+                        onClick={async () => {
+                          setUninstallBusy(true)
+                          try {
+                            const res = await api.games.uninstall({ gameId: uninstallInfo.gameId, mode: 'steam', keepSaveBackups })
+                            if (res?.message) setDupNoticeMsg(res.message)
+                            setUninstallModalOpen(false)
+                          } catch (err) {
+                            setDupNoticeMsg(err?.message || 'Steam uninstall failed.')
+                          } finally {
+                            setUninstallBusy(false)
+                          }
+                        }}
+                      >
+                        Uninstall via Steam
+                      </button>
+                    )}
+                    {uninstallInfo.hasNativeUninstaller && !uninstallInfo.steamAppId && (
+                      <button
+                        type="button"
+                        className="primary-button small-button"
+                        disabled={uninstallBusy}
+                        onClick={async () => {
+                          setUninstallBusy(true)
+                          try {
+                            const res = await api.games.uninstall({ gameId: uninstallInfo.gameId, mode: 'native', keepSaveBackups })
+                            if (res?.message) setDupNoticeMsg(res.message)
+                            setUninstallModalOpen(false)
+                          } catch (err) {
+                            setDupNoticeMsg(err?.message || 'Could not start uninstaller.')
+                          } finally {
+                            setUninstallBusy(false)
+                          }
+                        }}
+                      >
+                        Run Uninstaller
+                      </button>
+                    )}
+                    {uninstallInfo.canDeleteFolder && !uninstallInfo.steamAppId && (
+                      <button
+                        type="button"
+                        className="outline-button small-button"
+                        style={{ borderColor: 'rgba(248, 113, 113, 0.5)', color: '#f87171' }}
+                        disabled={uninstallBusy}
+                        onClick={async () => {
+                          setUninstallBusy(true)
+                          try {
+                            const res = await api.games.uninstall({ gameId: uninstallInfo.gameId, mode: 'delete-folder', keepSaveBackups })
+                            if (res?.message) setDupNoticeMsg(res.message)
+                            setUninstallModalOpen(false)
+                          } catch (err) {
+                            setDupNoticeMsg(err?.message || 'Could not delete folder.')
+                          } finally {
+                            setUninstallBusy(false)
+                          }
+                        }}
+                      >
+                        Delete Folder &amp; Remove
+                      </button>
+                    )}
+                    {!uninstallInfo.steamAppId && !uninstallInfo.hasNativeUninstaller && !uninstallInfo.canDeleteFolder && !uninstallInfo.isStandaloneOnly && (
+                      <button
+                        type="button"
+                        className="primary-button small-button"
+                        disabled={uninstallBusy}
+                        onClick={async () => {
+                          setUninstallBusy(true)
+                          try {
+                            const res = await api.games.uninstall({ gameId: uninstallInfo.gameId, mode: 'windows-apps', keepSaveBackups })
+                            if (res?.message) setDupNoticeMsg(res.message)
+                            setUninstallModalOpen(false)
+                          } catch (err) {
+                            setDupNoticeMsg(err?.message || 'Could not open Windows Apps.')
+                          } finally {
+                            setUninstallBusy(false)
+                          }
+                        }}
+                      >
+                        Open Windows Apps
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="outline-button small-button"
+                      disabled={uninstallBusy}
+                      onClick={async () => {
+                        setUninstallBusy(true)
+                        try {
+                          const res = await api.games.uninstall({ gameId: uninstallInfo.gameId, mode: 'remove-entry', keepSaveBackups })
+                          if (res?.message) setDupNoticeMsg(res.message)
+                          setUninstallModalOpen(false)
+                        } catch (err) {
+                          setDupNoticeMsg(err?.message || 'Could not remove entry.')
+                        } finally {
+                          setUninstallBusy(false)
+                        }
+                      }}
+                    >
+                      Remove from Logpile
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Tactical / Broadcast Telemetry Rows Situated Cleanly Below Primary CTA */}
             {layoutTheme === 'competitive' && (
@@ -8154,12 +8365,27 @@ function App() {
       if (uri) { await api.games.openUri(uri, launchMeta); notify(variant.is_installed ? `Launching ${game.canonical_title}...` : `Opening install channel for ${game.canonical_title}...`); return }
       if (family === 'steam' && !validSteamAppId(launchSource, variant)) { await api.games.logLaunchAttempt?.({ storefront: 'Steam', id: launchSource?.platformGameId, idSource: launchSource?.idSource || 'unknown', uri: '', result: 'invalid-steam-appid' }); notify('Invalid Steam configuration / missing AppID', 'error'); return }
       if ((family === 'ea' || family === 'ubisoft') && !sourceHasRealId(launchSource, variant)) { await api.games.logLaunchAttempt?.({ storefront, id: launchSource?.platformGameId, idSource: launchSource?.idSource || 'title-fallback', uri: '', result: 'missing-storefront-id' }); notify(`No valid ${storefront} ID for this game — add manually or re-scan.`, 'warning'); return }
+      if (variant.is_installed && (variant.install_path || game.install_path) && api.games?.resolveAndLaunch) {
+        try {
+          const resolvedRes = await api.games.resolveAndLaunch(game.id)
+          if (resolvedRes?.launched) {
+            notify(`Launching ${game.canonical_title}...`)
+            return
+          }
+        } catch (resolveErr) {
+          notify(resolveErr?.message || 'Could not find or launch game executable.', 'error')
+          return
+        }
+      }
       await api.games.logLaunchAttempt?.({ storefront, id: launchSource?.platformGameId, idSource: launchSource?.idSource, uri: '', result: 'no-launcher-fallback' })
       throw new Error('No executable or launcher URI is mapped for this title.')
     } catch (error) {
       if (error?.message === 'Unsupported launcher protocol.') notify(`Unsupported launcher protocol for ${storefront}.`, 'error')
       else if (error?.message === 'OS rejected launcher URI.') notify('The operating system rejected the launcher request.', 'error')
-      else if (error?.message === 'No executable or launcher URI is mapped for this title.') notify(`No supported launcher is mapped for ${storefront}.`, 'error')
+      else if (error?.message === 'No executable or launcher URI is mapped for this title.') {
+        const isStandalone = /^(standalone|custom|custom-folder|repack)$/i.test(String(storefront || '').trim())
+        notify(isStandalone ? 'No game executable (.exe) is mapped yet — set it in Launch Options.' : `No supported launcher is mapped for ${storefront}.`, 'error')
+      }
     }
   }
 

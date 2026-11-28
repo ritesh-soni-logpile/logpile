@@ -31,11 +31,28 @@ const {
   relinkAllLocalArtwork,
   autoResolveMissingArtwork,
 } = require('./artworkService.cjs')
-const { emitProgress, clearRegistryCache } = require('./scanners/scannerUtils.cjs')
+const { reconcileAllScanners } = require('./reconcileService.cjs')
+const { consolidateDuplicateGames } = require('../../../electron/db.cjs')
+const { emitProgress, clearRegistryCache, setCachedInstallSizes } = require('./scanners/scannerUtils.cjs')
+
+function buildCachedSizeMap(db) {
+  const sizeMap = new Map()
+  if (!db || typeof db.prepare !== 'function') return sizeMap
+  try {
+    const rows = db.prepare("SELECT install_path, install_size_bytes FROM games WHERE is_installed = 1 AND install_path IS NOT NULL AND install_size_bytes > 0").all()
+    for (const r of rows) {
+      try {
+        sizeMap.set(require('node:path').normalize(r.install_path).toLowerCase(), Number(r.install_size_bytes))
+      } catch {}
+    }
+  } catch {}
+  return sizeMap
+}
 
 async function scanAll(db, onProgress, userDataPath) {
   const startedAt = Date.now()
   clearRegistryCache()
+  setCachedInstallSizes(buildCachedSizeMap(db))
   const results = []
   const scanners = [
     { source: 'steam', run: scanSteam },
@@ -108,25 +125,24 @@ async function scanAll(db, onProgress, userDataPath) {
     }
   }
 
+  // Reconcile uninstalled games across all non-Steam/non-Epic scanners (Steam & Epic reconcile inside their own scanners)
+  let reconciled = { demoted: 0, removed: 0, promoted: 0 }
+  try {
+    reconciled = await reconcileAllScanners(db, { scannerResults: results, userDataPath })
+    consolidateDuplicateGames(db)
+  } catch (err) {
+    console.error('[ScanService] Universal reconciliation error:', err)
+  } finally {
+    setCachedInstallSizes(null)
+  }
+
   // 1. Relink any artwork already present in local disk cache
   const localArtworkRelinked = userDataPath ? relinkAllLocalArtwork(db, userDataPath) : 0
 
-  // 2. Automatically resolve posters via Steam public store search or extract exe icons
-  let resolvedArtworkCount = 0
+  // 2. Resolve missing artwork asynchronously so scan completion doesn't block low-end PCs
+  const resolvedArtworkCount = 0
   if (userDataPath) {
-    emitProgress(onProgress, {
-      source: 'artwork',
-      phase: 'fetching',
-      current: 0,
-      total: 1,
-      message: 'Resolving posters and artwork for non-Steam titles...',
-    })
-    try {
-      const artResult = await autoResolveMissingArtwork(db, userDataPath, onProgress)
-      resolvedArtworkCount = artResult.updated
-    } catch (e) {
-      /* Fallback safely */
-    }
+    Promise.resolve().then(() => autoResolveMissingArtwork(db, userDataPath, onProgress)).catch(() => {})
   }
 
   const allRecords = results.flatMap((result) => result.records || [])
@@ -151,6 +167,7 @@ async function scanAll(db, onProgress, userDataPath) {
     multiPlatformDuplicates: totalMultiPlatformDuplicates,
     localArtworkRelinked,
     resolvedArtworkCount,
+    reconciled,
     elapsedMs: Date.now() - startedAt,
   }
 

@@ -22,7 +22,7 @@ const SKIP_SUBDIR_NAMES = new Set([
 function cleanFolderGameTitle(folderName) {
   return cleanGameTitle(
     String(folderName || '')
-      .replace(/\[[^\]]*(?:repack|fitgirl|dodi|elamigos|portable|gog|itch)[^\]]*\]/gi, '')
+      .replace(/\[[^\]]+\]/gi, '')
       .replace(/\((?:19\d\d|20\d\d|pc|windows|win64|x64|portable|gog)\)/gi, '')
       .replace(/\s+v\d+(?:\.\d+)+.*$/i, '')
       .replace(/[._]+/g, ' ')

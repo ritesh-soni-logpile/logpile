@@ -106,8 +106,11 @@ const {
   updateCheckpointNote,
   markSourceUninstalled,
 } = require('./db.cjs')
-const { scanAndImportGuides, startGuideWatcher } = require('../src/main/services/guideImporter.cjs')
+const { scanAndImportGuides, startGuideWatcher, stopGuideWatcher } = require('../src/main/services/guideImporter.cjs')
 const { scanAll, importFile, importBuffer } = require('../src/main/services/scanService.cjs')
+const { getGameUninstallInfo, executeGameUninstall, launchElevatedWindowsProcess } = require('../src/main/services/uninstallService.cjs')
+const { discoverSteamLibraries, scanSteam } = require('../src/main/services/scanners/steamScanner.cjs')
+const { mergeRecords } = require('../src/main/services/deduplicationService.cjs')
 const {
   fetchMissingArtwork,
   runBulkArtworkSync,
@@ -324,7 +327,12 @@ async function restoreDatabaseBackup(targetBackupPath, userDataPath) {
     console.warn('[Restore] Safety snapshot warning:', safetyErr?.message)
   }
 
+  let isRestoringDatabase = false
   // 2. Safely close live DB connection
+  isRestoringDatabase = true
+  try { stopGuideWatcher() } catch {}
+  try { stopSteamLibraryWatcher() } catch {}
+  try { stopSteamFamilyWatcher() } catch {}
   try {
     if (db && typeof db.close === 'function') {
       db.close()
@@ -1055,7 +1063,7 @@ function createOverlayWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
       spellcheck: true,
     },
   });
@@ -1238,9 +1246,21 @@ function createHudWindow() {
         preload: path.join(__dirname, 'preload.cjs'),
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: false,
+        sandbox: true,
         backgroundThrottling: false,
       },
+    });
+
+    hudWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    hudWindow.webContents.on('will-navigate', (event, navigationUrl) => {
+      try {
+        const parsed = new URL(navigationUrl);
+        if (parsed.protocol !== 'file:' && !navigationUrl.startsWith('http://127.0.0.1:5173')) {
+          event.preventDefault();
+        }
+      } catch {
+        event.preventDefault();
+      }
     });
 
     hudWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
@@ -1592,7 +1612,19 @@ function createInstallerWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
+    }
+  });
+
+  installerWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  installerWindow.webContents.on('will-navigate', (event, navigationUrl) => {
+    try {
+      const parsed = new URL(navigationUrl);
+      if (parsed.protocol !== 'file:' && !navigationUrl.startsWith('http://127.0.0.1:5173')) {
+        event.preventDefault();
+      }
+    } catch {
+      event.preventDefault();
     }
   });
 
@@ -1676,7 +1708,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
       spellcheck: true,
     },
   })
@@ -1902,7 +1934,7 @@ function registerIpc() {
   ipcMain.handle('system:getSpecs', () => getSystemSpecs())
   ipcMain.handle('system:getConnectedGamepads', () => getConnectedGamepads())
   ipcMain.handle('system:openExternal', async (_event, url) => {
-    if (typeof url === 'string' && /^https?:\/\//i.test(url.trim())) {
+    if (typeof url === 'string' && /^https:\/\//i.test(url.trim())) {
       try {
         await shell.openExternal(url.trim())
         return { success: true }
@@ -1910,7 +1942,7 @@ function registerIpc() {
         return { success: false, error: err.message }
       }
     }
-    return { success: false, error: 'Invalid URL' }
+    return { success: false, error: 'Only HTTPS URLs are permitted.' }
   })
   ipcMain.handle('system:checkPreLaunch', async () => {
     const freeBytes = os.freemem()
@@ -2742,9 +2774,10 @@ function registerIpc() {
       .replace(/[._-]/g, ' ')
       .replace(/\s*v\d+(\.\d+)*\s*/gi, '')
       .replace(/\s*build\s*\d+\s*/gi, '')
-      .replace(/\s*(repack|setup|patch|update|crack|fitgirl|dodi|portable)\s*/gi, '')
+      .replace(/\s*(setup|patch|update|portable|standalone)\s*/gi, '')
       .trim() || fileName
 
+    const { getDriveLetter } = require('../src/main/services/scanners/scannerUtils.cjs')
     const installPath = path.dirname(executablePath)
     const record = {
       canonicalTitle: cleanTitle,
@@ -2754,7 +2787,7 @@ function registerIpc() {
       installPath,
       isInstalled: 1,
       platform: 'custom',
-      driveLetter: path.parse(executablePath).root.replace(/[:\\/]/g, '').toUpperCase() || 'C',
+      driveLetter: getDriveLetter(executablePath) || 'C:',
     }
     const { mergeRecord } = require('../src/main/services/deduplicationService.cjs')
     const game = mergeRecord(db, record)
@@ -2873,26 +2906,106 @@ function registerIpc() {
       } catch {}
     }
 
+    const recordExeLaunch = () => {
+      maybeAutoUnloadEngine()
+      try {
+        const title = launchMeta?.title || path.basename(targetExe, '.exe')
+        logActivity(db, 'game_launch', gameId, {
+          title,
+          executablePath: targetExe,
+          method: launchMeta?.asAdmin ? 'executable-admin' : 'executable',
+        })
+        startTrackingGameSession(gameId, title, targetExe, null)
+      } catch (logErr) {
+        console.error('[ActivityLog] Failed to log executable launch:', logErr)
+      }
+    }
+
+    const launchWithUac = async () => {
+      try {
+        await launchElevatedWindowsProcess(targetExe, finalLaunchArguments)
+        recordExeLaunch()
+        return true
+      } catch (uacErr) {
+        throw new Error('Administrator access is required to launch this game. Please approve the Windows UAC prompt or run Logpile as administrator.')
+      }
+    }
+
+    if (launchMeta?.asAdmin) {
+      return await launchWithUac()
+    }
+
     const args = [...finalLaunchArguments.matchAll(/"([^"\\]*(?:\\.[^"\\]*)*)"|'([^']*)'|([^\s]+)/g)].map((match) => match[1] ?? match[2] ?? match[3]).filter(Boolean)
     return new Promise((resolve, reject) => {
       const child = spawn(targetExe, args, { cwd: path.dirname(targetExe), detached: true, stdio: 'ignore', windowsHide: false })
-      child.once('error', (error) => reject(new Error(error.message || 'The mapped executable could not be launched.')))
+      child.once('error', async (error) => {
+        const needsElevation = error?.code === 'EACCES' || error?.errno === -4092 || /\b740\b|elevation|requires elevation/i.test(String(error?.message || ''))
+        if (needsElevation) {
+          try {
+            await launchWithUac()
+            resolve(true)
+          } catch (uacErr) {
+            reject(uacErr)
+          }
+          return
+        }
+        reject(new Error(error.message || 'The mapped executable could not be launched.'))
+      })
+      child.once('spawn', () => {
+        child.unref()
+        recordExeLaunch()
+        resolve(true)
+      })
+    })
+  })
+
+  ipcMain.handle('game:resolveAndLaunch', async (_event, gameId) => {
+    if (!db || !gameId) throw new Error('Invalid game selection.')
+    const game = db.prepare('SELECT id, canonical_title, install_path, executable_path, launch_arguments FROM games WHERE id = ?').get(String(gameId))
+    if (!game) throw new Error('Game not found.')
+
+    let exePath = game.executable_path ? resolvePortablePath(game.executable_path) : null
+    if (!exePath || !fs.existsSync(exePath)) {
+      const installDir = game.install_path ? resolvePortablePath(game.install_path) : null
+      if (!installDir || !fs.existsSync(installDir)) {
+        throw new Error('Install folder could not be found on disk.')
+      }
+      const { resolveGameExecutable } = require('../src/main/services/scanners/scannerUtils.cjs')
+      exePath = resolveGameExecutable(installDir, game.canonical_title, { maxDepth: 3 })
+      if (!exePath || !fs.existsSync(exePath)) {
+        throw new Error('No game executable (.exe) could be found inside the install folder.')
+      }
+      const storedExe = toPortablePath(exePath)
+      db.prepare('UPDATE games SET executable_path = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(storedExe, game.id)
+      db.prepare("UPDATE game_sources SET executable_path = ? WHERE game_id = ? AND is_installed = 1 AND (executable_path IS NULL OR TRIM(executable_path) = '')").run(storedExe, game.id)
+      mainWindow?.webContents.send('library:updated', { type: 'executable-resolved', gameId: game.id })
+    }
+
+    const rawArgs = String(game.launch_arguments || '')
+    const args = [...rawArgs.matchAll(/"([^"\\]*(?:\\.[^"\\]*)*)"|'([^']*)'|([^\s]+)/g)].map((m) => m[1] ?? m[2] ?? m[3]).filter(Boolean)
+    return new Promise((resolve, reject) => {
+      const child = spawn(exePath, args, { cwd: path.dirname(exePath), detached: true, stdio: 'ignore', windowsHide: false })
+      child.once('error', async (error) => {
+        const needsElevation = error?.code === 'EACCES' || error?.errno === -4092 || /\b740\b|elevation|requires elevation/i.test(String(error?.message || ''))
+        if (needsElevation) {
+          try {
+            await launchElevatedWindowsProcess(exePath, rawArgs)
+            resolve({ launched: true, executablePath: exePath })
+          } catch {
+            reject(new Error('Administrator access is required to launch this game. Please approve the Windows UAC prompt.'))
+          }
+          return
+        }
+        reject(new Error(error.message || 'Could not launch game executable.'))
+      })
       child.once('spawn', () => {
         child.unref()
         maybeAutoUnloadEngine()
         try {
-          const gameId = launchMeta?.gameId || (Number.isInteger(launchMeta?.id) ? launchMeta.id : null)
-          const title = launchMeta?.title || path.basename(targetExe, '.exe')
-          logActivity(db, 'game_launch', gameId, {
-            title,
-            executablePath: targetExe,
-            method: 'executable'
-          })
-          startTrackingGameSession(gameId, title, targetExe, null)
-        } catch (logErr) {
-          console.error('[ActivityLog] Failed to log executable launch:', logErr)
-        }
-        resolve(true)
+          logActivity(db, 'game_launch', game.id, { title: game.canonical_title, executablePath: exePath, method: 'executable-auto' })
+          startTrackingGameSession(game.id, game.canonical_title, exePath, null)
+        } catch {}
+        resolve({ launched: true, executablePath: exePath })
       })
     })
   })
@@ -2952,6 +3065,11 @@ function registerIpc() {
     if (!resolved || !fs.existsSync(resolved)) {
       throw new Error('Install folder no longer exists on disk.')
     }
+    const stat = fs.statSync(resolved)
+    if (!stat.isDirectory()) {
+      shell.showItemInFolder(resolved)
+      return true
+    }
     const err = await shell.openPath(resolved)
     if (err) throw new Error(err)
     return true
@@ -2964,6 +3082,20 @@ function registerIpc() {
       await shell.openExternal(`steam://uninstall/${id}`)
       return { method: 'steam-uri', message: 'Opened Steam uninstall prompt.' }
     }
+    if (copy?.gameId && db) {
+      try {
+        const info = getGameUninstallInfo(db, copy.gameId)
+        if (info.hasNativeUninstaller) {
+          return await executeGameUninstall(db, {
+            gameId: copy.gameId,
+            mode: 'native',
+            keepSaveBackups: true,
+            userDataPath: app.getPath('userData'),
+            onReconciled: () => mainWindow?.webContents.send('library:updated', { type: 'game-uninstalled', gameId: copy.gameId }),
+          })
+        }
+      } catch {}
+    }
     await shell.openExternal('ms-settings:appsfeatures')
     return { method: 'windows-apps', message: 'Opened Windows Installed Apps. Uninstall the duplicate copy there, then click Rescan.' }
   })
@@ -2972,6 +3104,27 @@ function registerIpc() {
     const res = markSourceUninstalled(db, payload)
     mainWindow?.webContents.send('library:updated', { type: 'source-uninstalled', gameId: payload?.gameId })
     return res
+  })
+
+  ipcMain.handle('game:getUninstallInfo', async (_event, gameId) => {
+    return getGameUninstallInfo(db, gameId)
+  })
+
+  ipcMain.handle('game:uninstall', async (_event, payload = {}) => {
+    return await executeGameUninstall(db, {
+      ...payload,
+      userDataPath: app.getPath('userData'),
+      onReconciled: () => {
+        mainWindow?.webContents.send('library:updated', { type: 'game-uninstalled', gameId: payload?.gameId })
+      },
+    })
+  })
+
+  ipcMain.handle('db:openArchivedSavesFolder', async () => {
+    const dir = path.join(app.getPath('userData'), 'archived_saves')
+    fs.mkdirSync(dir, { recursive: true })
+    await shell.openPath(dir)
+    return { success: true, path: dir }
   })
 
   ipcMain.handle('captures:getForGame', async (_event, gameId) => {
@@ -3079,8 +3232,8 @@ function registerIpc() {
   });
 
   ipcMain.handle('overlay:openUrl', (_event, url) => {
-    if (typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'))) {
-      shell.openExternal(url);
+    if (typeof url === 'string' && /^https:\/\//i.test(url.trim())) {
+      shell.openExternal(url.trim());
       if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.hide();
     }
   });
@@ -3700,17 +3853,29 @@ function registerIpc() {
         }
 
         sendProgress(90, 'Registering Windows application entry...')
-        const { execSync } = require('node:child_process')
+        const { execFileSync } = require('node:child_process')
         try {
           const regBase = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\com.logpile.app'
-          execSync(`reg add "${regBase}" /v DisplayName /d "Logpile" /f && reg add "${regBase}" /v DisplayVersion /d "${app.getVersion()}" /f && reg add "${regBase}" /v Publisher /d "Corporate Introvert Gamer" /f && reg add "${regBase}" /v InstallLocation /d "${targetPath}" /f && reg add "${regBase}" /v DisplayIcon /d "${targetPath}\\Logpile.exe,0" /f`, { stdio: 'ignore' })
+          const regEntries = [
+            ['DisplayName', 'Logpile'],
+            ['DisplayVersion', String(app.getVersion())],
+            ['Publisher', 'Corporate Introvert Gamer'],
+            ['InstallLocation', String(targetPath)],
+            ['DisplayIcon', `${targetPath}\\Logpile.exe,0`],
+          ]
+          for (const [name, value] of regEntries) {
+            execFileSync('reg.exe', ['add', regBase, '/v', name, '/d', value, '/f'], { windowsHide: true, stdio: 'ignore' })
+          }
         } catch (regErr) {
           console.warn('[Installer] Registry note:', regErr?.message)
         }
 
         sendProgress(96, 'Configuring performance telemetry access...')
         try {
-          execSync(`net localgroup "Performance Log Users" "${process.env.USERNAME}" /add`, { stdio: 'ignore' })
+          const username = String(process.env.USERNAME || '').trim()
+          if (username) {
+            execFileSync('net.exe', ['localgroup', 'Performance Log Users', username, '/add'], { windowsHide: true, stdio: 'ignore' })
+          }
         } catch {}
       }
 
@@ -3934,6 +4099,46 @@ app.whenReady().then(() => {
     console.warn('[Guides] Initial scan notice:', gErr?.message)
   }
 
+  // Lightweight Steam steamapps watcher for automatic Steam Move / install / uninstall sync
+  try {
+    let steamSyncTimer = null
+    let steamSyncRunning = false
+    const triggerQuickSteamSync = () => {
+      if (steamSyncTimer) clearTimeout(steamSyncTimer)
+      steamSyncTimer = setTimeout(async () => {
+        if (steamSyncRunning || !db || !db.open) return
+        steamSyncRunning = true
+        try {
+          const res = await scanSteam(null, db)
+          if (res?.records?.length) {
+            await mergeRecords(db, res.records)
+          }
+          mainWindow?.webContents.send('library:updated', { type: 'steam-sync', source: 'steam-watcher' })
+        } catch (err) {
+          console.warn('[SteamWatcher] Quick sync notice:', err?.message)
+        } finally {
+          steamSyncRunning = false
+        }
+      }, 1200)
+    }
+
+    discoverSteamLibraries().then((libs) => {
+      for (const lib of libs) {
+        const steamAppsDir = path.join(lib, 'steamapps')
+        try {
+          if (!fs.existsSync(steamAppsDir)) continue
+          const watcher = fs.watch(steamAppsDir, (_eventType, filename) => {
+            if (!filename || /^appmanifest_\d+\.acf$/i.test(filename) || /^libraryfolders\.vdf$/i.test(filename)) {
+              triggerQuickSteamSync()
+            }
+          })
+          watcher.on('error', () => {})
+          steamWatchers.push(watcher)
+        } catch {}
+      }
+    }).catch(() => {})
+  } catch {}
+
   createWindow()
   createOverlayWindow()
   try {
@@ -3961,14 +4166,27 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
+let steamWatchers = []
+function stopSteamLibraryWatcher() {
+  for (const w of steamWatchers) {
+    try { w.close() } catch {}
+  }
+  steamWatchers = []
+}
+
 app.on('before-quit', () => {
   app.isQuitting = true
   if (hudMonitorTimer) clearInterval(hudMonitorTimer);
+  try { stopPresentMon() } catch {}
   stopHwInfoReader();
   try { globalShortcut.unregisterAll() } catch {}
   try { stopSteamFamilyWatcher() } catch {}
+  try { stopGuideWatcher() } catch {}
+  try { stopSteamLibraryWatcher() } catch {}
   try { voiceService.stop() } catch {}
   flushAllActiveSessions()
   unloadEngine()
-  if (db) db.close()
+  if (db) {
+    try { db.close() } catch {}
+  }
 })

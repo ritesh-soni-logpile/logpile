@@ -1,6 +1,6 @@
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
-const { readRegistryValue, fileExists, getDriveLetter, emitProgress, unique, fs } = require('./scannerUtils.cjs')
+const { readRegistryValue, fileExists, getDriveLetter, emitProgress, unique, fs, getCachedInstallSize } = require('./scannerUtils.cjs')
 
 const REGISTRY_ROOTS = [
   'HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\GOG.com\\Games',
@@ -115,18 +115,24 @@ function scanGog(onProgress) {
   return { source: 'gog', records }
 }
 
-function directorySize(directory) {
+function directorySize(directory, maxFiles = 25000) {
+  const cached = getCachedInstallSize(directory)
+  if (cached !== null) return cached
   let total = 0
+  let seen = 0
   const stack = [directory]
-  while (stack.length) {
+  while (stack.length && seen < maxFiles) {
     const current = stack.pop()
     let entries = []
     try { entries = fs.readdirSync(current, { withFileTypes: true }) } catch { continue }
     for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue
       const entryPath = path.join(current, entry.name)
       if (entry.isDirectory()) stack.push(entryPath)
       else {
+        seen += 1
         try { total += fs.statSync(entryPath).size } catch { /* Ignore transient files. */ }
+        if (seen >= maxFiles) break
       }
     }
   }

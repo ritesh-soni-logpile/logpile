@@ -6,6 +6,22 @@ const { execFileSync } = require('node:child_process')
 let _uninstallCache = null
 let _uninstallCacheAt = 0
 const UNINSTALL_CACHE_TTL_MS = 10000
+let _cachedInstallSizes = null
+
+function setCachedInstallSizes(sizeMap) {
+  _cachedInstallSizes = sizeMap instanceof Map ? sizeMap : null
+}
+
+function getCachedInstallSize(directory) {
+  if (!_cachedInstallSizes || !directory) return null
+  try {
+    const norm = path.normalize(String(directory)).toLowerCase()
+    const cached = _cachedInstallSizes.get(norm)
+    return typeof cached === 'number' && cached > 0 ? cached : null
+  } catch {
+    return null
+  }
+}
 
 function clearRegistryCache() {
   _uninstallCache = null
@@ -86,7 +102,7 @@ function parseRegistryTreeOutput(output) {
     for (let i = 1; i < lines.length; i++) {
       const match = lines[i].match(/^([^\s]+(?:\s+[^\s]+)*?)\s+REG_[A-Z0-9_]+\s*(.*)$/i)
       if (match) {
-        item[match[1].trim()] = match[2] ? match[2].trim() : ''
+        item[match[1].trim()] = match[2] ? match[2].trim().replace(/\uFFFD/g, '') : ''
       }
     }
     entries.push(item)
@@ -193,6 +209,8 @@ function isOtherStoreInstallPath(installPath) {
 
 function directorySizeSafe(directory, maxFiles = 25000) {
   if (!directory || !fileExists(directory)) return 0
+  const cached = getCachedInstallSize(directory)
+  if (cached !== null) return cached
   let total = 0
   let seen = 0
   const stack = [directory]
@@ -378,6 +396,8 @@ module.exports = {
   parseRegistryTreeOutput,
   queryRegistryTree,
   clearRegistryCache,
+  setCachedInstallSizes,
+  getCachedInstallSize,
   artworkUrls,
   unique,
   emitProgress,

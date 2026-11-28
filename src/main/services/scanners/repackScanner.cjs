@@ -1,5 +1,5 @@
 const path = require('node:path')
-const { getUninstallRegistryEntries, fileExists, getDriveLetter, emitProgress } = require('./scannerUtils.cjs')
+const { getUninstallRegistryEntries, fileExists, getDriveLetter, emitProgress, cleanExePath, resolveGameExecutable } = require('./scannerUtils.cjs')
 const { directorySize } = require('./gogScanner.cjs')
 
 function scanRepacks(onProgress) {
@@ -19,28 +19,40 @@ function scanRepacks(onProgress) {
     const nameLower = displayName.toLowerCase()
     const pathLower = installLocation.toLowerCase()
     const pubLower = publisher.toLowerCase()
+    const keyLower = String(item.key || '').toLowerCase()
+    const uninstLower = String(item.UninstallString || '').toLowerCase()
 
-    const isRepack = 
-      pubLower.includes('fitgirl') || 
-      pubLower.includes('dodi') || 
-      pubLower.includes('elamigos') ||
-      pathLower.includes('fitgirl') || 
-      pathLower.includes('dodi') || 
-      pathLower.includes('elamigos') ||
-      nameLower.includes('repack') ||
-      (!publisher && (pathLower.includes('\\games\\') || pathLower.includes('fitgirl')))
+    const isExcludedAppPath =
+      pathLower.includes('\\program files\\') ||
+      pathLower.includes('\\program files (x86)\\') ||
+      pathLower.includes('\\appdata\\') ||
+      pathLower.includes('\\emulators\\') ||
+      pathLower.includes('\\windows\\')
 
-    const isSystemOrStore = 
-      pubLower.includes('microsoft') || 
-      pubLower.includes('nvidia') || 
-      pubLower.includes('gog.com') || 
+    const isStandaloneInstaller =
+      !isExcludedAppPath && (
+        keyLower.endsWith('_is1') ||
+        uninstLower.includes('unins000.exe') ||
+        (!publisher && pathLower.includes('games\\'))
+      )
+
+    const isSystemOrStore =
+      pubLower.includes('microsoft') ||
+      pubLower.includes('nvidia') ||
+      pubLower.includes('gog.com') ||
+      pubLower.includes('valve') ||
+      pubLower.includes('epic games') ||
+      pubLower.includes('electronic arts') ||
+      pubLower.includes('ubisoft') ||
+      pubLower.includes('corporate introvert gamer') ||
       pathLower.includes('steamapps') ||
       nameLower.includes('driver') ||
-      nameLower.includes('visual studio')
+      nameLower.includes('visual studio') ||
+      nameLower.includes('logpile')
 
-    if (isRepack && !isSystemOrStore) {
+    if (isStandaloneInstaller && !isSystemOrStore) {
       const cleanTitle = displayName
-        .replace(/\[.*?repack.*?\]/gi, '')
+        .replace(/\[.*?\]/gi, '')
         .replace(/\(.*?\)/gi, '')
         .replace(/v\d+(\.\d+)+/gi, '')
         .trim()
@@ -48,6 +60,11 @@ function scanRepacks(onProgress) {
       const folderPath = installLocation || (displayIcon ? path.dirname(displayIcon.replace(/,\d+$/, '')) : null)
       const normalizedPath = folderPath ? path.normalize(folderPath) : null
       const isOnline = normalizedPath && fileExists(normalizedPath)
+      const rawIconExe = cleanExePath(displayIcon)
+      const iconIsValidGameExe = rawIconExe && fileExists(rawIconExe) && !/(?:unins|setup|redist)/i.test(path.basename(rawIconExe))
+      const resolvedExe = iconIsValidGameExe
+        ? rawIconExe
+        : (isOnline ? resolveGameExecutable(normalizedPath, cleanTitle || displayName.trim(), { maxDepth: 3 }) : null)
 
       records.push({
         canonicalTitle: cleanTitle || displayName.trim(),
@@ -70,7 +87,7 @@ function scanRepacks(onProgress) {
         idSource: 'repack-registry:uninstall-key',
         launchUri: null,
         installUri: null,
-        executable: (displayIcon && /\.exe$/i.test(displayIcon.replace(/,\d+$/, '').replace(/^["']|["']$/g, '').trim())) ? displayIcon.replace(/,\d+$/, '').replace(/^["']|["']$/g, '').trim() : null,
+        executable: resolvedExe,
         source: 'local-scan',
         driveStatus: isOnline ? 'online' : 'offline',
       })

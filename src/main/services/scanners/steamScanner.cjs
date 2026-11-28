@@ -45,10 +45,13 @@ async function discoverSteamLibraries() {
     libraries.push(root)
   }
 
-  // Deep multi-drive fallback: scan all Windows drive letters (A-Z) concurrently
-  const driveLetters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
+  // Deep multi-drive fallback: scan mounted Windows drive letters (C-Z) concurrently
+  const driveLetters = 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
+  const mountedLetters = (
+    await Promise.all(driveLetters.map(async (l) => ((await isDriveMountedAsync(`${l}:`)) ? l : null)))
+  ).filter(Boolean)
   const driveCandidates = []
-  for (const letter of driveLetters) {
+  for (const letter of mountedLetters) {
     driveCandidates.push(
       `${letter}:\\SteamLibrary`,
       `${letter}:\\Games\\SteamLibrary`,
@@ -216,6 +219,10 @@ async function reconcileSteam(db, sweptAppIds, libraries = []) {
 
       // Only reconcile Steam-owned or Steam-located installs (avoid touching legacy games installed via Epic/GOG)
       if (isNumericAppId || isSteamPath || !game.install_path) {
+        // If the AppID was found in the current sweep (even at a new Steam Move path), keep it installed and let mergeRecords update install_path
+        if (isNumericAppId && sweptAppIds.has(appId)) {
+          continue
+        }
         const notFoundInSweep = isNumericAppId ? !sweptAppIds.has(appId) : true
         const folderMissingOnDisk = game.install_path ? !(await fileExistsAsync(game.install_path)) : true
 

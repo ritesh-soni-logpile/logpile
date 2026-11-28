@@ -145,19 +145,16 @@ Export your game sanctuary into balanced high-resolution gallery posters across 
 
 ---
 
-## What's New in v1.3.97
+## What's New in v1.3.98
 
-### Full-Page Game Dossier Capture, Brag Menu Consolidation & Installer Alignment
-- **Game Dossier Full-Page Capture:** Instant scroll lock, synchronous reflows, and dynamic slice assembly let **Full View (Whole Page PNG)** capture full Game Dossiers from Hero Stage through Overview specs cleanly without duplicating the hero banner.
-- **Unified Brag Capture Controls:** Removed duplicate `Snap Hero`, `Snap Theme`, and `Snap Theme View (PNG)` buttons across the titlebar and Dossier action row so every snapshot lives under the **Brag** dropdown menu.
-- **Scoped Full View Captures:** Kept **Full View (Whole Page PNG)** active exclusively for finite pages (**Game Dossier**, **Dashboard**, **Today's Pick**, and **Settings**) while keeping **Visible Window (PNG)** and **Showcase Collages (4K)** on Library grids.
-- **Installer Naming Alignment:** Standardized installer executable naming (`Logpile.Setup.1.3.97.exe`) to match `latest.yml` metadata and release links.
+### In-App Uninstall, All-25-Scanner Cleanup, Steam Watcher & Security Hardening
+- **In-App Uninstall & Save Backup Choice:** Uninstall directly from Game Details (`⋯` → **Uninstall Game...**) via Steam, native Windows uninstallers (`UninstallString` / `unins000.exe`), or confirmed portable folder removal, with an option to keep save-game backups in `logpile_data/archived_saves/`.
+- **Universal 25-Scanner Uninstall Cleanup:** Rescanning now reconciles uninstalled games across all 25 scanners while protecting unmounted drives.
+- **Auto-Launch `.exe` & UAC Support:** Automatically resolves missing `.exe` paths on **Play** for Standalone/Custom games, adds **Run as Administrator**, and watches Steam `steamapps/` for live Steam Move / install / uninstall sync.
+- **Duplicate Consolidation & Faster Scans:** Automatically merges duplicate cards sharing the same store ID or install path, skips redundant folder-size walks on rescan, and runs `xboxScanner` / hardware spec queries asynchronously.
+- **Security & License Hardening:** DPAPI (`safeStorage`) encryption for API keys, `sandbox: true` on all Electron windows, CSS sanitization, and `THIRD_PARTY_LICENSES.txt` for Intel PresentMon.
 
-### Also Included from v1.3.96 (Epic Games v2, Netmarble & LoadingBay)
-- **Epic Games Dual-Engine (v1 + v2):** Detects games from both legacy manifests and modern Epic v2 `installations.jsonl`.
-- **Native Netmarble & LoadingBay Scanners:** Direct config/registry indexing for Netmarble Launcher and NetEase LoadingBay titles alongside hardened launcher binary exclusions, Installed storefront filter isolation, EA title cleanup, and Dossier franchise matcher fixes.
-
-👉 **[View Full Version History & Changelog (v1.3.5 - v1.3.97)](CHANGELOG.md)**
+👉 **[View Full Version History & Changelog (v1.3.5 - v1.3.98)](CHANGELOG.md)**
 
 ---
 
@@ -174,8 +171,8 @@ Export your game sanctuary into balanced high-resolution gallery posters across 
 
 ### For Gamers
 1. Grab the latest installer or portable archive from [Releases](https://github.com/ritesh-soni-logpile/logpile/releases/latest):
-   - **Installer:** [`Logpile.Setup.1.3.97.exe`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.3.97/Logpile.Setup.1.3.97.exe)
-   - **Portable (.zip):** [`Logpile-1.3.97-win.zip`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.3.97/Logpile-1.3.97-win.zip)
+   - **Installer:** [`Logpile.Setup.1.3.98.exe`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.3.98/Logpile.Setup.1.3.98.exe)
+   - **Portable (.zip):** [`Logpile-1.3.98-win.zip`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.3.98/Logpile-1.3.98-win.zip)
 2. Extract or install to any internal drive or portable SSD (`logpile_data/` stores all assets self-contained).
 3. *(Optional)* Drop any quantized `.gguf` model into the `/models` directory to enable offline conversational backlog guidance.
 
@@ -193,6 +190,10 @@ Logpile runs local GGUF models via `node-llama-cpp` for conversational backlog g
 | **16 - 32 GB VRAM** | [Qwen3.5-9B Heretic v2](https://huggingface.co/mradermacher/Qwen3.5-9B-heretic-v2-i1-GGUF) | `Q8_0` or `F16` | 9.5 - 18 GB |
 
 > **Hardware Guard Tip:** Enable automatic AI memory purge in Settings to clear loaded models from RAM/VRAM the moment a game launches.
+>
+> **Security & Privacy (DPAPI Key Encryption):** Your SteamGridDB and IGDB API keys are encrypted locally using Windows DPAPI (`safeStorage`) tied to your Windows user account on that PC. Even if you share your `logpile.db` or backup snapshot for troubleshooting, your API keys cannot be read by others (if you move a portable SSD to a different PC, you'll simply re-enter your API keys on that machine). All Electron windows also run with `sandbox: true` and `contextIsolation: true`.
+>
+> **Windows SmartScreen & UAC Note:** Logpile is an independent open-source project and its `.exe` installer is currently unsigned, so Windows Defender SmartScreen may show *"Windows protected your PC"* on first run (click **More info → Run anyway**). Additionally, some standalone games and native uninstallers (`unins000.exe` / `UninstallString`) require Windows Administrator privileges; Logpile never bypasses UAC—it triggers the standard Windows UAC prompt when needed (or when using **Run as Administrator**) and notifies you if admin access is cancelled or unavailable.
 
 <details>
 <summary><strong>More Compatible Models (1.5B to 9B)</strong></summary>

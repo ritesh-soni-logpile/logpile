@@ -17,22 +17,31 @@ export function installBundledTheme(themeId) {
   return importCustomTheme(theme)
 }
 
+export function sanitizeCustomCss(cssText) {
+  if (!cssText || typeof cssText !== 'string') return ''
+  // Block @import rules and external http(s):// url(...) calls to prevent outbound network leaks
+  return cssText
+    .replace(/@import\s+[^;]+;?/gi, '/* @import blocked for security */')
+    .replace(/url\(\s*(['"]?)\s*https?:\/\/[^)]+\)/gi, 'none')
+}
+
 /**
  * Apply live custom CSS via injected <style id="custom-theme-style"> element.
  * Zero risk of crashing React or JavaScript runtime.
  */
 export function applyCustomCss(cssText) {
   if (typeof document === 'undefined') return
+  const safeCss = sanitizeCustomCss(cssText || '')
   let styleEl = document.getElementById('custom-theme-style')
   if (!styleEl) {
     styleEl = document.createElement('style')
     styleEl.id = 'custom-theme-style'
     document.head.appendChild(styleEl)
   }
-  styleEl.textContent = cssText || ''
+  styleEl.textContent = safeCss
   try {
-    localStorage.setItem('logpile-custom-css', cssText || '')
-    window.dispatchEvent(new CustomEvent('logpile-custom-css-changed', { detail: cssText || '' }))
+    localStorage.setItem('logpile-custom-css', safeCss)
+    window.dispatchEvent(new CustomEvent('logpile-custom-css-changed', { detail: safeCss }))
   } catch {}
 }
 

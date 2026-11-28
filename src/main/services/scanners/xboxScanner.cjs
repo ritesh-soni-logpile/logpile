@@ -1,6 +1,8 @@
 const path = require('node:path')
 const fs = require('node:fs')
-const { execFileSync } = require('node:child_process')
+const { execFile } = require('node:child_process')
+const { promisify } = require('node:util')
+const execFileAsync = promisify(execFile)
 const { fileExists, safeRead, getDriveLetter, emitProgress } = require('./scannerUtils.cjs')
 const { directorySize } = require('./gogScanner.cjs')
 const { isDlcTitle } = require('../utilityRules.cjs')
@@ -90,13 +92,13 @@ function cleanXboxTitle(rawTitle) {
   return title
 }
 
-function scanXbox(onProgress) {
+async function scanXbox(onProgress) {
   const records = []
   emitProgress(onProgress, { source: 'xbox', phase: 'scanning', current: 0, total: 1, message: 'Scanning for Xbox games...' })
 
   try {
-    // 1. Discover all Xbox library folders across all system drives
-    const drives = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
+    // 1. Discover all Xbox library folders across mounted system drives (C-Z)
+    const drives = 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
     const xboxFolders = new Set()
 
     for (const d of drives) {
@@ -235,10 +237,9 @@ function scanXbox(onProgress) {
           ($_.InstallLocation -match 'XboxGames' -or (Test-Path (Join-Path $_.InstallLocation 'MicrosoftGame.config')))
         } | Select-Object Name, PackageFamilyName, InstallLocation | ConvertTo-Json -Compress
       `
-      const output = execFileSync('powershell.exe', ['-NoProfile', '-Command', psScript], {
+      const { stdout: output } = await execFileAsync('powershell.exe', ['-NoProfile', '-Command', psScript], {
         encoding: 'utf8',
         windowsHide: true,
-        stdio: ['ignore', 'pipe', 'ignore'],
         timeout: 10000,
       })
 

@@ -1,11 +1,10 @@
 const fs = require('node:fs')
 const path = require('node:path')
-const { execSync } = require('node:child_process')
+const { execFileSync } = require('node:child_process')
 
 function getRegistryValue(key, value) {
   try {
-    const cmd = `reg query "${key}" /v "${value}"`
-    const output = execSync(cmd, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    const output = execFileSync('reg.exe', ['query', key, '/v', value], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
     const match = output.match(/REG_SZ\s+(.+)$/m)
     return match ? match[1].trim() : null
   } catch {

@@ -139,7 +139,7 @@ export function SourceIcon({ source, size = 15, className = '' }) {
   }
 
   // Standalone / Custom folder / Repack
-  if (s.includes('repack') || s.includes('fitgirl') || s.includes('dodi') || s.includes('custom') || s.includes('standalone')) {
+  if (s.includes('repack') || s.includes('custom') || s.includes('standalone') || s.includes('inno')) {
     return <LuPackage size={size} className={className} />
   }
 

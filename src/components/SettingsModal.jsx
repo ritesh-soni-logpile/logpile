@@ -5239,6 +5239,16 @@ export function SettingsModal({
                       <UploadCloud size={14} />
                       <span>Restore Artwork</span>
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={() => api.database?.openArchivedSavesFolder?.()}
+                      className="outline-button"
+                      title="Open folder where save-game backups from uninstalled standalone games are kept"
+                    >
+                      <FolderOpen size={14} />
+                      <span>Open Archived Saves</span>
+                    </button>
                   </div>
                 </div>
 

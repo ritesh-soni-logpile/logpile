@@ -8,6 +8,56 @@ const { normalizeCanonicalTitle, cleanTitlePrefixes } = require('../src/main/ser
 const indexerService = require('../src/main/services/indexerService.cjs')
 const { toPortablePath, resolvePortablePath } = require('./pathUtils.cjs')
 
+function getElectronSafeStorage() {
+  try {
+    const electron = require('electron')
+    if (electron?.safeStorage && electron.safeStorage.isEncryptionAvailable()) {
+      return electron.safeStorage
+    }
+  } catch {}
+  return null
+}
+
+function encryptSecret(plainText) {
+  const clean = String(plainText || '').trim()
+  if (!clean) return ''
+  if (clean.startsWith('enc:')) return clean
+  const safeStorage = getElectronSafeStorage()
+  if (!safeStorage) return clean
+  try {
+    const buf = safeStorage.encryptString(clean)
+    return `enc:${buf.toString('base64')}`
+  } catch {
+    return clean
+  }
+}
+
+function decryptSecret(db, settingKey, rawValue) {
+  const val = String(rawValue || '').trim()
+  if (!val) return ''
+  const safeStorage = getElectronSafeStorage()
+  if (val.startsWith('enc:')) {
+    if (!safeStorage) return ''
+    try {
+      const buf = Buffer.from(val.slice(4), 'base64')
+      return safeStorage.decryptString(buf)
+    } catch {
+      // Encrypted on a different Windows user/PC — fail gracefully
+      return ''
+    }
+  }
+  // Auto-migrate legacy plaintext secret to DPAPI-encrypted storage
+  if (safeStorage && db && settingKey) {
+    try {
+      const encrypted = encryptSecret(val)
+      if (encrypted.startsWith('enc:')) {
+        db.prepare('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(settingKey, encrypted)
+      }
+    } catch {}
+  }
+  return val
+}
+
 function normalizeTitle(title) {
   return normalizeCanonicalTitle(title)
 }
@@ -79,6 +129,152 @@ function cleanupLegacyGameRecords(db) {
     })
     migrate()
   } catch {}
+}
+
+function consolidateDuplicateGames(db) {
+  if (!db || typeof db.prepare !== 'function') return { merged: 0 }
+  let mergedCount = 0
+
+  try {
+    const scoreCandidate = (g) => {
+      let score = 0
+      if (g.is_installed) score += 100
+      if (g.developer && !/^unknown/i.test(String(g.developer).trim())) score += 50
+      if (g.steamgriddb_id || g.hltb_id) score += 40
+      if (g.cover_url || g.hero_url) score += 30
+      if (Number(g.play_time_seconds || 0) > 0) score += 20
+      const title = String(g.canonical_title || '')
+      if (!title.includes('\uFFFD')) score += 10
+      // Prefer clean mixed-case title over ALL-CAPS prefix mangling (e.g. "Unravel Two" over "UNRAVELT two")
+      if (title !== title.toUpperCase() && !/^[A-Z]{4,}T\s/.test(title)) score += 15
+      return score
+    }
+
+    const mergeGroup = (gameIds) => {
+      const uniqueIds = [...new Set(gameIds.filter(Boolean))]
+      if (uniqueIds.length < 2) return
+      const placeholders = uniqueIds.map(() => '?').join(',')
+      const rows = db.prepare(`SELECT * FROM games WHERE id IN (${placeholders}) ORDER BY created_at ASC`).all(...uniqueIds)
+      if (rows.length < 2) return
+
+      rows.sort((a, b) => scoreCandidate(b) - scoreCandidate(a))
+      const keeper = rows[0]
+      const dupes = rows.slice(1)
+      const dupeIds = dupes.map((d) => d.id)
+
+      const tx = db.transaction(() => {
+        for (const d of dupes) {
+          db.prepare(`
+            UPDATE games SET
+              is_installed = CASE WHEN is_installed = 1 OR ? = 1 THEN 1 ELSE 0 END,
+              install_path = COALESCE(NULLIF(install_path, ''), ?),
+              executable_path = COALESCE(NULLIF(executable_path, ''), ?),
+              developer = COALESCE(NULLIF(developer, ''), ?),
+              publisher = COALESCE(NULLIF(publisher, ''), ?),
+              description = COALESCE(NULLIF(description, ''), ?),
+              genre = COALESCE(NULLIF(genre, ''), ?),
+              genres = COALESCE(NULLIF(genres, ''), ?),
+              cover_url = COALESCE(NULLIF(cover_url, ''), ?),
+              hero_url = COALESCE(NULLIF(hero_url, ''), ?),
+              logo_url = COALESCE(NULLIF(logo_url, ''), ?),
+              steamgriddb_id = COALESCE(NULLIF(steamgriddb_id, ''), ?),
+              hltb_id = COALESCE(hltb_id, ?),
+              hltb_main_hours = COALESCE(hltb_main_hours, ?),
+              hltb_extra_hours = COALESCE(hltb_extra_hours, ?),
+              hltb_completionist_hours = COALESCE(hltb_completionist_hours, ?),
+              play_time_seconds = MAX(COALESCE(play_time_seconds, 0), ?),
+              is_favorite = MAX(COALESCE(is_favorite, 0), ?),
+              user_rating = MAX(COALESCE(user_rating, 0), ?),
+              save_dir_path = COALESCE(NULLIF(save_dir_path, ''), ?),
+              updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+          `).run(
+            d.is_installed ? 1 : 0,
+            d.install_path || null,
+            d.executable_path || null,
+            d.developer || null,
+            d.publisher || null,
+            d.description || null,
+            d.genre || null,
+            d.genres || null,
+            d.cover_url || null,
+            d.hero_url || null,
+            d.logo_url || null,
+            d.steamgriddb_id || null,
+            d.hltb_id || null,
+            d.hltb_main_hours || null,
+            d.hltb_extra_hours || null,
+            d.hltb_completionist_hours || null,
+            Number(d.play_time_seconds || 0),
+            Number(d.is_favorite || 0),
+            Number(d.user_rating || 0),
+            d.save_dir_path || null,
+            keeper.id
+          )
+
+          // Move child records safely
+          for (const table of ['save_backups', 'user_captures', 'game_knowledge']) {
+            try {
+              db.prepare(`UPDATE ${table} SET game_id = ? WHERE game_id = ?`).run(keeper.id, d.id)
+            } catch {}
+          }
+
+          const dupeSources = db.prepare('SELECT * FROM game_sources WHERE game_id = ?').all(d.id)
+          for (const src of dupeSources) {
+            const existsOnKeeper = db.prepare(
+              'SELECT id FROM game_sources WHERE game_id = ? AND platform = ? AND LOWER(platform_game_id) = LOWER(?)'
+            ).get(keeper.id, src.platform, src.platform_game_id || '')
+            if (!existsOnKeeper) {
+              try {
+                db.prepare('UPDATE game_sources SET game_id = ? WHERE id = ?').run(keeper.id, src.id)
+              } catch {}
+            }
+          }
+        }
+
+        const dupePlaceholders = dupeIds.map(() => '?').join(',')
+        db.prepare(`DELETE FROM games WHERE id IN (${dupePlaceholders})`).run(...dupeIds)
+        mergedCount += dupeIds.length
+      })
+      tx()
+    }
+
+    // Pass 1: Merge games sharing the exact same (platform, platform_game_id) across all platforms
+    const sourceGroups = new Map()
+    const allSources = db.prepare(`
+      SELECT game_id, platform, platform_game_id, id_source
+      FROM game_sources
+      WHERE platform_game_id IS NOT NULL AND TRIM(platform_game_id) != '' AND COALESCE(id_source, '') != 'title-fallback'
+    `).all()
+    for (const row of allSources) {
+      const key = `${row.platform}::${String(row.platform_game_id).trim().toLowerCase()}`
+      if (!sourceGroups.has(key)) sourceGroups.set(key, [])
+      sourceGroups.get(key).push(row.game_id)
+    }
+    for (const ids of sourceGroups.values()) {
+      if (ids.length > 1) mergeGroup(ids)
+    }
+
+    // Pass 2: Merge installed games sharing the exact same normalized install_path
+    const pathGroups = new Map()
+    const installedGames = db.prepare(`
+      SELECT id, install_path FROM games
+      WHERE is_installed = 1 AND install_path IS NOT NULL AND TRIM(install_path) != ''
+    `).all()
+    for (const g of installedGames) {
+      const norm = String(g.install_path).trim().replace(/[\\/]+$/, '').toLowerCase()
+      if (!norm) continue
+      if (!pathGroups.has(norm)) pathGroups.set(norm, [])
+      pathGroups.get(norm).push(g.id)
+    }
+    for (const ids of pathGroups.values()) {
+      if (ids.length > 1) mergeGroup(ids)
+    }
+  } catch (err) {
+    console.warn('[consolidateDuplicateGames] Notice:', err?.message)
+  }
+
+  return { merged: mergedCount }
 }
 
 function reconcileSteamAppIds(db) {
@@ -454,6 +650,7 @@ function createDatabase(dbPath) {
   cleanupLegacyGameRecords(db)
   enforceDlcClassification(db)
   reconcileSteamAppIds(db)
+  consolidateDuplicateGames(db)
   return db
 }
 
@@ -654,9 +851,9 @@ function recordPlaySession(db, gameId, elapsedSeconds) {
 }
 
 function getLibrarySettings(db) {
-  const storedKey = getAppSetting(db, 'steamgriddb_api_key', '')
+  const storedKey = decryptSecret(db, 'steamgriddb_api_key', getAppSetting(db, 'steamgriddb_api_key', ''))
   const storedIgdbId = getAppSetting(db, 'igdb_client_id', '')
-  const storedIgdbSecret = getAppSetting(db, 'igdb_client_secret', '')
+  const storedIgdbSecret = decryptSecret(db, 'igdb_client_secret', getAppSetting(db, 'igdb_client_secret', ''))
   const storedHeroRes = getAppSetting(db, 'hero_resolution', '2.5k')
   const storedPreferAnimated = getAppSetting(db, 'prefer_animated_artwork', 'false')
   const storedPreferAnimatedCovers = getAppSetting(db, 'prefer_animated_covers', 'false')
@@ -742,9 +939,9 @@ function setLibrarySettings(db, settings = {}) {
   if (settings.customScanFolders !== undefined && !Array.isArray(settings.customScanFolders)) throw new Error('Invalid custom scan folders setting.')
 
   if (settings.autoHideSupportEntries !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('auto_hide_support_entries', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(settings.autoHideSupportEntries ? '1' : '0')
-  if (settings.steamGridDbApiKey !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('steamgriddb_api_key', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(settings.steamGridDbApiKey).trim())
+  if (settings.steamGridDbApiKey !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('steamgriddb_api_key', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(encryptSecret(settings.steamGridDbApiKey))
   if (settings.igdbClientId !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('igdb_client_id', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(settings.igdbClientId).trim())
-  if (settings.igdbClientSecret !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('igdb_client_secret', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(settings.igdbClientSecret).trim())
+  if (settings.igdbClientSecret !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('igdb_client_secret', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(encryptSecret(settings.igdbClientSecret))
   if (settings.heroResolution !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('hero_resolution', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(settings.heroResolution).trim())
   if (settings.preferAnimatedArtwork !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('prefer_animated_artwork', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(settings.preferAnimatedArtwork ? 'true' : 'false')
   if (settings.preferAnimatedCovers !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('prefer_animated_covers', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(settings.preferAnimatedCovers ? 'true' : 'false')
@@ -1430,4 +1627,4 @@ function markSourceUninstalled(db, { gameId, platform, storeName, platformGameId
   return { updated: true }
 }
 
-module.exports = { createDatabase, openDatabase, getActiveDatabase, seedIfEmpty, getGames, setGameHidden, updateGameStatus, updateGameMetadata, updateGameHltb, recordPlaySession, deleteGames, bulkUpdateGames, moveGameCategory, bulkMoveGameCategory, bulkSetGameHidden, getLibrarySettings, setLibrarySettings, getActivityLog, logActivity, logNetworkActivity, getNetworkActivityLog, getNetworkActivityStats, clearNetworkActivityLog, insertKnowledgeChunk, searchGameKnowledge, hasGuide, deleteGameKnowledge, findRecommendationCandidates, resolveGameByQuery, findGameEntityInText, getAppConfig, setAppConfig, getLibraryHealth, getRandomInstalledGame, getLibraryStats, exportLibraryCsv, exportSelectedCsv, purgeLibrary, enforceUtilityClassification, enforceDlcClassification, reconcileSteamAppIds, getUserCaptures, addUserCapture, deleteUserCapture, insertTechKnowledge, searchTechKnowledge, recordSaveBackup, getSaveBackups, deleteSaveBackup, updateGameSavePath, updateGameModProfile, updateCheckpointNote, markSourceUninstalled, toPortablePath, resolvePortablePath }
+module.exports = { createDatabase, openDatabase, getActiveDatabase, seedIfEmpty, getGames, setGameHidden, updateGameStatus, updateGameMetadata, updateGameHltb, recordPlaySession, deleteGames, bulkUpdateGames, moveGameCategory, bulkMoveGameCategory, bulkSetGameHidden, getLibrarySettings, setLibrarySettings, getActivityLog, logActivity, logNetworkActivity, getNetworkActivityLog, getNetworkActivityStats, clearNetworkActivityLog, insertKnowledgeChunk, searchGameKnowledge, hasGuide, deleteGameKnowledge, findRecommendationCandidates, resolveGameByQuery, findGameEntityInText, getAppConfig, setAppConfig, getLibraryHealth, getRandomInstalledGame, getLibraryStats, exportLibraryCsv, exportSelectedCsv, purgeLibrary, enforceUtilityClassification, enforceDlcClassification, reconcileSteamAppIds, consolidateDuplicateGames, getUserCaptures, addUserCapture, deleteUserCapture, insertTechKnowledge, searchTechKnowledge, recordSaveBackup, getSaveBackups, deleteSaveBackup, updateGameSavePath, updateGameModProfile, updateCheckpointNote, markSourceUninstalled, toPortablePath, resolvePortablePath }

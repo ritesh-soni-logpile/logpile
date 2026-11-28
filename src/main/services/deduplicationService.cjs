@@ -74,6 +74,31 @@ function autoHideEnabled(db) {
 }
 
 function findMatchingGame(db, record) {
+  const platform = normalizeRecordPlatform(record.platform)
+  const platformGameId = clean(record.platformGameId)
+  const canonicalTitle = clean(record.canonicalTitle) || ''
+
+  // 1. Match by real storefront/registry platform_game_id first (prevents duplicates if a title has TM/encoding drift)
+  if (platformGameId && !isTitleFallbackId(platformGameId, canonicalTitle)) {
+    const bySourceId = db.prepare(`
+      SELECT g.* FROM games g
+      JOIN game_sources gs ON gs.game_id = g.id
+      WHERE gs.platform = ? AND LOWER(gs.platform_game_id) = LOWER(?)
+      LIMIT 1
+    `).get(platform, platformGameId)
+    if (bySourceId) return bySourceId
+  }
+
+  // 2. Match by exact normalized install_path if available
+  const installPath = clean(record.installPath)
+  if (installPath) {
+    const normTarget = installPath.replace(/[\\/]+$/, '').toLowerCase()
+    const installedGames = db.prepare("SELECT * FROM games WHERE install_path IS NOT NULL AND TRIM(install_path) != ''").all()
+    const byPath = installedGames.find((g) => String(g.install_path || '').trim().replace(/[\\/]+$/, '').toLowerCase() === normTarget)
+    if (byPath) return byPath
+  }
+
+  // 3. Fallback: match by normalized canonical title
   const normalized = normalizeCanonicalTitle(record.canonicalTitle)
   const direct = db.prepare('SELECT * FROM games WHERE normalized_title = ? LIMIT 1').get(normalized)
   if (direct) return direct

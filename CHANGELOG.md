@@ -4,6 +4,19 @@ All notable changes to [Logpile](https://github.com/ritesh-soni-logpile/logpile)
 
 ---
 
+## [v1.3.98] — 2026-11-28
+
+### In-App Uninstall, All-25-Scanner Cleanup, Steam Watcher & Security Hardening
+- **In-App Game Uninstaller & Save Backup Archiving:** Added **Uninstall Game...** to the Game Detail `⋯` menu—supports Steam (`steam://uninstall/<id>`), native Windows `UninstallString` / `unins000.exe` (with automatic UAC handling and post-uninstall library reconciliation), and confirmed folder removal for portable/custom games. Games with local save-game ZIP backups offer an option to archive backups into `logpile_data/archived_saves/` (accessible from **Settings → Open Archived Saves**).
+- **Universal 25-Scanner Uninstall Reconciliation:** Rescanning now reconciles uninstalled titles across all 25 scanners (`reconcileService.cjs`)—removing standalone-only entries whose files are gone, moving uninstalled storefront titles to **Ready to Install**, and protecting unplugged/offline drives via `isDriveMountedAsync()`.
+- **Auto-Launch `.exe` Resolution & UAC Support:** Clicking **Play** on an installed Standalone/Custom game with an unmapped executable automatically resolves its `.exe` from `install_path`, saves it, and launches it—with automatic Windows UAC retry and a **Run as Administrator** launch option.
+- **Live Steam `steamapps/` Watcher:** Watches `appmanifest_*.acf` and `libraryfolders.vdf` so Steam **Move install folder**, installs, and uninstalls sync automatically without running a full 25-scanner scan.
+- **Automatic Cross-Platform Duplicate Consolidation:** `consolidateDuplicateGames()` runs on startup and after scans to merge duplicate cards sharing the same store `platform_game_id` or `install_path` across all platforms.
+- **Low-End PC Scan Speed:** Skips redundant recursive folder-size walks for already-indexed install paths, caps `directorySize()` walks, runs `autoResolveMissingArtwork()` non-blocking, and moves `xboxScanner` / `systemSpecsService` off synchronous PowerShell calls.
+- **Security & Compliance Hardening:** Encrypted SteamGridDB and IGDB API keys at rest via Windows DPAPI (`safeStorage`), enabled `sandbox: true` on all 4 Electron windows with strict navigation guards and HTTPS-only external links, sanitized custom CSS against external `@import`/`url()`, hardened installer `reg.exe`/`net.exe` calls against shell injection, and bundled `THIRD_PARTY_LICENSES.txt` for Intel PresentMon.
+
+---
+
 ## [v1.3.97] — 2026-11-26
 
 ### Full-Page Brag Snap Consolidation, Game Dossier Fixes & Release Alignment
