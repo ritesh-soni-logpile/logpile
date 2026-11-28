@@ -396,7 +396,7 @@ export function exportCustomThemes(themeIds = null) {
 
   return JSON.stringify({
     format: 'logpile-theme-export',
-    version: '1.3.97',
+    version: '1.3.98',
     exportDate: new Date().toISOString(),
     count: toExport.length,
     themes: toExport
