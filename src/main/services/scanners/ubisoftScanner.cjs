@@ -1,20 +1,19 @@
 const path = require('node:path')
-const { getUninstallRegistryEntries, fileExists, getDriveLetter, emitProgress } = require('./scannerUtils.cjs')
-const { directorySize } = require('./gogScanner.cjs')
+const { warmUninstallRegistryCache, fileExistsAsync, getDriveLetter, emitProgress, directorySizeAsync } = require('./scannerUtils.cjs')
 
-function scanUbisoft(onProgress) {
+async function scanUbisoft(onProgress) {
   emitProgress(onProgress, { source: 'ubisoft', phase: 'scanning', current: 0, total: 1, message: 'Scanning for Ubisoft installations...' })
   
-  const entries = getUninstallRegistryEntries()
+  const entries = await warmUninstallRegistryCache()
   const records = []
 
-  entries.forEach((item) => {
+  for (const item of entries) {
     const displayName = item.DisplayName || ''
     const publisher = item.Publisher || ''
     const installLocation = item.InstallLocation || ''
     const displayIcon = item.DisplayIcon || ''
 
-    if (!displayName) return
+    if (!displayName) continue
 
     const isUbi = publisher.toLowerCase().includes('ubisoft')
     const isLauncher = displayName.toLowerCase().includes('ubisoft connect') || displayName.toLowerCase().includes('uplay')
@@ -23,7 +22,7 @@ function scanUbisoft(onProgress) {
     if (isUbi && !isLauncher && !isSteam) {
       const folderPath = installLocation || (displayIcon ? path.dirname(displayIcon.replace(/,\d+$/, '')) : null)
       const normalizedPath = folderPath ? path.normalize(folderPath) : null
-      const isOnline = normalizedPath && fileExists(normalizedPath)
+      const isOnline = normalizedPath ? await fileExistsAsync(normalizedPath) : false
       const gameId = item.key.split('\\').pop().replace('Uplay Install ', '')
 
       records.push({
@@ -38,7 +37,7 @@ function scanUbisoft(onProgress) {
         isInstalled: Boolean(isOnline),
         driveLetter: getDriveLetter(normalizedPath),
         installPath: normalizedPath,
-        installSizeBytes: isOnline ? directorySize(normalizedPath) : 0,
+        installSizeBytes: isOnline ? await directorySizeAsync(normalizedPath) : 0,
         playTimeSeconds: 0,
         lastPlayed: null,
         platform: 'ubisoft',
@@ -52,7 +51,7 @@ function scanUbisoft(onProgress) {
         driveStatus: isOnline ? 'online' : 'offline',
       })
     }
-  })
+  }
 
   emitProgress(onProgress, { source: 'ubisoft', phase: 'complete', current: 1, total: 1, message: `Found ${records.length} Ubisoft games.` })
   return { source: 'ubisoft', records }

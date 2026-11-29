@@ -77,6 +77,7 @@ function findMatchingGame(db, record) {
   const platform = normalizeRecordPlatform(record.platform)
   const platformGameId = clean(record.platformGameId)
   const canonicalTitle = clean(record.canonicalTitle) || ''
+  const incomingIsDlc = Boolean(!isDlcException(canonicalTitle) && (record.isDlc || isDlcTitle(canonicalTitle)))
 
   // 1. Match by real storefront/registry platform_game_id first (prevents duplicates if a title has TM/encoding drift)
   if (platformGameId && !isTitleFallbackId(platformGameId, canonicalTitle)) {
@@ -86,14 +87,22 @@ function findMatchingGame(db, record) {
       WHERE gs.platform = ? AND LOWER(gs.platform_game_id) = LOWER(?)
       LIMIT 1
     `).get(platform, platformGameId)
-    if (bySourceId) return bySourceId
+    if (bySourceId) {
+      // Self-heal: if a DLC's platform_game_id was previously attached to a base game row, detach it
+      if (incomingIsDlc && (bySourceId.is_dlc || 0) === 0 && !isDlcTitle(bySourceId.canonical_title)) {
+        db.prepare('DELETE FROM game_sources WHERE game_id = ? AND platform = ? AND LOWER(platform_game_id) = LOWER(?)')
+          .run(bySourceId.id, platform, platformGameId)
+      } else {
+        return bySourceId
+      }
+    }
   }
 
-  // 2. Match by exact normalized install_path if available
+  // 2. Match by exact normalized install_path if available (base games only — never merge DLCs into base games by folder)
   const installPath = clean(record.installPath)
-  if (installPath) {
+  if (installPath && !incomingIsDlc) {
     const normTarget = installPath.replace(/[\\/]+$/, '').toLowerCase()
-    const installedGames = db.prepare("SELECT * FROM games WHERE install_path IS NOT NULL AND TRIM(install_path) != ''").all()
+    const installedGames = db.prepare("SELECT * FROM games WHERE install_path IS NOT NULL AND TRIM(install_path) != '' AND (is_dlc = 0 OR is_dlc IS NULL)").all()
     const byPath = installedGames.find((g) => String(g.install_path || '').trim().replace(/[\\/]+$/, '').toLowerCase() === normTarget)
     if (byPath) return byPath
   }
@@ -166,8 +175,23 @@ function mergeRecord(db, record) {
     const existingHasPub = PUBLISHER_PREFIXES.some(p => String(game.canonical_title || '').toLowerCase().startsWith(p))
     const incomingHasPub = PUBLISHER_PREFIXES.some(p => String(canonicalTitle || '').toLowerCase().startsWith(p))
 
+    const strictUtility = isUtilityTitle(canonicalTitle) ? 1 : 0
+    const strictDlc = isDlcTitle(canonicalTitle) ? 1 : 0
+    const isException = isDlcException(canonicalTitle) ? 1 : 0
+    const strictHidden = isHiddenByDefaultTitle(canonicalTitle) ? 1 : 0
+    const explicitBaseGame = (record.isDlc === false && !strictDlc && !record.isUtility && !strictUtility) ? 1 : 0
+    const hijackedByDlc = explicitBaseGame === 1 && (game.is_dlc === 1 || isDlcTitle(game.canonical_title))
+
     let preferIncomingTitle = 0
-    if (existingHasPub && !incomingHasPub) {
+    if (hijackedByDlc) {
+      preferIncomingTitle = 1
+      const incPlat = normalizeRecordPlatform(record.platform)
+      const incId = clean(record.platformGameId)
+      if (incId) {
+        db.prepare('DELETE FROM game_sources WHERE game_id = ? AND platform = ? AND LOWER(platform_game_id) != LOWER(?)')
+          .run(game.id, incPlat, incId)
+      }
+    } else if (existingHasPub && !incomingHasPub) {
       preferIncomingTitle = 1
     } else if (incomingHasPub && !existingHasPub) {
       preferIncomingTitle = 0
@@ -202,9 +226,9 @@ function mergeRecord(db, record) {
       backlog_status = CASE WHEN @backlogStatusExplicit = 1 THEN @backlogStatus WHEN @derivedPlaying = 1 AND backlog_status = 'unplayed' THEN 'playing' ELSE backlog_status END,
       user_rating = CASE WHEN @userRating > 0 THEN @userRating ELSE user_rating END,
       is_utility = CASE WHEN @strictDlc = 1 THEN 0 WHEN @isUtility = 1 OR @strictUtility = 1 THEN 1 ELSE is_utility END,
-      is_dlc = CASE WHEN @isException = 1 THEN 0 WHEN @isDlc = 1 OR @strictDlc = 1 THEN 1 ELSE is_dlc END,
-      is_hidden = CASE WHEN @isHidden = 1 OR (@strictHidden = 1 AND @autoHideSupportEntries = 1 AND COALESCE(hidden_reason, '') <> 'user-visible') THEN 1 ELSE is_hidden END,
-      hidden_reason = CASE WHEN @isHidden = 1 OR (@strictHidden = 1 AND @autoHideSupportEntries = 1 AND COALESCE(hidden_reason, '') <> 'user-visible') THEN COALESCE(NULLIF(@hiddenReason, ''), 'support-component-or-addon') ELSE hidden_reason END,
+      is_dlc = CASE WHEN @isException = 1 THEN 0 WHEN @isDlc = 1 OR @strictDlc = 1 THEN 1 WHEN @explicitBaseGame = 1 THEN 0 ELSE is_dlc END,
+      is_hidden = CASE WHEN @isHidden = 1 OR (@strictHidden = 1 AND @autoHideSupportEntries = 1 AND COALESCE(hidden_reason, '') <> 'user-visible') THEN 1 WHEN @hijackedByDlc = 1 AND COALESCE(hidden_reason, '') = 'support-component-or-addon' THEN 0 ELSE is_hidden END,
+      hidden_reason = CASE WHEN @isHidden = 1 OR (@strictHidden = 1 AND @autoHideSupportEntries = 1 AND COALESCE(hidden_reason, '') <> 'user-visible') THEN COALESCE(NULLIF(@hiddenReason, ''), 'support-component-or-addon') WHEN @hijackedByDlc = 1 AND COALESCE(hidden_reason, '') = 'support-component-or-addon' THEN NULL ELSE hidden_reason END,
       drive_status = CASE WHEN @isInstalled = 1 THEN @driveStatus ELSE drive_status END,
       updated_at = CURRENT_TIMESTAMP
       WHERE id = @id`).run({
@@ -241,6 +265,8 @@ function mergeRecord(db, record) {
       isDlc: record.isDlc ? 1 : 0,
       strictDlc,
       isException,
+      explicitBaseGame,
+      hijackedByDlc: hijackedByDlc ? 1 : 0,
       isHidden: record.isHidden ? 1 : 0,
       strictHidden,
       autoHideSupportEntries: autoHideEnabled(db) ? 1 : 0,

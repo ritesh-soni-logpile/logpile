@@ -577,6 +577,159 @@ describe('Universal PC Platform Scanners (v1.3.96)', () => {
     assert.equal(gwt.installSizeBytes, 25000000000)
   })
 
+  it('epicScanner preserves base games when DLCs share the same installPath in v1 and v2, and folds deleted v2 entries', async () => {
+    const root = makeTempDir()
+    const v1Dir = path.join(root, 'v1_manifests')
+    const v2Dir = path.join(root, 'v2_eglv2')
+    fs.mkdirSync(v1Dir, { recursive: true })
+    fs.mkdirSync(v2Dir, { recursive: true })
+
+    // Shared folder for v2 base game + DLCs
+    const tewDir = path.join(root, 'Games', 'TheEvilWithin')
+    makeDummyFile(path.join(tewDir, 'EvilWithin.exe'))
+
+    // Shared folder for v1 base game + v2 DLC
+    const v1BaseDir = path.join(root, 'Games', 'V1BaseGame')
+    makeDummyFile(path.join(v1BaseDir, 'V1Base.exe'))
+    fs.writeFileSync(path.join(v1Dir, 'V1Base.item'), JSON.stringify({
+      DisplayName: 'V1 Base Game',
+      AppName: 'v1-base-art',
+      CatalogItemId: 'v1-base-cat',
+      ArtifactId: 'v1-base-art',
+      InstallLocation: v1BaseDir,
+      LaunchExecutable: 'V1Base.exe',
+      InstallSize: 1000,
+    }))
+
+    // Deleted game whose folder still exists on disk
+    const deletedDir = path.join(root, 'Games', 'DeletedLeftover')
+    makeDummyFile(path.join(deletedDir, 'Leftover.exe'))
+
+    const installationsJsonPath = path.join(v2Dir, 'installations.jsonl')
+    fs.writeFileSync(installationsJsonPath, [
+      JSON.stringify({ version: 1, entries: 5 }),
+      JSON.stringify({
+        installationId: 'TEW-BASE',
+        complete: true,
+        dir: tewDir,
+        itemId: 'tew-base-cat',
+        artifactId: 'tew-base-art',
+        launchExecutable: 'EvilWithin.exe',
+      }),
+      JSON.stringify({
+        installationId: 'TEW-DLC1',
+        complete: true,
+        dir: tewDir,
+        itemId: 'tew-dlc1-cat',
+        artifactId: 'tew-dlc1-art',
+        parentInstallationId: 'TEW-BASE',
+      }),
+      JSON.stringify({
+        installationId: 'TEW-DLC2',
+        complete: true,
+        dir: tewDir,
+        itemId: 'tew-dlc2-cat',
+        artifactId: 'tew-dlc2-art',
+        parentInstallationId: 'TEW-BASE',
+      }),
+      JSON.stringify({
+        installationId: 'V1-BASE-DLC',
+        complete: true,
+        dir: v1BaseDir,
+        itemId: 'v1-dlc-cat',
+        artifactId: 'v1-dlc-art',
+        parentInstallationId: 'V1-BASE',
+      }),
+      JSON.stringify({
+        installationId: 'DEL-1',
+        complete: true,
+        dir: deletedDir,
+        itemId: 'del-cat',
+        artifactId: 'del-art',
+      }),
+      JSON.stringify({
+        installationId: 'DEL-1',
+        deleted: true,
+      }),
+    ].join('\n'))
+
+    const catalogCachePath = path.join(v2Dir, 'catalog-cache.json')
+    fs.writeFileSync(catalogCachePath, JSON.stringify({
+      items: {
+        'tew-base-cat': { item: { id: 'tew-base-cat', title: 'The Evil Within' } },
+        'tew-dlc1-cat': { item: { id: 'tew-dlc1-cat', title: 'The Evil Within: The Executioner' } },
+        'tew-dlc2-cat': { item: { id: 'tew-dlc2-cat', title: 'The Evil Within: The Assignment' } },
+        'v1-dlc-cat': { item: { id: 'v1-dlc-cat', title: 'V1 Base Game: DLC' } },
+      },
+    }))
+
+    const result = await scanEpic(null, null, {
+      v1Directory: v1Dir,
+      v2Directory: v2Dir,
+      v2InstallationsPath: installationsJsonPath,
+      catalogCachePath,
+      diskSizeCachePath: path.join(v2Dir, 'missing-size.json'),
+    })
+
+    const tewBase = result.records.find((r) => r.platformGameId === 'tew-base-cat')
+    const tewDlc1 = result.records.find((r) => r.platformGameId === 'tew-dlc1-cat')
+    const tewDlc2 = result.records.find((r) => r.platformGameId === 'tew-dlc2-cat')
+    const v1Base = result.records.find((r) => r.platformGameId === 'v1-base-cat')
+    const v1Dlc = result.records.find((r) => r.platformGameId === 'v1-dlc-cat')
+    const deletedRec = result.records.find((r) => r.platformGameId === 'del-cat')
+
+    assert.ok(tewBase && tewBase.isInstalled && !tewBase.isDlc, 'v2 base game must not be overwritten by DLCs')
+    assert.ok(tewDlc1 && tewDlc1.isDlc, 'v2 DLC 1 preserved as DLC')
+    assert.ok(tewDlc2 && tewDlc2.isDlc, 'v2 DLC 2 preserved as DLC')
+    assert.ok(v1Base && v1Base.isInstalled && !v1Base.isDlc, 'v1 base game must not be overwritten by v2 DLC in same folder')
+    assert.ok(v1Dlc && v1Dlc.isDlc, 'v2 DLC in v1 folder preserved as DLC')
+    assert.equal(deletedRec, undefined, 'deleted installationId must be skipped even if folder remains on disk')
+  })
+
+  it('deduplicationService and consolidateDuplicateGames never merge DLCs into base games sharing install_path', async () => {
+    const { consolidateDuplicateGames } = require('../electron/db.cjs')
+    const root = makeTempDir()
+    const dbPath = path.join(root, 'dlc_dedup.db')
+    const db = createDatabase(dbPath)
+    const cpDir = path.join(root, 'Epic', 'Cyberpunk2077')
+    makeDummyFile(path.join(cpDir, 'Cyberpunk2077.exe'))
+
+    await mergeRecords(db, [
+      {
+        canonicalTitle: 'Cyberpunk 2077',
+        platform: 'epic',
+        platformGameId: 'cp-base-cat',
+        platformLaunchId: 'Ginger',
+        idSource: 'epic-manifest:CatalogItemId',
+        isInstalled: true,
+        isDlc: false,
+        installPath: cpDir,
+        executablePath: path.join(cpDir, 'Cyberpunk2077.exe'),
+      },
+      {
+        canonicalTitle: 'Cyberpunk 2077: Phantom Liberty',
+        platform: 'epic',
+        platformGameId: 'cp-dlc-cat',
+        platformLaunchId: 'cp-dlc-art',
+        idSource: 'epic-manifest:CatalogItemId',
+        isInstalled: true,
+        isDlc: true,
+        installPath: cpDir,
+        executablePath: null,
+      },
+    ])
+    consolidateDuplicateGames(db)
+
+    const baseRow = db.prepare('SELECT * FROM games WHERE canonical_title = ?').get('Cyberpunk 2077')
+    const dlcRow = db.prepare('SELECT * FROM games WHERE canonical_title = ?').get('Cyberpunk 2077: Phantom Liberty')
+    assert.ok(baseRow, 'Base game row must exist separately')
+    assert.ok(dlcRow, 'DLC row must exist separately')
+    assert.equal(baseRow.is_dlc, 0, 'Base game must remain is_dlc = 0')
+    assert.equal(dlcRow.is_dlc, 1, 'DLC must remain is_dlc = 1')
+    assert.equal(baseRow.is_installed, 1, 'Base game must remain installed')
+    db.close()
+  })
+
   it('reconcileAllScanners removes uninstalled repack/standalone games, archives save backups, demotes storefront games, and protects unmounted drives', async () => {
     const { reconcileAllScanners } = require('../src/main/services/reconcileService.cjs')
     const { isSafeFolderDeletionTarget } = require('../src/main/services/uninstallService.cjs')

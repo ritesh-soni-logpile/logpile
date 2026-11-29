@@ -57,6 +57,11 @@ async function parseEpicManifest(manifestPath) {
     const executablePath = (existsOnDisk && manifest.LaunchExecutable)
       ? path.join(installLocation, String(manifest.LaunchExecutable).trim())
       : null
+    const categories = Array.isArray(manifest.AppCategories) ? manifest.AppCategories.map((c) => String(c).toLowerCase()) : []
+    const isDlc = Boolean(
+      (manifest.MainGameAppName && String(manifest.MainGameAppName).trim() && String(manifest.MainGameAppName).trim() !== appName) ||
+      categories.some((c) => c === 'addons' || c === 'dlc')
+    )
 
     return {
       canonicalTitle: String(manifest.DisplayName).trim(),
@@ -68,6 +73,7 @@ async function parseEpicManifest(manifestPath) {
       coverUrl: artwork.coverUrl,
       heroUrl: artwork.heroUrl,
       isInstalled: existsOnDisk,
+      isDlc,
       driveLetter: getDriveLetter(installPath),
       installPath,
       executablePath,
@@ -148,18 +154,31 @@ async function parseEpicV2Installations(eglv2Dir = epicV2Directory(), options = 
   }
 
   const lines = rawInst.split('\n').filter((l) => l.trim().length > 0)
-  const records = []
-
-  for (let i = 0; i < lines.length; i++) {
-    let entry = null
+  // installations.jsonl is an append-only log: fold by installationId so latest state wins
+  const latestByInstallId = new Map()
+  const unkeyedEntries = []
+  for (const line of lines) {
+    let parsed = null
     try {
-      entry = JSON.parse(lines[i])
+      parsed = JSON.parse(line)
     } catch {
       continue
     }
+    if (!parsed || typeof parsed !== 'object') continue
+    if (parsed.installationId) {
+      latestByInstallId.set(String(parsed.installationId), parsed)
+    } else {
+      unkeyedEntries.push(parsed)
+    }
+  }
+  const activeEntries = [...latestByInstallId.values(), ...unkeyedEntries]
+  const records = []
 
-    // Skip header or invalid entries
-    if (!entry || !entry.dir || typeof entry.dir !== 'string') continue
+  for (let i = 0; i < activeEntries.length; i++) {
+    const entry = activeEntries[i]
+
+    // Skip deleted, header, or invalid entries
+    if (!entry || entry.deleted === true || !entry.dir || typeof entry.dir !== 'string') continue
     const installLocation = path.normalize(String(entry.dir))
     const existsOnDisk = await fileExistsAsync(installLocation)
     if (!existsOnDisk) continue
@@ -399,10 +418,11 @@ async function scanEpic(onProgress, db, options = {}) {
     try {
       const v2Records = await parseEpicV2Installations(v2Directory, options)
       for (const rec of v2Records) {
-        // If already present from v1, merge/update
+        // If already present from v1, merge/update by game identity only (never by installPath,
+        // because base games and their DLCs share the same install folder in both v1 and v2).
         const existingIdx = records.findIndex((r) =>
-          (r.installPath && rec.installPath && path.normalize(r.installPath).toLowerCase() === path.normalize(rec.installPath).toLowerCase()) ||
-          (r.platformLaunchId && rec.platformLaunchId && r.platformLaunchId.toLowerCase() === rec.platformLaunchId.toLowerCase())
+          (r.platformLaunchId && rec.platformLaunchId && r.platformLaunchId.toLowerCase() === rec.platformLaunchId.toLowerCase()) ||
+          (r.platformGameId && rec.platformGameId && r.platformGameId.toLowerCase() === rec.platformGameId.toLowerCase())
         )
         if (existingIdx >= 0) {
           records[existingIdx] = { ...records[existingIdx], ...rec }

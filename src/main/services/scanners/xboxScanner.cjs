@@ -3,8 +3,7 @@ const fs = require('node:fs')
 const { execFile } = require('node:child_process')
 const { promisify } = require('node:util')
 const execFileAsync = promisify(execFile)
-const { fileExists, safeRead, getDriveLetter, emitProgress } = require('./scannerUtils.cjs')
-const { directorySize } = require('./gogScanner.cjs')
+const { fileExists, fileExistsAsync, safeRead, getDriveLetter, emitProgress, directorySizeAsync } = require('./scannerUtils.cjs')
 const { isDlcTitle } = require('../utilityRules.cjs')
 const { normalizeCanonicalTitle } = require('../deduplicationService.cjs')
 
@@ -196,7 +195,7 @@ async function scanXbox(onProgress) {
             'Xbox Game Studios'
 
           const driveLetter = getDriveLetter(gamePath) || `${gamePath.charAt(0).toUpperCase()}:`
-          const folderSize = directorySize(gamePath)
+          const folderSize = await directorySizeAsync(gamePath)
 
           records.push({
             canonicalTitle: title,
@@ -247,9 +246,9 @@ async function scanXbox(onProgress) {
         const parsed = JSON.parse(output)
         const apps = Array.isArray(parsed) ? parsed : [parsed]
 
-        apps.forEach((app) => {
+        for (const app of apps) {
           const installLocation = app.InstallLocation ? path.normalize(app.InstallLocation) : null
-          if (!installLocation) return
+          if (!installLocation) continue
 
           let rawTitle = (app.Name || '').replace(/^.*?_/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[._-]/g, ' ').trim()
           const title = cleanXboxTitle(rawTitle)
@@ -264,9 +263,10 @@ async function scanXbox(onProgress) {
             const folderNorm = path.basename(r.installPath).toLowerCase().replace(/[^a-z0-9]/g, '')
             return folderNorm === appNameNorm || appNameNorm.includes(folderNorm) || folderNorm.includes(appNameNorm)
           })
-          if (isAlreadyAdded) return
+          if (isAlreadyAdded) continue
 
           const isDlc = isDlcTitle(title)
+          const isOnline = await fileExistsAsync(installLocation)
 
           records.push({
             canonicalTitle: title,
@@ -277,11 +277,11 @@ async function scanXbox(onProgress) {
             releaseDate: null,
             coverUrl: null,
             heroUrl: null,
-            isInstalled: fileExists(installLocation),
+            isInstalled: isOnline,
             isDlc,
             driveLetter: getDriveLetter(installLocation),
             installPath: installLocation,
-            installSizeBytes: fileExists(installLocation) ? directorySize(installLocation) : 0,
+            installSizeBytes: isOnline ? await directorySizeAsync(installLocation) : 0,
             playTimeSeconds: 0,
             lastPlayed: null,
             platform: 'xbox',
@@ -293,9 +293,9 @@ async function scanXbox(onProgress) {
             executable: null,
             source: 'local-scan',
             storeName: 'Xbox',
-            driveStatus: fileExists(installLocation) ? 'online' : 'offline',
+            driveStatus: isOnline ? 'online' : 'offline',
           })
-        })
+        }
       }
     } catch {
       // PowerShell Appx query optional / graceful fallback

@@ -1,6 +1,8 @@
 const path = require('node:path')
-const { execFileSync } = require('node:child_process')
-const { readRegistryValue, fileExists, getDriveLetter, emitProgress, unique, fs, getCachedInstallSize } = require('./scannerUtils.cjs')
+const { execFileSync, execFile } = require('node:child_process')
+const { promisify } = require('node:util')
+const execFileAsync = promisify(execFile)
+const { readRegistryValueAsync, fileExists, fileExistsAsync, getDriveLetter, emitProgress, unique, fs, getCachedInstallSize, directorySizeAsync } = require('./scannerUtils.cjs')
 
 const REGISTRY_ROOTS = [
   'HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\GOG.com\\Games',
@@ -11,6 +13,16 @@ function registrySubkeys(root) {
   try {
     const output = execFileSync('reg.exe', ['query', root], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
     return output
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.toUpperCase().startsWith('HKEY_LOCAL_MACHINE\\SOFTWARE\\'))
+  } catch { return [] }
+}
+
+async function registrySubkeysAsync(root) {
+  try {
+    const { stdout } = await execFileAsync('reg.exe', ['query', root], { encoding: 'utf8', windowsHide: true })
+    return String(stdout || '')
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter((line) => line.toUpperCase().startsWith('HKEY_LOCAL_MACHINE\\SOFTWARE\\'))
@@ -69,20 +81,25 @@ function collectGogUserData() {
   return dataByGameId
 }
 
-function scanGog(onProgress) {
-  const subkeys = unique(REGISTRY_ROOTS.flatMap((root) => registrySubkeys(root)))
+async function scanGog(onProgress) {
+  const rootResults = await Promise.all(REGISTRY_ROOTS.map((root) => registrySubkeysAsync(root)))
+  const subkeys = unique(rootResults.flat())
   const userData = collectGogUserData()
   const records = []
   emitProgress(onProgress, { source: 'gog', phase: 'scanning', current: 0, total: subkeys.length, message: subkeys.length ? `Found ${subkeys.length} GOG registry entries.` : 'No GOG registry entries found.' })
   
-  subkeys.forEach((key, index) => {
+  for (let index = 0; index < subkeys.length; index++) {
+    const key = subkeys[index]
     const gameId = key.split('\\').pop()
-    const gameName = readRegistryValue(key, 'gameName')
-    const installPath = readRegistryValue(key, 'path')
-    const exe = readRegistryValue(key, 'exe')
+    const [gameName, installPath, exe] = await Promise.all([
+      readRegistryValueAsync(key, 'gameName'),
+      readRegistryValueAsync(key, 'path'),
+      readRegistryValueAsync(key, 'exe'),
+    ])
     
     if (gameName && gameId) {
       const normalizedPath = installPath ? path.normalize(installPath) : null
+      const isOnline = normalizedPath ? await fileExistsAsync(normalizedPath) : false
       const gameUserData = userData.get(gameId) || {}
       records.push({
         canonicalTitle: String(gameName).trim(),
@@ -96,7 +113,7 @@ function scanGog(onProgress) {
         isInstalled: Boolean(normalizedPath),
         driveLetter: getDriveLetter(normalizedPath),
         installPath: normalizedPath,
-        installSizeBytes: normalizedPath && fileExists(normalizedPath) ? directorySize(normalizedPath) : 0,
+        installSizeBytes: isOnline ? await directorySizeAsync(normalizedPath) : 0,
         playTimeSeconds: gameUserData.playTimeSeconds || 0,
         lastPlayed: gameUserData.lastPlayed || null,
         platform: 'gog',
@@ -107,11 +124,11 @@ function scanGog(onProgress) {
         installUri: `goggalaxy://openGameView/${encodeURIComponent(gameId)}`,
         executable: exe || null,
         source: 'local-scan',
-        driveStatus: normalizedPath && fileExists(normalizedPath) ? 'online' : 'offline',
+        driveStatus: isOnline ? 'online' : 'offline',
       })
     }
     emitProgress(onProgress, { source: 'gog', phase: 'scanning', current: index + 1, total: subkeys.length, message: `Checked ${gameName || gameId}.` })
-  })
+  }
   return { source: 'gog', records }
 }
 

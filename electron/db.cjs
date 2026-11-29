@@ -255,11 +255,11 @@ function consolidateDuplicateGames(db) {
       if (ids.length > 1) mergeGroup(ids)
     }
 
-    // Pass 2: Merge installed games sharing the exact same normalized install_path
+    // Pass 2: Merge installed base games sharing the exact same normalized install_path (never merge DLCs)
     const pathGroups = new Map()
     const installedGames = db.prepare(`
       SELECT id, install_path FROM games
-      WHERE is_installed = 1 AND install_path IS NOT NULL AND TRIM(install_path) != ''
+      WHERE is_installed = 1 AND install_path IS NOT NULL AND TRIM(install_path) != '' AND (is_dlc = 0 OR is_dlc IS NULL)
     `).all()
     for (const g of installedGames) {
       const norm = String(g.install_path).trim().replace(/[\\/]+$/, '').toLowerCase()

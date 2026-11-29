@@ -33,7 +33,7 @@ const {
 } = require('./artworkService.cjs')
 const { reconcileAllScanners } = require('./reconcileService.cjs')
 const { consolidateDuplicateGames } = require('../../../electron/db.cjs')
-const { emitProgress, clearRegistryCache, setCachedInstallSizes } = require('./scanners/scannerUtils.cjs')
+const { emitProgress, clearRegistryCache, warmUninstallRegistryCache, setCachedInstallSizes } = require('./scanners/scannerUtils.cjs')
 
 function buildCachedSizeMap(db) {
   const sizeMap = new Map()
@@ -53,6 +53,7 @@ async function scanAll(db, onProgress, userDataPath) {
   const startedAt = Date.now()
   clearRegistryCache()
   setCachedInstallSizes(buildCachedSizeMap(db))
+  await warmUninstallRegistryCache()
   const results = []
   const scanners = [
     { source: 'steam', run: scanSteam },
@@ -86,14 +87,15 @@ async function scanAll(db, onProgress, userDataPath) {
   let totalUpdated = 0
   let totalLinked = 0
   let totalMultiPlatformDuplicates = 0
+  let completedCount = 0
+  let mergeQueue = Promise.resolve()
 
-  for (let index = 0; index < scanners.length; index++) {
-    const scanner = scanners[index]
+  const runOneScanner = async (scanner) => {
     const source = scanner.source
     emitProgress(onProgress, {
       source,
       phase: 'starting',
-      current: index,
+      current: completedCount,
       total: scanners.length,
       message: `Starting ${source} scanner...`,
     })
@@ -101,29 +103,48 @@ async function scanAll(db, onProgress, userDataPath) {
       const result = await scanner.run(onProgress, db)
       results.push(result)
 
-      // Batch merge records immediately so the library UI updates in real-time
       const records = result.records || []
       if (records.length > 0) {
-        const batchMerge = await mergeRecords(db, records)
-        totalCreated += batchMerge.created
-        totalUpdated += batchMerge.updated
-        totalLinked += batchMerge.linked
-        totalMultiPlatformDuplicates += batchMerge.multiPlatformDuplicates
+        // Serialize SQLite merge transactions while other scanners continue I/O in parallel
+        mergeQueue = mergeQueue.then(async () => {
+          const batchMerge = await mergeRecords(db, records)
+          totalCreated += batchMerge.created
+          totalUpdated += batchMerge.updated
+          totalLinked += batchMerge.linked
+          totalMultiPlatformDuplicates += batchMerge.multiPlatformDuplicates
+          completedCount += 1
 
-        emitProgress(onProgress, {
-          source,
-          phase: 'batch-complete',
-          current: index + 1,
-          total: scanners.length,
-          message: `Discovered and merged ${records.length} ${source} games.`,
-          type: 'batch-updated',
+          emitProgress(onProgress, {
+            source,
+            phase: 'batch-complete',
+            current: completedCount,
+            total: scanners.length,
+            message: `Discovered and merged ${records.length} ${source} games.`,
+            type: 'batch-updated',
+          })
         })
+        await mergeQueue
+      } else {
+        completedCount += 1
       }
     } catch (error) {
       console.error(`[ScanService] Error in ${source} scanner:`, error)
       results.push({ source, records: [], error: error.message })
+      completedCount += 1
     }
+    await new Promise((resolve) => setImmediate(resolve))
   }
+
+  // Run scanners with bounded concurrency so heavy I/O scanners overlap without starving the UI
+  const SCAN_CONCURRENCY = 5
+  let nextIdx = 0
+  const workers = Array.from({ length: Math.min(SCAN_CONCURRENCY, scanners.length) }, async () => {
+    while (nextIdx < scanners.length) {
+      const idx = nextIdx++
+      await runOneScanner(scanners[idx])
+    }
+  })
+  await Promise.all(workers)
 
   // Reconcile uninstalled games across all non-Steam/non-Epic scanners (Steam & Epic reconcile inside their own scanners)
   let reconciled = { demoted: 0, removed: 0, promoted: 0 }

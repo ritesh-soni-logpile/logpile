@@ -1,11 +1,13 @@
 const fs = require('node:fs')
 const fsPromises = require('node:fs/promises')
 const path = require('node:path')
-const { execFileSync } = require('node:child_process')
+const { execFileSync, execFile } = require('node:child_process')
+const { promisify } = require('node:util')
+const execFileAsync = promisify(execFile)
 
 let _uninstallCache = null
 let _uninstallCacheAt = 0
-const UNINSTALL_CACHE_TTL_MS = 10000
+const UNINSTALL_CACHE_TTL_MS = 60000
 let _cachedInstallSizes = null
 
 function setCachedInstallSizes(sizeMap) {
@@ -140,6 +142,59 @@ function artworkUrls(appId) {
 function unique(values) { return [...new Set(values.filter(Boolean))] }
 function emitProgress(onProgress, payload) { if (typeof onProgress === 'function') onProgress(payload) }
 
+async function queryRegistryAsync(key, valueName) {
+  try {
+    const args = ['query', key]
+    if (valueName) args.push('/v', valueName)
+    const { stdout } = await execFileAsync('reg.exe', args, { encoding: 'utf8', windowsHide: true })
+    return stdout || ''
+  } catch { return '' }
+}
+
+async function readRegistryValueAsync(key, valueName) {
+  const output = await queryRegistryAsync(key, valueName)
+  const line = output.split(/\r?\n/).find((entry) => entry.toLowerCase().includes(valueName.toLowerCase()))
+  if (!line) return null
+  const match = line.match(new RegExp(`${valueName}\\s+REG_[A-Z0-9_]+\\s+(.+)$`, 'i'))
+  return match ? match[1].trim() : null
+}
+
+async function queryRegistryTreeAsync(root) {
+  try {
+    const { stdout } = await execFileAsync('reg.exe', ['query', root, '/s'], {
+      encoding: 'utf8',
+      windowsHide: true,
+      maxBuffer: 20 * 1024 * 1024,
+    })
+    return parseRegistryTreeOutput(stdout)
+  } catch {
+    return []
+  }
+}
+
+const UNINSTALL_REGISTRY_ROOTS = [
+  'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+  'HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+  'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+]
+
+async function warmUninstallRegistryCache(options = {}) {
+  const now = Date.now()
+  if (!options.forceRefresh && _uninstallCache && (now - _uninstallCacheAt < UNINSTALL_CACHE_TTL_MS)) {
+    return _uninstallCache
+  }
+  const results = await Promise.all(UNINSTALL_REGISTRY_ROOTS.map((root) => queryRegistryTreeAsync(root)))
+  const entries = []
+  for (const parsed of results) {
+    for (const item of parsed) {
+      if (item.DisplayName) entries.push(item)
+    }
+  }
+  _uninstallCache = entries
+  _uninstallCacheAt = Date.now()
+  return entries
+}
+
 /**
  * Reads all Windows Uninstall entries in 1 single batch pass (cached briefly per scan).
  * Prevents UI freezes caused by spawning dozens of individual reg.exe processes.
@@ -150,13 +205,8 @@ function getUninstallRegistryEntries(options = {}) {
   if (!options.forceRefresh && _uninstallCache && (now - _uninstallCacheAt < UNINSTALL_CACHE_TTL_MS)) {
     return _uninstallCache
   }
-  const roots = [
-    'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
-    'HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
-    'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
-  ]
   const entries = []
-  for (const root of roots) {
+  for (const root of UNINSTALL_REGISTRY_ROOTS) {
     const parsed = queryRegistryTree(root)
     for (const item of parsed) {
       if (item.DisplayName) entries.push(item)
@@ -228,6 +278,42 @@ function directorySizeSafe(directory, maxFiles = 25000) {
         try { total += fs.statSync(entryPath).size } catch {}
         if (seen >= maxFiles) break
       }
+    }
+  }
+  return total
+}
+
+async function directorySizeAsync(directory, maxFiles = 25000) {
+  if (!directory || !(await fileExistsAsync(directory))) return 0
+  const cached = getCachedInstallSize(directory)
+  if (cached !== null) return cached
+  let total = 0
+  let seen = 0
+  const stack = [directory]
+  const STAT_BATCH = 32
+  while (stack.length && seen < maxFiles) {
+    const current = stack.pop()
+    let entries = []
+    try { entries = await fsPromises.readdir(current, { withFileTypes: true }) } catch { continue }
+    const filePaths = []
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue
+      const entryPath = path.join(current, entry.name)
+      if (entry.isDirectory()) {
+        stack.push(entryPath)
+      } else {
+        filePaths.push(entryPath)
+        seen += 1
+        if (seen >= maxFiles) break
+      }
+    }
+    for (let i = 0; i < filePaths.length; i += STAT_BATCH) {
+      const batch = filePaths.slice(i, i + STAT_BATCH)
+      const sizes = await Promise.all(
+        batch.map((p) => fsPromises.stat(p).then((s) => s.size).catch(() => 0))
+      )
+      for (const sz of sizes) total += sz
+      await new Promise((resolve) => setImmediate(resolve))
     }
   }
   return total
@@ -392,10 +478,14 @@ module.exports = {
   isDriveMountedAsync,
   toNumber,
   queryRegistry,
+  queryRegistryAsync,
   readRegistryValue,
+  readRegistryValueAsync,
   parseRegistryTreeOutput,
   queryRegistryTree,
+  queryRegistryTreeAsync,
   clearRegistryCache,
+  warmUninstallRegistryCache,
   setCachedInstallSizes,
   getCachedInstallSize,
   artworkUrls,
@@ -407,6 +497,7 @@ module.exports = {
   cleanGameTitle,
   isOtherStoreInstallPath,
   directorySizeSafe,
+  directorySizeAsync,
   resolveGameExecutable,
   matchUninstallEntriesByRule,
 }

@@ -1,20 +1,18 @@
 const path = require('node:path')
-const { getUninstallRegistryEntries, fileExists, getDriveLetter, emitProgress, cleanExePath, resolveGameExecutable } = require('./scannerUtils.cjs')
-const { directorySize } = require('./gogScanner.cjs')
+const { warmUninstallRegistryCache, fileExists, fileExistsAsync, getDriveLetter, emitProgress, cleanExePath, resolveGameExecutable, directorySizeAsync } = require('./scannerUtils.cjs')
 
-function scanRepacks(onProgress) {
+async function scanRepacks(onProgress) {
   emitProgress(onProgress, { source: 'repack', phase: 'scanning', current: 0, total: 1, message: 'Scanning for standalone game installations...' })
   
-  const entries = getUninstallRegistryEntries()
-  const records = []
+  const entries = await warmUninstallRegistryCache()
+  const candidates = []
 
-  entries.forEach((item) => {
+  for (const item of entries) {
     const displayName = item.DisplayName || ''
     const publisher = item.Publisher || ''
     const installLocation = item.InstallLocation || ''
-    const displayIcon = item.DisplayIcon || ''
 
-    if (!displayName) return
+    if (!displayName) continue
 
     const nameLower = displayName.toLowerCase()
     const pathLower = installLocation.toLowerCase()
@@ -51,48 +49,57 @@ function scanRepacks(onProgress) {
       nameLower.includes('logpile')
 
     if (isStandaloneInstaller && !isSystemOrStore) {
-      const cleanTitle = displayName
-        .replace(/\[.*?\]/gi, '')
-        .replace(/\(.*?\)/gi, '')
-        .replace(/v\d+(\.\d+)+/gi, '')
-        .trim()
-
-      const folderPath = installLocation || (displayIcon ? path.dirname(displayIcon.replace(/,\d+$/, '')) : null)
-      const normalizedPath = folderPath ? path.normalize(folderPath) : null
-      const isOnline = normalizedPath && fileExists(normalizedPath)
-      const rawIconExe = cleanExePath(displayIcon)
-      const iconIsValidGameExe = rawIconExe && fileExists(rawIconExe) && !/(?:unins|setup|redist)/i.test(path.basename(rawIconExe))
-      const resolvedExe = iconIsValidGameExe
-        ? rawIconExe
-        : (isOnline ? resolveGameExecutable(normalizedPath, cleanTitle || displayName.trim(), { maxDepth: 3 }) : null)
-
-      records.push({
-        canonicalTitle: cleanTitle || displayName.trim(),
-        normalizedTitle: cleanTitle || displayName.trim(),
-        description: null,
-        developer: null,
-        publisher: publisher.trim() || 'Standalone',
-        releaseDate: null,
-        coverUrl: null,
-        heroUrl: null,
-        isInstalled: Boolean(isOnline),
-        driveLetter: getDriveLetter(normalizedPath),
-        installPath: normalizedPath,
-        installSizeBytes: isOnline ? directorySize(normalizedPath) : 0,
-        playTimeSeconds: 0,
-        lastPlayed: null,
-        platform: 'repack',
-        platformGameId: item.key.split('\\').pop(),
-        platformLaunchId: item.key.split('\\').pop(),
-        idSource: 'repack-registry:uninstall-key',
-        launchUri: null,
-        installUri: null,
-        executable: resolvedExe,
-        source: 'local-scan',
-        driveStatus: isOnline ? 'online' : 'offline',
-      })
+      candidates.push(item)
     }
-  })
+  }
+
+  const records = await Promise.all(candidates.map(async (item) => {
+    const displayName = item.DisplayName || ''
+    const publisher = item.Publisher || ''
+    const installLocation = item.InstallLocation || ''
+    const displayIcon = item.DisplayIcon || ''
+
+    const cleanTitle = displayName
+      .replace(/\[.*?\]/gi, '')
+      .replace(/\(.*?\)/gi, '')
+      .replace(/v\d+(\.\d+)+/gi, '')
+      .trim()
+
+    const folderPath = installLocation || (displayIcon ? path.dirname(displayIcon.replace(/,\d+$/, '')) : null)
+    const normalizedPath = folderPath ? path.normalize(folderPath) : null
+    const isOnline = normalizedPath ? await fileExistsAsync(normalizedPath) : false
+    const rawIconExe = cleanExePath(displayIcon)
+    const iconIsValidGameExe = rawIconExe && fileExists(rawIconExe) && !/(?:unins|setup|redist)/i.test(path.basename(rawIconExe))
+    const resolvedExe = iconIsValidGameExe
+      ? rawIconExe
+      : (isOnline ? resolveGameExecutable(normalizedPath, cleanTitle || displayName.trim(), { maxDepth: 3 }) : null)
+
+    return {
+      canonicalTitle: cleanTitle || displayName.trim(),
+      normalizedTitle: cleanTitle || displayName.trim(),
+      description: null,
+      developer: null,
+      publisher: publisher.trim() || 'Standalone',
+      releaseDate: null,
+      coverUrl: null,
+      heroUrl: null,
+      isInstalled: Boolean(isOnline),
+      driveLetter: getDriveLetter(normalizedPath),
+      installPath: normalizedPath,
+      installSizeBytes: isOnline ? await directorySizeAsync(normalizedPath) : 0,
+      playTimeSeconds: 0,
+      lastPlayed: null,
+      platform: 'repack',
+      platformGameId: item.key.split('\\').pop(),
+      platformLaunchId: item.key.split('\\').pop(),
+      idSource: 'repack-registry:uninstall-key',
+      launchUri: null,
+      installUri: null,
+      executable: resolvedExe,
+      source: 'local-scan',
+      driveStatus: isOnline ? 'online' : 'offline',
+    }
+  }))
 
   emitProgress(onProgress, { source: 'repack', phase: 'complete', current: 1, total: 1, message: `Found ${records.length} standalone installations.` })
   return { source: 'repack', records }
