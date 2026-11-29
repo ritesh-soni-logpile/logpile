@@ -7394,12 +7394,15 @@ function App() {
       canvas.width = Math.round(captureWidth * outputScale)
       canvas.height = Math.round(totalDips * outputScale)
       const ctx = canvas.getContext('2d')
+      ctx.fillStyle = getComputedStyle(document.body).backgroundColor || '#0d0f14'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
       ctx.imageSmoothingEnabled = true
       ctx.imageSmoothingQuality = 'high'
 
       for (const slice of slices) {
         const destY = Math.round(slice.topDips * outputScale)
-        const destH = Math.round(slice.heightDips * outputScale)
+        const nextY = Math.round((slice.topDips + slice.heightDips) * outputScale)
+        const destH = Math.max(1, nextY - destY)
         if (slice.isTail) {
           ctx.drawImage(
             slice.img,
