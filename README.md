@@ -19,6 +19,10 @@
   </a>
 </p>
 
+<p align="center">
+  <sub>Windows code signing via <a href="https://signpath.org/">SignPath Foundation</a> (integration in progress).</sub>
+</p>
+
 <!-- Hero Demonstration -->
 <p align="center">
   <img src="docs/assets/desktop-library-kinetic.jpg" alt="Logpile Desktop Library (Kinetic Theme)" width="100%" />
