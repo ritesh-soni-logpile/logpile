@@ -73,7 +73,53 @@ function autoHideEnabled(db) {
   try { return db.prepare("SELECT value FROM app_settings WHERE key = 'auto_hide_support_entries'").get()?.value !== '0' } catch { return true }
 }
 
-function findMatchingGame(db, record) {
+function normPathKey(p) {
+  return String(p || '').trim().replace(/[\\/]+$/, '').toLowerCase()
+}
+
+function createBatchContext(db) {
+  const ctx = {
+    autoHide: autoHideEnabled(db) ? 1 : 0,
+    bySourceKey: new Map(), // `${platform}:${lowerPlatformGameId}` -> gameId
+    byInstallPath: new Map(), // normalized install_path -> gameId (base games only)
+    byNormTitle: new Map(), // normalizeCanonicalTitle -> gameId
+    stmts: {
+      getGameById: db.prepare('SELECT * FROM games WHERE id = ?'),
+      getSourcesByGameId: db.prepare('SELECT * FROM game_sources WHERE game_id = ?'),
+      detachSource: db.prepare('DELETE FROM game_sources WHERE game_id = ? AND platform = ? AND LOWER(platform_game_id) = LOWER(?)'),
+      detachOtherSources: db.prepare('DELETE FROM game_sources WHERE game_id = ? AND platform = ? AND LOWER(platform_game_id) != LOWER(?)'),
+      sumPlaytime: db.prepare('SELECT COALESCE(SUM(play_time_seconds), 0) AS total FROM game_sources WHERE game_id = ?'),
+      updatePlaytime: db.prepare("UPDATE games SET play_time_seconds = ?, backlog_status = CASE WHEN backlog_status = 'unplayed' THEN 'playing' ELSE backlog_status END, updated_at = CURRENT_TIMESTAMP WHERE id = ?"),
+    },
+  }
+
+  for (const row of db.prepare('SELECT id, canonical_title, normalized_title, install_path, is_dlc FROM games').all()) {
+    const idVal = row.id
+    if (row.normalized_title && !ctx.byNormTitle.has(row.normalized_title)) {
+      ctx.byNormTitle.set(row.normalized_title, idVal)
+    }
+    const canonNorm = normalizeCanonicalTitle(row.canonical_title)
+    if (canonNorm && !ctx.byNormTitle.has(canonNorm)) {
+      ctx.byNormTitle.set(canonNorm, idVal)
+    }
+    if (row.install_path && !row.is_dlc) {
+      const pk = normPathKey(row.install_path)
+      if (pk && !ctx.byInstallPath.has(pk)) {
+        ctx.byInstallPath.set(pk, idVal)
+      }
+    }
+  }
+
+  for (const src of db.prepare('SELECT game_id, platform, platform_game_id FROM game_sources').all()) {
+    if (!src.platform || !src.platform_game_id) continue
+    const key = `${src.platform}:${String(src.platform_game_id).toLowerCase()}`
+    if (!ctx.bySourceKey.has(key)) ctx.bySourceKey.set(key, src.game_id)
+  }
+
+  return ctx
+}
+
+function findMatchingGame(db, record, ctx = null) {
   const platform = normalizeRecordPlatform(record.platform)
   const platformGameId = clean(record.platformGameId)
   const canonicalTitle = clean(record.canonicalTitle) || ''
@@ -81,17 +127,28 @@ function findMatchingGame(db, record) {
 
   // 1. Match by real storefront/registry platform_game_id first (prevents duplicates if a title has TM/encoding drift)
   if (platformGameId && !isTitleFallbackId(platformGameId, canonicalTitle)) {
-    const bySourceId = db.prepare(`
-      SELECT g.* FROM games g
-      JOIN game_sources gs ON gs.game_id = g.id
-      WHERE gs.platform = ? AND LOWER(gs.platform_game_id) = LOWER(?)
-      LIMIT 1
-    `).get(platform, platformGameId)
+    let bySourceId = null
+    if (ctx) {
+      const matchedId = ctx.bySourceKey.get(`${platform}:${platformGameId.toLowerCase()}`)
+      if (matchedId) bySourceId = ctx.stmts.getGameById.get(matchedId) || null
+    } else {
+      bySourceId = db.prepare(`
+        SELECT g.* FROM games g
+        JOIN game_sources gs ON gs.game_id = g.id
+        WHERE gs.platform = ? AND LOWER(gs.platform_game_id) = LOWER(?)
+        LIMIT 1
+      `).get(platform, platformGameId)
+    }
     if (bySourceId) {
       // Self-heal: if a DLC's platform_game_id was previously attached to a base game row, detach it
       if (incomingIsDlc && (bySourceId.is_dlc || 0) === 0 && !isDlcTitle(bySourceId.canonical_title)) {
-        db.prepare('DELETE FROM game_sources WHERE game_id = ? AND platform = ? AND LOWER(platform_game_id) = LOWER(?)')
-          .run(bySourceId.id, platform, platformGameId)
+        if (ctx) {
+          ctx.stmts.detachSource.run(bySourceId.id, platform, platformGameId)
+          ctx.bySourceKey.delete(`${platform}:${platformGameId.toLowerCase()}`)
+        } else {
+          db.prepare('DELETE FROM game_sources WHERE game_id = ? AND platform = ? AND LOWER(platform_game_id) = LOWER(?)')
+            .run(bySourceId.id, platform, platformGameId)
+        }
       } else {
         return bySourceId
       }
@@ -101,14 +158,26 @@ function findMatchingGame(db, record) {
   // 2. Match by exact normalized install_path if available (base games only — never merge DLCs into base games by folder)
   const installPath = clean(record.installPath)
   if (installPath && !incomingIsDlc) {
-    const normTarget = installPath.replace(/[\\/]+$/, '').toLowerCase()
-    const installedGames = db.prepare("SELECT * FROM games WHERE install_path IS NOT NULL AND TRIM(install_path) != '' AND (is_dlc = 0 OR is_dlc IS NULL)").all()
-    const byPath = installedGames.find((g) => String(g.install_path || '').trim().replace(/[\\/]+$/, '').toLowerCase() === normTarget)
-    if (byPath) return byPath
+    const normTarget = normPathKey(installPath)
+    if (ctx) {
+      const matchedId = ctx.byInstallPath.get(normTarget)
+      if (matchedId) {
+        const byPath = ctx.stmts.getGameById.get(matchedId)
+        if (byPath) return byPath
+      }
+    } else {
+      const installedGames = db.prepare("SELECT * FROM games WHERE install_path IS NOT NULL AND TRIM(install_path) != '' AND (is_dlc = 0 OR is_dlc IS NULL)").all()
+      const byPath = installedGames.find((g) => normPathKey(g.install_path) === normTarget)
+      if (byPath) return byPath
+    }
   }
 
   // 3. Fallback: match by normalized canonical title
   const normalized = normalizeCanonicalTitle(record.canonicalTitle)
+  if (ctx) {
+    const matchedId = ctx.byNormTitle.get(normalized)
+    return matchedId ? (ctx.stmts.getGameById.get(matchedId) || null) : null
+  }
   const direct = db.prepare('SELECT * FROM games WHERE normalized_title = ? LIMIT 1').get(normalized)
   if (direct) return direct
   const candidates = db.prepare('SELECT id, canonical_title FROM games').all()
@@ -116,16 +185,17 @@ function findMatchingGame(db, record) {
   return matched ? db.prepare('SELECT * FROM games WHERE id = ?').get(matched.id) : null
 }
 
-function mergeRecord(db, record) {
+function mergeRecord(db, record, ctx = null) {
   const canonicalTitle = cleanTitlePrefixes(clean(record.canonicalTitle) || 'Untitled')
   const normalized = normalizeCanonicalTitle(canonicalTitle)
-  let game = findMatchingGame(db, record)
+  let game = findMatchingGame(db, record, ctx)
   let created = false
   let sourceLinked = false
   const strictUtility = isUtilityTitle(canonicalTitle) ? 1 : 0
   const strictDlc = isDlcTitle(canonicalTitle) ? 1 : 0
   const isException = isDlcException(canonicalTitle) ? 1 : 0
-  const strictHidden = autoHideEnabled(db) && isHiddenByDefaultTitle(canonicalTitle) ? 1 : 0
+  const autoHide = ctx ? ctx.autoHide : (autoHideEnabled(db) ? 1 : 0)
+  const strictHidden = autoHide && isHiddenByDefaultTitle(canonicalTitle) ? 1 : 0
   if (!game) {
     const gameId = id()
     db.prepare(`INSERT INTO games (
@@ -167,8 +237,15 @@ function mergeRecord(db, record) {
       hiddenReason: record.hiddenReason || (strictHidden ? 'support-component-or-addon' : null),
       driveStatus: record.driveStatus || 'online',
     })
-    game = db.prepare('SELECT * FROM games WHERE id = ?').get(gameId)
+    game = ctx ? ctx.stmts.getGameById.get(gameId) : db.prepare('SELECT * FROM games WHERE id = ?').get(gameId)
     created = true
+    if (ctx && game) {
+      if (normalized && !ctx.byNormTitle.has(normalized)) ctx.byNormTitle.set(normalized, game.id)
+      if (game.install_path && !game.is_dlc) {
+        const pk = normPathKey(game.install_path)
+        if (pk && !ctx.byInstallPath.has(pk)) ctx.byInstallPath.set(pk, game.id)
+      }
+    }
   } else {
     const incomingTier = getEditionTierScore(canonicalTitle)
     const existingTier = getEditionTierScore(game.canonical_title)
@@ -269,18 +346,26 @@ function mergeRecord(db, record) {
       hijackedByDlc: hijackedByDlc ? 1 : 0,
       isHidden: record.isHidden ? 1 : 0,
       strictHidden,
-      autoHideSupportEntries: autoHideEnabled(db) ? 1 : 0,
+      autoHideSupportEntries: autoHide,
       hiddenReason: clean(record.hiddenReason) || '',
       driveStatus: record.driveStatus || 'online',
     })
-    game = db.prepare('SELECT * FROM games WHERE id = ?').get(game.id)
+    game = ctx ? ctx.stmts.getGameById.get(game.id) : db.prepare('SELECT * FROM games WHERE id = ?').get(game.id)
+    if (ctx && game) {
+      const updatedNorm = normalizeCanonicalTitle(game.canonical_title)
+      if (updatedNorm && !ctx.byNormTitle.has(updatedNorm)) ctx.byNormTitle.set(updatedNorm, game.id)
+      if (game.install_path && !game.is_dlc) {
+        const pk = normPathKey(game.install_path)
+        if (pk && !ctx.byInstallPath.has(pk)) ctx.byInstallPath.set(pk, game.id)
+      }
+    }
   }
   const platform = normalizeRecordPlatform(record.platform)
   const incomingStoreName = recordStoreName(record)
   const platformGameId = clean(record.platformGameId) || canonicalTitle
   const platformLaunchId = clean(record.platformLaunchId) || platformGameId
   const idSource = sourceIdSource(record, canonicalTitle)
-  const existingSources = db.prepare('SELECT * FROM game_sources WHERE game_id = ?').all(game.id)
+  const existingSources = ctx ? ctx.stmts.getSourcesByGameId.all(game.id) : db.prepare('SELECT * FROM game_sources WHERE game_id = ?').all(game.id)
   const sameStore = (source) => {
     if (source.platform !== platform) return false
     if (platform !== 'custom') return true
@@ -355,10 +440,21 @@ function mergeRecord(db, record) {
       Number(record.playTimeSeconds || 0), incomingStoreName,
       sourceInstallPath, sourceInstallSize, sourceExePath, sourceLaunchArgs, sourceIsInstalled
     )
+    if (ctx && platformGameId) {
+      ctx.bySourceKey.set(`${platform}:${platformGameId.toLowerCase()}`, game.id)
+    }
     sourceLinked = existingSources.length > 0
   }
-  const sourceTotal = db.prepare('SELECT COALESCE(SUM(play_time_seconds), 0) AS total FROM game_sources WHERE game_id = ?').get(game.id).total
-  if (sourceTotal > 0) db.prepare("UPDATE games SET play_time_seconds = ?, backlog_status = CASE WHEN backlog_status = 'unplayed' THEN 'playing' ELSE backlog_status END, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(sourceTotal, game.id)
+  if (ctx && exactSource && platformGameId) {
+    ctx.bySourceKey.set(`${platform}:${platformGameId.toLowerCase()}`, game.id)
+  } else if (ctx && replaceableSource && !isTitleFallbackId(platformGameId, canonicalTitle)) {
+    ctx.bySourceKey.set(`${platform}:${platformGameId.toLowerCase()}`, game.id)
+  }
+  const sourceTotal = (ctx ? ctx.stmts.sumPlaytime.get(game.id) : db.prepare('SELECT COALESCE(SUM(play_time_seconds), 0) AS total FROM game_sources WHERE game_id = ?').get(game.id)).total
+  if (sourceTotal > 0) {
+    if (ctx) ctx.stmts.updatePlaytime.run(sourceTotal, game.id)
+    else db.prepare("UPDATE games SET play_time_seconds = ?, backlog_status = CASE WHEN backlog_status = 'unplayed' THEN 'playing' ELSE backlog_status END, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(sourceTotal, game.id)
+  }
   return { created, updated: !created, sourceLinked, multiPlatformDuplicate: sourceLinked }
 }
 
@@ -367,10 +463,11 @@ async function mergeRecords(db, records, chunkSize = 50) {
   const allRecords = Array.isArray(records) ? records : []
   if (!allRecords.length || !db) return summary
 
+  const ctx = createBatchContext(db)
   const chunkTransaction = db.transaction((chunk) => {
     for (const record of chunk) {
       if (!record?.canonicalTitle) continue
-      const result = mergeRecord(db, record)
+      const result = mergeRecord(db, record, ctx)
       if (result.created) summary.created += 1
       if (result.updated) summary.updated += 1
       if (result.sourceLinked) {

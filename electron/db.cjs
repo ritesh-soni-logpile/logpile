@@ -279,12 +279,6 @@ function consolidateDuplicateGames(db) {
 
 function reconcileSteamAppIds(db) {
   try {
-    const { getSteamAppCache, findSteamRoot, normalizeTitleKey } = require('../src/main/services/steamFamilyService.cjs')
-    const steamRoot = findSteamRoot()
-    if (!steamRoot) return
-    const appCache = getSteamAppCache(steamRoot)
-    if (!appCache || !appCache.titlesByAppId || Object.keys(appCache.titlesByAppId).length === 0) return
-
     const rows = db.prepare(`
       SELECT s.id, g.canonical_title, s.platform_game_id
       FROM game_sources s
@@ -293,6 +287,12 @@ function reconcileSteamAppIds(db) {
     `).all()
 
     if (!rows || rows.length === 0) return
+
+    const { getSteamAppCache, findSteamRoot, normalizeTitleKey } = require('../src/main/services/steamFamilyService.cjs')
+    const steamRoot = findSteamRoot()
+    if (!steamRoot) return
+    const appCache = getSteamAppCache(steamRoot)
+    if (!appCache || !appCache.titlesByAppId || Object.keys(appCache.titlesByAppId).length === 0) return
 
     const updateStmt = db.prepare(`
       UPDATE game_sources
@@ -643,7 +643,13 @@ function createDatabase(dbPath) {
   try {
     db.prepare("UPDATE games SET status = COALESCE(NULLIF(status, ''), backlog_status, 'unplayed') WHERE status IS NULL OR status = ''").run()
   } catch {}
-  db.exec('CREATE INDEX IF NOT EXISTS idx_games_is_dlc ON games(is_dlc)')
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_games_is_dlc ON games(is_dlc);
+    CREATE INDEX IF NOT EXISTS idx_games_install_path ON games(install_path);
+    CREATE INDEX IF NOT EXISTS idx_games_is_hidden ON games(is_hidden);
+    CREATE INDEX IF NOT EXISTS idx_sources_platform_gid ON game_sources(platform, LOWER(platform_game_id));
+    CREATE INDEX IF NOT EXISTS idx_knowledge_canonical_title ON game_knowledge(canonical_title);
+  `)
   enforceUtilityClassification(db)
   enforceHiddenClassification(db)
   db.prepare("UPDATE games SET genres = genre WHERE (genres IS NULL OR TRIM(genres) = '') AND genre IS NOT NULL AND TRIM(genre) <> ''").run()
@@ -685,7 +691,8 @@ function getGames(db, filters = {}, sort = {}) {
     where.push('g.is_utility = 0')
     if (!filters.includeDlc) where.push('g.is_dlc = 0')
   }
-  if (!filters.includeHidden) where.push('g.is_hidden = 0')
+  if (filters.hiddenOnly) where.push('g.is_hidden = 1')
+  else if (!filters.includeHidden) where.push('g.is_hidden = 0')
   if (filters.platform && PLATFORM_NAMES.has(filters.platform)) {
     where.push(`EXISTS (SELECT 1 FROM game_sources filter_source WHERE filter_source.game_id = g.id AND ${platformKeySql('filter_source.platform')} = @platform)`)
     params.platform = filters.platform
@@ -861,6 +868,8 @@ function getLibrarySettings(db) {
   const storedOverlayShortcut = getAppSetting(db, 'overlay_shortcut', 'CommandOrControl+Shift+Space')
   const storedFpsShortcut = getAppSetting(db, 'fps_shortcut', 'CommandOrControl+Shift+F')
   const storedSearchShortcut = getAppSetting(db, 'search_shortcut', 'CommandOrControl+F')
+  const storedConsoleModeShortcut = getAppSetting(db, 'console_mode_shortcut', 'F11')
+  const storedAllowEscExitConsole = getAppSetting(db, 'allow_esc_exit_console', 'false')
   const storedFpsEnabled = getAppSetting(db, 'fps_enabled', 'false')
   const storedFpsPosition = getAppSetting(db, 'fps_position', 'top-right')
   const storedFpsOrientation = getAppSetting(db, 'fps_orientation', 'horizontal')
@@ -880,11 +889,17 @@ function getLibrarySettings(db) {
     fps: true,
     onePercentLow: true,
     frametime: true,
+    bottleneck: true,
     gpu: true,
+    gpuTemp: true,
+    gpuClock: false,
+    vram: true,
     cpu: true,
+    cpuClock: false,
     ram: true,
-    battery: true,
     clock: true,
+    battery: false,
+    hwinfoCpuTemp: false,
   }
   if (storedFpsMetrics) {
     try {
@@ -906,6 +921,8 @@ function getLibrarySettings(db) {
     overlayShortcut: typeof storedOverlayShortcut === 'string' && storedOverlayShortcut ? storedOverlayShortcut : 'CommandOrControl+Shift+Space',
     fpsShortcut: typeof storedFpsShortcut === 'string' && storedFpsShortcut ? storedFpsShortcut : 'CommandOrControl+Shift+F',
     searchShortcut: typeof storedSearchShortcut === 'string' && storedSearchShortcut ? storedSearchShortcut : 'CommandOrControl+F',
+    consoleModeShortcut: typeof storedConsoleModeShortcut === 'string' && storedConsoleModeShortcut ? storedConsoleModeShortcut : 'F11',
+    allowEscExitConsole: storedAllowEscExitConsole === 'true' || storedAllowEscExitConsole === '1',
     fpsEnabled: storedFpsEnabled === 'true' || storedFpsEnabled === '1',
     fpsPosition: typeof storedFpsPosition === 'string' && storedFpsPosition ? storedFpsPosition : 'top-right',
     fpsOrientation: typeof storedFpsOrientation === 'string' && storedFpsOrientation ? storedFpsOrientation : 'horizontal',
@@ -930,6 +947,8 @@ function setLibrarySettings(db, settings = {}) {
   if (settings.overlayShortcut !== undefined && (typeof settings.overlayShortcut !== 'string' || settings.overlayShortcut.length > 100)) throw new Error('Invalid overlay shortcut.')
   if (settings.fpsShortcut !== undefined && (typeof settings.fpsShortcut !== 'string' || settings.fpsShortcut.length > 100)) throw new Error('Invalid FPS shortcut.')
   if (settings.searchShortcut !== undefined && (typeof settings.searchShortcut !== 'string' || settings.searchShortcut.length > 100)) throw new Error('Invalid search shortcut.')
+  if (settings.consoleModeShortcut !== undefined && (typeof settings.consoleModeShortcut !== 'string' || settings.consoleModeShortcut.length > 100)) throw new Error('Invalid console mode shortcut.')
+  if (settings.allowEscExitConsole !== undefined && typeof settings.allowEscExitConsole !== 'boolean') throw new Error('Invalid Esc exit console setting.')
   if (settings.fpsEnabled !== undefined && typeof settings.fpsEnabled !== 'boolean') throw new Error('Invalid FPS enabled setting.')
   if (settings.fpsPosition !== undefined && typeof settings.fpsPosition !== 'string') throw new Error('Invalid FPS position.')
   if (settings.fpsOrientation !== undefined && typeof settings.fpsOrientation !== 'string') throw new Error('Invalid FPS orientation.')
@@ -949,6 +968,8 @@ function setLibrarySettings(db, settings = {}) {
   if (settings.overlayShortcut !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('overlay_shortcut', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(settings.overlayShortcut).trim())
   if (settings.fpsShortcut !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('fps_shortcut', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(settings.fpsShortcut).trim())
   if (settings.searchShortcut !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('search_shortcut', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(settings.searchShortcut).trim())
+  if (settings.consoleModeShortcut !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('console_mode_shortcut', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(settings.consoleModeShortcut).trim() || 'F11')
+  if (settings.allowEscExitConsole !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('allow_esc_exit_console', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(settings.allowEscExitConsole ? 'true' : 'false')
   if (settings.fpsEnabled !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('fps_enabled', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(settings.fpsEnabled ? 'true' : 'false')
   if (settings.fpsPosition !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('fps_position', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(settings.fpsPosition).trim())
   if (settings.fpsOrientation !== undefined) db.prepare("INSERT INTO app_settings (key, value) VALUES ('fps_orientation', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(settings.fpsOrientation).trim())
@@ -1082,6 +1103,8 @@ function setAppConfig(db, key, value) {
   } catch {}
 }
 
+const activityLegacySchemaCache = new WeakMap()
+
 function logActivity(db, eventType, gameId = null, details = null) {
   if (!db) return
   const now = Date.now()
@@ -1092,13 +1115,17 @@ function logActivity(db, eventType, gameId = null, details = null) {
     try { detailsStr = JSON.stringify(details) } catch { detailsStr = '{}' }
   }
 
-  const validTypes = new Set(['scan', 'metadata_update', 'artwork_update', 'game_launch', 'backup'])
+  const validTypes = new Set(['scan', 'metadata_update', 'artwork_update', 'game_launch', 'backup', 'game_moved'])
   const safeEventType = validTypes.has(eventType) ? eventType : String(eventType || 'scan')
-  const safeGameId = gameId !== null && gameId !== undefined ? (Number.isInteger(Number(gameId)) ? Number(gameId) : null) : null
+  const safeGameId = (gameId !== null && gameId !== undefined && String(gameId).trim()) ? String(gameId).trim() : null
 
   try {
-    const cols = db.prepare('PRAGMA table_info(activity_log)').all().map((c) => c.name)
-    const hasLegacy = cols.includes('title') && cols.includes('status')
+    let hasLegacy = activityLegacySchemaCache.get(db)
+    if (hasLegacy === undefined) {
+      const cols = db.prepare('PRAGMA table_info(activity_log)').all().map((c) => c.name)
+      hasLegacy = cols.includes('title') && cols.includes('status')
+      activityLegacySchemaCache.set(db, hasLegacy)
+    }
     if (hasLegacy) {
       let title = safeEventType
       let message = ''
@@ -1333,8 +1360,55 @@ function bulkSetGameHidden(db, gameIds, hidden) {
 }
 
 function getRandomInstalledGame(db) {
-  const rows = getGames(db, { installed: true, utility: false }, { field: 'canonical_title', direction: 'asc' })
-  return rows.length ? rows[Math.floor(Math.random() * rows.length)] : null
+  const row = db.prepare(`
+    SELECT g.*,
+      COALESCE((SELECT json_group_array(json_object(
+        'id', gs.id,
+        'platform', gs.platform,
+        'platformGameId', gs.platform_game_id,
+        'platformLaunchId', gs.platform_launch_id,
+        'idSource', gs.id_source,
+        'launchUri', gs.launch_uri,
+        'installUri', gs.install_uri,
+        'sourceName', gs.source_name,
+        'ownershipStatus', gs.ownership_status,
+        'installPath', gs.install_path,
+        'executablePath', gs.executable_path,
+        'launchArguments', gs.launch_arguments,
+        'isInstalled', gs.is_installed
+      )) FROM game_sources gs WHERE gs.game_id = g.id), '[]') AS sources_json
+    FROM games g
+    WHERE g.is_installed = 1 AND g.is_utility = 0 AND g.is_dlc = 0 AND COALESCE(g.is_hidden, 0) = 0
+    ORDER BY RANDOM()
+    LIMIT 1
+  `).get()
+  if (!row) return null
+  return {
+    ...row,
+    executable_path: resolvePortablePath(row.executable_path),
+    install_path: resolvePortablePath(row.install_path),
+    status: row.status || row.backlog_status || 'unplayed',
+    completed_at: row.completed_at || null,
+    is_installed: Boolean(row.is_installed),
+    is_favorite: Boolean(row.is_favorite),
+    is_utility: Boolean(row.is_utility),
+    is_dlc: Boolean(row.is_dlc),
+    is_hidden: Boolean(row.is_hidden),
+    has_guide: Boolean(row.has_guide),
+    save_dir_path: row.save_dir_path || null,
+    active_mod_profile: row.active_mod_profile || null,
+    last_checkpoint_note: row.last_checkpoint_note || null,
+    last_checkpoint_at: row.last_checkpoint_at || null,
+    sources: JSON.parse(row.sources_json)
+      .filter((source) => source.platform !== null)
+      .map((source) => ({
+        ...source,
+        installPath: resolvePortablePath(source.installPath),
+        executablePath: resolvePortablePath(source.executablePath),
+        isInstalled: Boolean(source.isInstalled),
+      })),
+    install_size_gb: Number((row.install_size_bytes / (1024 ** 3)).toFixed(2)),
+  }
 }
 
 function hasArtworkValue(value) { return typeof value === 'string' && value.trim().length > 0 }

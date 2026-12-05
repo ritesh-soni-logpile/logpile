@@ -8,6 +8,29 @@ try {
   logNetworkActivity = dbModule.logNetworkActivity
 } catch {}
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const extSignal = options?.signal
+  const onExtAbort = () => controller.abort()
+  if (extSignal) {
+    if (extSignal.aborted) {
+      clearTimeout(timer)
+      controller.abort()
+    } else {
+      extSignal.addEventListener('abort', onExtAbort, { once: true })
+    }
+  }
+  try {
+    return await fetch(url, { ...options, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+    if (extSignal) {
+      try { extSignal.removeEventListener('abort', onExtAbort) } catch {}
+    }
+  }
+}
+
 async function getIgdbToken(clientId, clientSecret, options = {}) {
   const cleanId = String(clientId || '').trim()
   const cleanSecret = String(clientSecret || '').trim()
@@ -25,11 +48,12 @@ async function getIgdbToken(clientId, clientSecret, options = {}) {
       client_secret: cleanSecret,
       grant_type: 'client_credentials',
     })
-    const res = await fetch('https://id.twitch.tv/oauth2/token', {
+    const res = await fetchWithTimeout('https://id.twitch.tv/oauth2/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: bodyParams.toString(),
-    })
+      signal: options?.signal,
+    }, 8000)
     const text = await res.text()
     const byteLength = Buffer.byteLength(text, 'utf8')
     const durationMs = Date.now() - startTime
@@ -83,11 +107,11 @@ async function testIgdbConnection(clientId, clientSecret) {
       client_secret: cleanSecret,
       grant_type: 'client_credentials',
     })
-    const res = await fetch('https://id.twitch.tv/oauth2/token', {
+    const res = await fetchWithTimeout('https://id.twitch.tv/oauth2/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: bodyParams.toString(),
-    })
+    }, 8000)
     const data = await res.json().catch(() => null)
     if (!res.ok) {
       return {
@@ -238,7 +262,7 @@ async function fetchIgdbBySteamAppId(steamAppId, cleanId, token, signal, options
   const body = `fields game.id, game.name, game.summary, game.storyline, game.first_release_date, game.genres.name, game.involved_companies.developer, game.involved_companies.publisher, game.involved_companies.company.name; where uid = "${String(steamAppId).trim()}"; limit 1;`
   try {
     const startTime = Date.now()
-    const res = await fetch('https://api.igdb.com/v4/external_games', {
+    const res = await fetchWithTimeout('https://api.igdb.com/v4/external_games', {
       method: 'POST',
       headers: {
         'Client-ID': cleanId,
@@ -248,7 +272,7 @@ async function fetchIgdbBySteamAppId(steamAppId, cleanId, token, signal, options
       },
       body,
       signal,
-    })
+    }, 8000)
     const text = await res.text()
     const bytes = Buffer.byteLength(text, 'utf8')
     const durationMs = Date.now() - startTime
@@ -383,7 +407,7 @@ async function fetchIgdbMetadata(title, clientId, clientSecret, signal, steamApp
   const cleanSecret = String(clientSecret || '').trim()
   if ((!title && !steamAppId) || !cleanId || !cleanSecret) return null
 
-  const token = await getIgdbToken(cleanId, cleanSecret)
+  const token = await getIgdbToken(cleanId, cleanSecret, { ...options, signal })
   if (!token) return null
 
   // Strategy 1: If Steam App ID is available, query IGDB external_games directly ONLY if the title matches closely
@@ -408,7 +432,7 @@ async function fetchIgdbMetadata(title, clientId, clientSecret, signal, steamApp
     try {
       const exactQuery = `where name = "${escapedTitle}"; fields name, summary, storyline, first_release_date, category, platforms.name, genres.name, involved_companies.developer, involved_companies.publisher, involved_companies.company.name; limit 3;`
       const startTime = Date.now()
-      const exactRes = await fetch('https://api.igdb.com/v4/games', {
+      const exactRes = await fetchWithTimeout('https://api.igdb.com/v4/games', {
         method: 'POST',
         headers: {
           'Client-ID': cleanId,
@@ -418,7 +442,7 @@ async function fetchIgdbMetadata(title, clientId, clientSecret, signal, steamApp
         },
         body: exactQuery,
         signal,
-      })
+      }, 8000)
       const exactText = await exactRes.text()
       const exactBytes = Buffer.byteLength(exactText, 'utf8')
       const durationMs = Date.now() - startTime
@@ -460,7 +484,7 @@ async function fetchIgdbMetadata(title, clientId, clientSecret, signal, steamApp
 
     try {
       const startTime = Date.now()
-      const res = await fetch('https://api.igdb.com/v4/games', {
+      const res = await fetchWithTimeout('https://api.igdb.com/v4/games', {
         method: 'POST',
         headers: {
           'Client-ID': cleanId,
@@ -470,7 +494,7 @@ async function fetchIgdbMetadata(title, clientId, clientSecret, signal, steamApp
         },
         body: bodyQuery,
         signal,
-      })
+      }, 8000)
       const resText = await res.text()
       const resBytes = Buffer.byteLength(resText, 'utf8')
       const durationMs = Date.now() - startTime

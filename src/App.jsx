@@ -1,4 +1,4 @@
-import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react'
+import { Component, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
@@ -49,7 +49,6 @@ import { IntroSplash, THEME_LOGOS } from './components/IntroSplash'
 import { InstallerApp } from './components/InstallerApp'
 import { getCustomThemes, getEnabledAddonIds, getCustomCss, applyCustomCss } from './utils/themeAddons'
 import logoDark from './assets/logo.png'
-import logoLight from './assets/logo-light.png'
 const logo = logoDark
 
 const fallbackApi = {
@@ -64,7 +63,7 @@ const fallbackApi = {
   scanner: { async scanAll() { return {} }, async chooseFolder() { return null }, async chooseImportFile() { return null }, async importFile() { return {} }, async importBuffer() { return {} }, onProgress() { return () => {} } },
   games: { async openUri() {}, async getMedia() { return { success: false, screenshots: [], movies: [] } }, async changeArtwork() { return null }, async refetchArtwork() { return null }, async refetchSelectedArtwork() { return null }, async chooseAndSaveArtwork() { return null }, async chooseExecutable() { return null }, async launchExecutable() { return null }, async addCustomGame() { return null }, async openInstallFolder() { return true }, async triggerUninstallCopy() { return {} }, async getUninstallInfo() { return null }, async uninstall() { return {} }, async markSourceUninstalled() { return {} }, async updateModProfile() { return true } },
   roulette: { async pick() { return null } },
-  scraper: { async isSyncing() { return false }, async fetchMissingArt() { return { candidates: 0, matched: 0, covers: 0, heroes: 0 } }, async runBulkArtworkSync() { return { candidates: 0, updated: 0, matched: 0, skipped: 0, failed: 0 } }, async cancelSync() { return { cancelled: false } }, async syncMetadataAndArt() { return { candidates: 0, fastTracked: 0, updated: 0, metadataUpdated: 0, heroesUpdated: 0, matched: 0, skipped: 0, failed: 0 } }, async syncMetadata() { return { candidates: 0, metadataUpdated: 0, heroesUpdated: 0, matched: 0, skipped: 0, failed: 0 } }, async generateAutomaticFallbacks() { return { candidates: 0, fallbackCovers: 0, fallbackHeroes: 0, steamAssets: 0 } }, async testIgdb() { return { success: false, error: 'Unavailable' } }, async fetchGameMetadata() { return null }, async backupCache() { return null }, async restoreCache() { return null }, onProgress() { return () => {} }, onUpdated() { return () => {} }, async chooseOverride() { return null } },
+  scraper: { async isSyncing() { return false }, async fetchMissingArt() { return { candidates: 0, matched: 0, covers: 0, heroes: 0 } }, async runBulkArtworkSync() { return { candidates: 0, updated: 0, matched: 0, skipped: 0, failed: 0 } }, async cancelSync() { return { cancelled: false } }, async syncMetadataAndArt() { return { candidates: 0, fastTracked: 0, updated: 0, metadataUpdated: 0, heroesUpdated: 0, matched: 0, skipped: 0, failed: 0 } }, async syncMetadata() { return { candidates: 0, metadataUpdated: 0, heroesUpdated: 0, matched: 0, skipped: 0, failed: 0 } }, async generateAutomaticFallbacks() { return { candidates: 0, fallbackCovers: 0, fallbackHeroes: 0, steamAssets: 0 } }, async testKey() { return { success: false, error: 'Unavailable' } }, async testIgdb() { return { success: false, error: 'Unavailable' } }, async fetchGameMetadata() { return null }, async backupCache() { return null }, async restoreCache() { return null }, onProgress() { return () => {} }, onUpdated() { return () => {} }, async chooseOverride() { return null } },
   steam: { async getFamilyLocks() { return {} }, onFamilyLocksUpdated() { return () => {} } },
   ai: { async getStatus() { return { installed: false, modelName: '', sizeMb: 0 } }, async askQuestion() { return '' }, async openFolder() {}, async parseFilter() { return {} } },
   guides: { async getStatus() { return { running: false, progress: null } }, async cancelBatch() { return true }, onBatchProgress() { return () => {} } },
@@ -2296,7 +2295,7 @@ function ContextMenu({ menu, menuRef, onClose, onMoveCategory, onEditGame, onHid
   )
 }
 
-function GameCard({ game, onLaunch, onSelect, onHideGame, onContextMenu, compact = false, selectMode = false, selected = false, onToggleSelect, onImageError, isRestored = false, isGamepadFocused = false, onToggleFavorite, isScrolling = false, familyLock = null }) {
+const GameCard = memo(function GameCard({ game, onLaunch, onSelect, onHideGame, onContextMenu, compact = false, selectMode = false, selected = false, onToggleSelect, onImageError, isRestored = false, isGamepadFocused = false, onToggleFavorite, familyLock = null }) {
   const platforms = sourcePlatforms(game.sources)
   const storeLabels = sourceLabelsForGame(game)
   const rawStatus = String(game.status || game.backlog_status || 'unplayed').toLowerCase()
@@ -2435,7 +2434,7 @@ function GameCard({ game, onLaunch, onSelect, onHideGame, onContextMenu, compact
       </div>
     </article>
   )
-}
+})
 function StatusRow({ icon: Icon, title, subtitle }) { return <div className="status-row"><div className="status-icon"><Icon size={16} /></div><div className="status-copy"><span>{title}</span><small>{subtitle}</small></div><StatusDot /></div> }
 function HiddenItemsPanel({ games, onRestore }) { return <section className="hidden-items-panel"><div className="section-header compact"><div><h2>Hidden library entries</h2><p>Support components, DLC, add-ons, and anything you hide manually stay out of the main collection.</p></div><span className="sync-label"><EyeOff size={13} /> {games.length} hidden</span></div>{games.length ? <div className="hidden-items-list">{games.map((game) => <div className="hidden-item" key={game.id}><div className="hidden-item-copy"><strong>{game.canonical_title}</strong><small>{game.hidden_reason === 'support-component-or-addon' ? 'Automatically hidden support or add-on entry' : 'Hidden manually'} · {game.backlog_status || 'unplayed'} · {formatPlayTime(game.play_time_seconds)}</small></div><button className="outline-button small-button" onClick={() => onRestore(game)}><Eye size={14} /> Restore</button></div>)}</div> : <div className="hidden-empty"><Eye size={18} /><span>No hidden library entries.</span></div>}</section> }
 function StatCard({ icon: Icon, label, value, meta, accent = 'green' }) { return <div className="stat-card"><div className={cn('stat-icon', `stat-${accent}`)}><Icon size={18} /></div><div className="stat-copy"><p>{label}</p><strong>{value}</strong><span>{meta}</span></div></div> }
@@ -2621,9 +2620,26 @@ function RoulettePanel({
   const [candidate, setCandidate] = useState(null)
   const [winner, setWinner] = useState(null)
   const [error, setError] = useState('')
+  const tickTimerRef = useRef(null)
+  const isMountedRef = useRef(true)
+
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+      if (tickTimerRef.current) {
+        clearTimeout(tickTimerRef.current)
+        tickTimerRef.current = null
+      }
+    }
+  }, [])
 
   const start = useCallback(async () => {
     if (rolling) return
+    if (tickTimerRef.current) {
+      clearTimeout(tickTimerRef.current)
+      tickTimerRef.current = null
+    }
     setError('')
     setWinner(null)
     setRolling(true)
@@ -2632,10 +2648,12 @@ function RoulettePanel({
         api.database.getGames({ installed: true, utility: false }, { field: 'canonical_title', direction: 'asc' }),
         api.roulette.pick(),
       ])
+      if (!isMountedRef.current) return
       if (!target) throw new Error('No installed non-utility games are available for a pick.')
       const animationPool = pool.length ? pool : [target]
       let step = 0
       const tick = () => {
+        if (!isMountedRef.current) return
         setCandidate(step >= 18 ? target : animationPool[Math.floor(Math.random() * animationPool.length)])
         if (step >= 18) {
           setWinner(target)
@@ -2644,10 +2662,11 @@ function RoulettePanel({
           return
         }
         step += 1
-        window.setTimeout(tick, 80 + (step * 22))
+        tickTimerRef.current = window.setTimeout(tick, 80 + (step * 22))
       }
       tick()
     } catch (err) {
+      if (!isMountedRef.current) return
       setRolling(false)
       setError(err.message || 'Unable to choose a title.')
     }
@@ -3548,6 +3567,32 @@ function HomeSpotlightAndShelf({
   }, [isHovered, spotlightCandidates.length])
 
   const featured = spotlightCandidates.length ? spotlightCandidates[activeIndex % spotlightCandidates.length] : null
+  const spotlightVideoRef = useRef(null)
+
+  useEffect(() => {
+    const videoEl = spotlightVideoRef.current
+    if (!videoEl) return undefined
+    const handleVisibility = () => {
+      try {
+        if (document.hidden) videoEl.pause()
+        else videoEl.play().catch(() => {})
+      } catch {}
+    }
+    const handleBlur = () => {
+      try { videoEl.pause() } catch {}
+    }
+    const handleFocus = () => {
+      try { if (!document.hidden) videoEl.play().catch(() => {}) } catch {}
+    }
+    document.addEventListener('visibilitychange', handleVisibility)
+    window.addEventListener('blur', handleBlur)
+    window.addEventListener('focus', handleFocus)
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility)
+      window.removeEventListener('blur', handleBlur)
+      window.removeEventListener('focus', handleFocus)
+    }
+  }, [featured?.id, isCollapsed])
 
   const suggestedGames = useMemo(() => {
     if (!games || !games.length || !featured) return []
@@ -3645,24 +3690,13 @@ function HomeSpotlightAndShelf({
           {isVideoHero ? (
             <video
               key={featured.id}
+              ref={spotlightVideoRef}
               src={heroArt}
               autoPlay
               loop
               muted
               playsInline
               className="home-spotlight-video"
-              ref={(videoEl) => {
-                if (!videoEl) return
-                const handleVisibility = () => {
-                  try {
-                    if (document.hidden) videoEl.pause()
-                    else videoEl.play().catch(() => {})
-                  } catch {}
-                }
-                document.addEventListener('visibilitychange', handleVisibility)
-                window.addEventListener('blur', () => { try { videoEl.pause() } catch {} })
-                window.addEventListener('focus', () => { try { if (!document.hidden) videoEl.play().catch(() => {}) } catch {} })
-              }}
             />
           ) : (
             <div
@@ -4007,16 +4041,23 @@ function VirtualGrid({
     }
   }, [gamepadFocusIndex, columns, games.length, virtualizer])
 
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds])
+
   const [isScrolling, setIsScrolling] = useState(false)
+  const isScrollingRef = useRef(false)
   const scrollTimeoutRef = useRef(null)
 
   useEffect(() => {
     const el = scrollElementRef?.current
     if (!el) return
     const handleScroll = () => {
-      setIsScrolling(true)
+      if (!isScrollingRef.current) {
+        isScrollingRef.current = true
+        setIsScrolling(true)
+      }
       if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current)
       scrollTimeoutRef.current = setTimeout(() => {
+        isScrollingRef.current = false
         setIsScrolling(false)
       }, 150)
     }
@@ -4054,13 +4095,12 @@ function VirtualGrid({
                   onHideGame={onHideGame}
                   onContextMenu={onContextMenu}
                   selectMode={selectMode}
-                  selected={(game.variants || [game]).every((variant) => selectedIds.includes(variant.id))}
+                  selected={(game.variants || [game]).every((variant) => selectedIdSet.has(variant.id))}
                   onToggleSelect={onToggleSelect}
                   onImageError={onImageError}
                   isRestored={game.id === restoredGameId}
                   isGamepadFocused={gamepadFocusIndex === itemGlobalIndex}
                   onToggleFavorite={onToggleFavorite}
-                  isScrolling={isScrolling}
                 />
               )
             })}
@@ -4604,6 +4644,8 @@ function HeroView({
   const moreMenuRef = useRef(null)
   const [guideReady, setGuideReady] = useState(false)
   const [downloadingGuide, setDownloadingGuide] = useState(false)
+  const [hltbSyncing, setHltbSyncing] = useState(false)
+  const [hltbError, setHltbError] = useState('')
 
   useEffect(() => {
     let isMounted = true
@@ -4624,9 +4666,13 @@ function HeroView({
       const res = await window.api?.guides?.downloadForGame?.(activeGame.id, activeGame.canonical_title)
       if (res?.success) {
         setGuideReady(true)
+        setDupNoticeMsg(`Downloaded offline guide for ${activeGame.canonical_title}.`)
+      } else {
+        setDupNoticeMsg(res?.error || `No offline guide found for ${activeGame.canonical_title}.`)
       }
     } catch (err) {
       console.warn('[HeroView] Guide download error:', err)
+      setDupNoticeMsg(err?.message || 'Guide download failed. Check your connection and retry.')
     } finally {
       setDownloadingGuide(false)
     }
@@ -4797,44 +4843,32 @@ function HeroView({
     setMoreMenuOpen(false)
   }, [activeGame?.id])
 
-  if (!activeGame) {
-    return (
-      <div className="empty-state" style={{ minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-        <Sparkles size={24} />
-        <span>No title selected.</span>
-        <button type="button" className="outline-button small-button" onClick={onBack} style={{ marginTop: 12 }}>
-          <ArrowLeft size={13} /> Back to Library
-        </button>
-      </div>
-    )
-  }
-
-  const platforms = sourcePlatforms(activeGame.sources)
-  const storeLabels = sourceLabelsForGame(activeGame)
-  const genres = String(activeGame.genres || activeGame.genre || '')
+  const platforms = activeGame ? sourcePlatforms(activeGame.sources) : []
+  const storeLabels = activeGame ? sourceLabelsForGame(activeGame) : []
+  const genres = String(activeGame?.genres || activeGame?.genre || '')
     .split(',')
     .map((g) => g.trim())
     .filter(Boolean)
 
-  const franchise = useMemo(() => getFranchiseGames(activeGame, games), [activeGame, games])
-  const relatedGamesData = useMemo(() => getRelatedGames(activeGame, games), [activeGame, games])
-  const logoArtwork = activeGame.logo_url ? normalizeArtworkUrl(activeGame.logo_url) : null
-  const detailHero = activeGame.hero_url ? normalizeArtworkUrl(activeGame.hero_url) : null
-  const detailCover = activeGame.cover_url ? normalizeArtworkUrl(activeGame.cover_url) : null
+  const franchise = useMemo(() => (activeGame ? getFranchiseGames(activeGame, games) : { games: [] }), [activeGame, games])
+  const relatedGamesData = useMemo(() => (activeGame ? getRelatedGames(activeGame, games) : { games: [] }), [activeGame, games])
+  const logoArtwork = activeGame?.logo_url ? normalizeArtworkUrl(activeGame.logo_url) : null
+  const detailHero = activeGame?.hero_url ? normalizeArtworkUrl(activeGame.hero_url) : null
+  const detailCover = activeGame?.cover_url ? normalizeArtworkUrl(activeGame.cover_url) : null
   const detailBackdropUrl = detailHero
 
-  const steamSource = (activeGame.sources || []).find(
+  const steamSource = (activeGame?.sources || []).find(
     (s) => String(s.platform || '').toLowerCase().includes('steam') && s.platformGameId
   )
   const steamAppId = steamSource?.platformGameId || null
 
-  const epicSource = (activeGame.sources || []).find(
+  const epicSource = (activeGame?.sources || []).find(
     (s) => String(s.platform || '').toLowerCase().includes('epic') || String(s.sourceName || '').toLowerCase().includes('epic')
   )
   const isEpic = Boolean(epicSource) || storeLabels.some((l) => l.toLowerCase().includes('epic'))
   const epicAppName = epicSource?.platformGameId || null
 
-  const gogSource = (activeGame.sources || []).find(
+  const gogSource = (activeGame?.sources || []).find(
     (s) => String(s.platform || '').toLowerCase().includes('gog') || String(s.sourceName || '').toLowerCase().includes('gog')
   )
   const isGog = Boolean(gogSource) || storeLabels.some((l) => l.toLowerCase().includes('gog'))
@@ -4869,6 +4903,7 @@ function HeroView({
   }, [loadCaptures])
 
   const handleAddCaptures = async () => {
+    if (!activeGame?.id) return
     try {
       const added = await api.games.addCaptures(activeGame.id)
       if (added && added.length > 0) {
@@ -4890,6 +4925,7 @@ function HeroView({
   }
 
   const screenshotItems = useMemo(() => {
+    if (!activeGame) return []
     const items = []
     // 1. User's personal local captures
     if (localCaptures && localCaptures.length > 0) {
@@ -4937,12 +4973,12 @@ function HeroView({
       })
     }
     return items
-  }, [localCaptures, detailHero, detailCover, logoArtwork, failedImages, activeGame.canonical_title])
+  }, [activeGame, localCaptures, detailHero, detailCover, logoArtwork, failedImages])
 
   // Pre-title: Clean studio & platform branding
   const primaryPlatform = platforms[0] || 'custom'
-  const pub = (activeGame.publisher || '').trim()
-  const rawDev = (activeGame.developer || '').trim()
+  const pub = (activeGame?.publisher || '').trim()
+  const rawDev = (activeGame?.developer || '').trim()
   const primaryDev = useMemo(() => {
     if (!rawDev) return ''
     const devList = rawDev.split(',').map((s) => s.trim()).filter(Boolean)
@@ -4950,6 +4986,7 @@ function HeroView({
   }, [rawDev])
 
   const billingCredit = useMemo(() => {
+    if (!activeGame) return ''
     const parts = []
     if (primaryDev) parts.push(primaryDev)
     if (pub) {
@@ -4963,6 +5000,7 @@ function HeroView({
   }, [primaryDev, pub, activeGame])
 
   const statusCredit = useMemo(() => {
+    if (!activeGame) return ''
     const parts = []
     parts.push(activeGame.is_installed ? 'INSTALLED' : 'READY TO INSTALL')
     if (storeLabels.length > 0) {
@@ -4988,6 +5026,18 @@ function HeroView({
       guideReady,
     })
   }, [activeGame, franchise, screenshotItems, relatedGamesData, guideReady, onDossierInfo])
+
+  if (!activeGame) {
+    return (
+      <div className="empty-state" style={{ minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+        <Sparkles size={24} />
+        <span>No title selected.</span>
+        <button type="button" className="outline-button small-button" onClick={onBack} style={{ marginTop: 12 }}>
+          <ArrowLeft size={13} /> Back to Library
+        </button>
+      </div>
+    )
+  }
 
   const TABS = [
     { id: 'overview', label: 'Overview' },
@@ -5138,8 +5188,13 @@ function HeroView({
                     onClick={async () => {
                       const target = duplicateInfo.remove[0]
                       if (!target) return
-                      const res = await api.games?.triggerUninstallCopy?.(target).catch(() => null)
-                      if (res?.message) setDupNoticeMsg(res.message)
+                      try {
+                        const res = await api.games?.triggerUninstallCopy?.(target)
+                        if (res?.message) setDupNoticeMsg(res.message)
+                        else if (res && res.success === false) setDupNoticeMsg(res.error || 'Could not start uninstall.')
+                      } catch (err) {
+                        setDupNoticeMsg(err?.message || 'Could not open uninstaller.')
+                      }
                     }}
                   >
                     <Trash2 size={12} /> Uninstall {duplicateInfo.remove[0]?.storeLabel}
@@ -5150,12 +5205,17 @@ function HeroView({
                     onClick={async () => {
                       const target = duplicateInfo.remove[0]
                       if (!target) return
-                      await api.games?.markSourceUninstalled?.({
-                        gameId: target.gameId,
-                        platform: target.platform,
-                        storeName: target.storeLabel,
-                        platformGameId: target.platformGameId,
-                      }).catch(() => {})
+                      try {
+                        await api.games?.markSourceUninstalled?.({
+                          gameId: target.gameId,
+                          platform: target.platform,
+                          storeName: target.storeLabel,
+                          platformGameId: target.platformGameId,
+                        })
+                        setDupNoticeMsg(`Marked ${target.storeLabel} copy as uninstalled.`)
+                      } catch (err) {
+                        setDupNoticeMsg(err?.message || 'Failed to mark duplicate copy as removed.')
+                      }
                     }}
                   >
                     Mark Removed
@@ -5164,7 +5224,7 @@ function HeroView({
               </div>
             )}
 
-            {!duplicateInfo && dupNoticeMsg && (
+            {dupNoticeMsg && (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '8px 12px', marginBottom: 12, borderRadius: 10, border: '1px solid rgba(245, 158, 11, 0.35)', background: 'rgba(245, 158, 11, 0.1)', fontSize: 12.5 }}>
                 <span>{dupNoticeMsg}</span>
                 <button type="button" className="icon-button" onClick={() => setDupNoticeMsg('')} title="Dismiss">
@@ -5959,18 +6019,35 @@ function HeroView({
                       type="button"
                       className="dossier-panel-btn hero-ghost-btn"
                       title="Fetch latest completion estimates from HowLongToBeat"
+                      disabled={hltbSyncing}
                       onClick={async (e) => {
                         e.stopPropagation()
+                        if (hltbSyncing || !activeGame?.id) return
+                        setHltbSyncing(true)
+                        setHltbError('')
                         try {
                           const res = await window.api?.games?.fetchHltb?.(activeGame.id, activeGame.canonical_title)
-                          if (res) onGameUpdated?.(res)
-                        } catch {}
+                          if (res && !res.error) {
+                            onGameUpdated?.(res)
+                          } else {
+                            setHltbError(res?.error || 'Could not find HLTB completion data for this title.')
+                          }
+                        } catch (err) {
+                          setHltbError(err?.message || 'HowLongToBeat lookup failed.')
+                        } finally {
+                          setHltbSyncing(false)
+                        }
                       }}
                     >
-                      <RotateCw size={11} className="spin-icon-on-click" />
-                      <span>Sync HLTB</span>
+                      <RotateCw size={11} className={hltbSyncing ? 'spin-icon' : 'spin-icon-on-click'} />
+                      <span>{hltbSyncing ? 'Syncing...' : 'Sync HLTB'}</span>
                     </button>
                   </div>
+                  {hltbError && (
+                    <div style={{ marginBottom: '10px', padding: '6px 10px', borderRadius: '6px', background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#fca5a5', fontSize: '11.5px' }}>
+                      {hltbError}
+                    </div>
+                  )}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', textAlign: 'center' }}>
                     <div className="hltb-stat-box">
                       <div style={{ fontSize: '10px', textTransform: 'uppercase', opacity: 0.6, letterSpacing: '0.05em' }}>Main Story</div>
@@ -6353,7 +6430,7 @@ function HeroView({
 function LiveHudOverlayView() {
   const [hudSettings, setHudSettings] = useState({
     fpsEnabled: true,
-    fpsStyle: 'blood-moon',
+    fpsStyle: 'minimalist-pill',
     fpsPosition: 'top-left',
     fpsOpacity: 80,
     fpsOrientation: 'horizontal',
@@ -6361,11 +6438,17 @@ function LiveHudOverlayView() {
       fps: true,
       onePercentLow: true,
       frametime: true,
+      bottleneck: true,
       gpu: true,
+      gpuTemp: true,
+      gpuClock: false,
+      vram: true,
       cpu: true,
+      cpuClock: false,
       ram: true,
-      battery: true,
+      battery: false,
       clock: true,
+      hwinfoCpuTemp: false,
     },
   })
 
@@ -6377,7 +6460,7 @@ function LiveHudOverlayView() {
         if (active && s) {
           setHudSettings({
             fpsEnabled: Boolean(s.fpsEnabled),
-            fpsStyle: s.fpsStyle || 'blood-moon',
+            fpsStyle: s.fpsStyle || 'minimalist-pill',
             fpsPosition: s.fpsPosition || 'top-left',
             fpsOpacity: Number(s.fpsOpacity) || 80,
             fpsOrientation: s.fpsOrientation || 'horizontal',
@@ -6385,11 +6468,17 @@ function LiveHudOverlayView() {
               fps: true,
               onePercentLow: true,
               frametime: true,
+              bottleneck: true,
               gpu: true,
+              gpuTemp: true,
+              gpuClock: false,
+              vram: true,
               cpu: true,
+              cpuClock: false,
               ram: true,
-              battery: true,
+              battery: false,
               clock: true,
+              hwinfoCpuTemp: false,
             },
           })
         }
@@ -6625,14 +6714,11 @@ function App() {
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
         e.preventDefault()
         setAiDrawerOpen((prev) => !prev)
-      } else if (matchesShortcut(e, consoleModeShortcut) || e.key === 'F11' || ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'f' || e.key === 'F'))) {
-        e.preventDefault()
-        handleToggleBigPicture()
       }
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [toggleSidebar, handleToggleSpotlight, inAppSearchShortcut, consoleModeShortcut, handleToggleBigPicture])
+  }, [toggleSidebar, handleToggleSpotlight, inAppSearchShortcut])
 
   const mainScrollRef = useRef(null); const spinTodayRef = useRef(null); const searchInputRef = useRef(null); const libraryScrollRef = useRef(0); const lastClickedGameIdRef = useRef(null); const navOriginRef = useRef({ view: 'installed', source: 'grid', scrollTop: 0 }); const hasSeededRef = useRef(false); const [restoredGameId, setRestoredGameId] = useState(null); const [games, setGames] = useState([]); const [hiddenGames, setHiddenGames] = useState([]); const [stats, setStats] = useState(() => ({ ...EMPTY_LIBRARY_STATS })); const [query, setQuery] = useState(''); const [debouncedQuery, setDebouncedQuery] = useState(''); const [view, setView] = useState('installed'); const [sourceFilters, setSourceFilters] = useState([]); const [genreFilter, setGenreFilter] = useState('all'); const [backlogFilter, setBacklogFilter] = useState('all'); const [sortKey, setSortKey] = useState('title-asc'); const [viewMode, setViewMode] = useState('grid'); const [activeGame, setActiveGame] = useState(null); const isDetailView = viewMode === 'hero' && Boolean(activeGame); const canCaptureFullPage = Boolean((isDetailView && activeGame) || view === 'dashboard' || view === 'today');   const [layoutTheme, setLayoutTheme] = useState(() => localStorage.getItem('logpile-layout-theme') || 'cinematic');
   const [colorPalette, setColorPalette] = useState(() => {
@@ -6729,6 +6815,7 @@ function App() {
   const isAiAvailable = aiInstalled && aiUserEnabled
   const [settingsModalOpen, setSettingsModalOpen] = useState(false)
   const [settingsModalTab, setSettingsModalTab] = useState('general')
+  const [settingsStorageDrive, setSettingsStorageDrive] = useState(null)
   const [familyLocks, setFamilyLocks] = useState({})
   const [timeFilter, setTimeFilter] = useState('all')
   const [aiFilter, setAiFilter] = useState(null)
@@ -7451,6 +7538,8 @@ function App() {
       setNoticeTone('warning')
       setNotice('No titles match your current filters to showcase.')
       setScreenshotBusy(false)
+      setActiveCaptureAction(null)
+      window.setTimeout(() => setNotice(''), 3500)
       return
     }
     const themeName = LAYOUT_THEMES.find((t) => t.value === layoutTheme)?.label || layoutTheme
@@ -7576,7 +7665,7 @@ function App() {
 
       const nextGamesPromise = api.database.getGames(libraryFilters, sort)
       const statsPromise = api.database.getLibraryStats().catch(() => null)
-      const hiddenPromise = api.database.getGames({ utility: false, includeHidden: true, includeDlc: true }, { field: 'canonical_title', direction: 'asc' }).catch(() => [])
+      const hiddenPromise = api.database.getGames({ utility: false, hiddenOnly: true, includeDlc: true }, { field: 'canonical_title', direction: 'asc' }).catch(() => [])
 
       const nextGames = await nextGamesPromise
       const consolidated = consolidateGames(Array.isArray(nextGames) ? nextGames : [])
@@ -7590,8 +7679,8 @@ function App() {
       statsPromise.then((nextStats) => {
         if (nextStats) setStats(normalizeLibraryStats(nextStats))
       })
-      hiddenPromise.then((allLibraryRows) => {
-        setHiddenGames((Array.isArray(allLibraryRows) ? allLibraryRows : []).filter((game) => game && game.is_hidden))
+      hiddenPromise.then((hiddenRows) => {
+        setHiddenGames((Array.isArray(hiddenRows) ? hiddenRows : []).filter((game) => game && game.is_hidden))
       })
 
       setFailedImageIds((prev) => {
@@ -7655,7 +7744,7 @@ function App() {
       window.removeEventListener('resize', handleReposition)
       window.removeEventListener('scroll', handleReposition, true)
     }
-  }, [screenshotMenuOpen, updateBragMenuPosition]); useLayoutEffect(() => { if (!contextMenu || !contextMenuRef.current) return; const bounds = contextMenuRef.current.getBoundingClientRect(); const menuWidth = bounds.width || MENU_WIDTH; const menuHeight = bounds.height || MENU_HEIGHT; const anchorX = contextMenu.anchorX; const anchorY = contextMenu.anchorY; const left = anchorX + menuWidth > window.innerWidth ? Math.max(MENU_PADDING, window.innerWidth - menuWidth - MENU_PADDING) : anchorX; const top = anchorY + menuHeight > window.innerHeight ? Math.max(MENU_PADDING, anchorY - menuHeight) : anchorY; const clampedLeft = Math.max(MENU_PADDING, Math.min(left, Math.max(MENU_PADDING, window.innerWidth - menuWidth - MENU_PADDING))); const clampedTop = Math.max(MENU_PADDING, Math.min(top, Math.max(MENU_PADDING, window.innerHeight - menuHeight - MENU_PADDING))); if (clampedLeft !== contextMenu.x || clampedTop !== contextMenu.y) setContextMenu((current) => current ? { ...current, x: clampedLeft, y: clampedTop } : current) }, [contextMenu]); useEffect(() => { const offArtwork = api.scraper.onUpdated?.(() => loadData({ preserveScroll: true })); const offLibrary = api.database.onUpdated?.(() => loadData({ preserveScroll: true })); return () => { offArtwork?.(); offLibrary?.() } }, [view, sortKey, qualityFilters]); useEffect(() => { const timer = setTimeout(() => setDebouncedQuery(query), 150); return () => clearTimeout(timer) }, [query]); useEffect(() => { localStorage.setItem('logpile-layout-theme', layoutTheme) }, [layoutTheme]);
+  }, [screenshotMenuOpen, updateBragMenuPosition]); useLayoutEffect(() => { if (!contextMenu || !contextMenuRef.current) return; const bounds = contextMenuRef.current.getBoundingClientRect(); const menuWidth = bounds.width || MENU_WIDTH; const menuHeight = bounds.height || MENU_HEIGHT; const anchorX = contextMenu.anchorX; const anchorY = contextMenu.anchorY; const left = anchorX + menuWidth > window.innerWidth ? Math.max(MENU_PADDING, window.innerWidth - menuWidth - MENU_PADDING) : anchorX; const top = anchorY + menuHeight > window.innerHeight ? Math.max(MENU_PADDING, anchorY - menuHeight) : anchorY; const clampedLeft = Math.max(MENU_PADDING, Math.min(left, Math.max(MENU_PADDING, window.innerWidth - menuWidth - MENU_PADDING))); const clampedTop = Math.max(MENU_PADDING, Math.min(top, Math.max(MENU_PADDING, window.innerHeight - menuHeight - MENU_PADDING))); if (clampedLeft !== contextMenu.x || clampedTop !== contextMenu.y) setContextMenu((current) => current ? { ...current, x: clampedLeft, y: clampedTop } : current) }, [contextMenu]); useEffect(() => { let refreshTimer = null; const scheduleRefresh = () => { if (refreshTimer) clearTimeout(refreshTimer); refreshTimer = setTimeout(() => { refreshTimer = null; loadData({ preserveScroll: true }) }, 250) }; const offArtwork = api.scraper.onUpdated?.(scheduleRefresh); const offLibrary = api.database.onUpdated?.(scheduleRefresh); return () => { if (refreshTimer) clearTimeout(refreshTimer); offArtwork?.(); offLibrary?.() } }, [view, sortKey, qualityFilters]); useEffect(() => { const timer = setTimeout(() => setDebouncedQuery(query), 150); return () => clearTimeout(timer) }, [query]); useEffect(() => { localStorage.setItem('logpile-layout-theme', layoutTheme) }, [layoutTheme]);
   useEffect(() => {
     let isMounted = true
     const offProgress = api.scanner.onProgress?.((payload) => {
@@ -7793,7 +7882,7 @@ function App() {
         } else {
           window.location.reload()
         }
-      } else if (matchesShortcut(e, consoleModeShortcut) || e.key === 'F11' || ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'f' || e.key === 'F'))) {
+      } else if (matchesShortcut(e, consoleModeShortcut || 'F11') || ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'f' || e.key === 'F'))) {
         e.preventDefault()
         handleToggleBigPicture()
       } else if (e.key === 'Escape') {
@@ -8260,14 +8349,12 @@ function App() {
   const toggleSource = (source) => setSourceFilters((current) => current.includes(source) ? current.filter((item) => item !== source) : [...current, source])
   const chooseLaunchVariant = (game) => {
     const installed = (game.variants || [game]).filter((variant) => variant.is_installed)
-    if (installed.length <= 1) return installed[0] || game
+    if (installed.length <= 1) return { variant: installed[0] || game, ambiguous: false, candidates: installed }
     const hasExecutable = installed.find((variant) => variant.executable_path)
-    if (hasExecutable) return hasExecutable
-    const choices = installed.map((variant, index) => `${index + 1}. ${sourceLabelsForGame(variant).join(', ') || 'Store launcher'}`).join('\n')
-    const selected = Number.parseInt(window.prompt(`This title is installed from multiple stores. Choose a launcher:\n${choices}`, '1') || '1', 10)
-    return installed[selected >= 1 && selected <= installed.length ? selected - 1 : 0]
+    if (hasExecutable) return { variant: hasExecutable, ambiguous: false, candidates: installed }
+    return { variant: installed[0], ambiguous: true, candidates: installed }
   }
-  const handleLaunch = async (game, forceBypassLock = false, bypassRamGuard = false) => {
+  const handleLaunch = async (game, forceBypassLock = false, bypassRamGuard = false, selectedVariant = null, bypassSaveConflict = false) => {
     if (!bypassRamGuard && window.api?.system?.checkPreLaunch) {
       try {
         const preCheck = await window.api.system.checkPreLaunch()
@@ -8325,7 +8412,39 @@ function App() {
       })
       return
     }
-    const variant = game.is_installed ? chooseLaunchVariant(game) : game
+    let variant = selectedVariant
+    if (!variant) {
+      if (game.is_installed) {
+        const picked = chooseLaunchVariant(game)
+        if (picked.ambiguous && picked.candidates.length >= 2) {
+          const primaryChoice = picked.candidates[0]
+          const altChoice = picked.candidates[1]
+          const primaryLabel = sourceLabelsForGame(primaryChoice).join(', ') || 'Primary Store'
+          const altLabel = sourceLabelsForGame(altChoice).join(', ') || 'Alternate Store'
+          setConfirmModal({
+            title: `Choose launcher for ${game.canonical_title}`,
+            eyebrow: 'MULTI-STORE INSTALL',
+            message: `This title is installed across multiple storefronts (${picked.candidates.map((v) => sourceLabelsForGame(v).join(', ') || 'Store').join(' / ')}). Choose which store copy to launch:`,
+            confirmText: `Launch via ${primaryLabel}`,
+            cancelText: `Launch via ${altLabel}`,
+            isDanger: false,
+            icon: Play,
+            onConfirm: () => {
+              setConfirmModal(null)
+              handleLaunch(game, forceBypassLock, bypassRamGuard, primaryChoice, bypassSaveConflict)
+            },
+            onCancel: () => {
+              setConfirmModal(null)
+              handleLaunch(game, forceBypassLock, bypassRamGuard, altChoice, bypassSaveConflict)
+            },
+          })
+          return
+        }
+        variant = picked.variant
+      } else {
+        variant = game
+      }
+    }
     const sources = variant.sources || []
     const source = sources.find((candidate) => sourceLauncherFamily({ ...candidate, sourceName: candidate.sourceName || candidate.source_name || variant.store_name || variant.storeName })) || sources[0]
     const launchSource = source ? { ...source, sourceName: source.sourceName || source.source_name || variant.store_name || variant.storeName } : null
@@ -8343,21 +8462,41 @@ function App() {
       id: launchSource?.platformGameId,
       idSource: launchSource?.idSource,
     }
-    if (variant.id && window.api?.saves?.checkConflict) {
+    if (!bypassSaveConflict && variant.id && window.api?.saves?.checkConflict) {
       try {
         const conflict = await window.api.saves.checkConflict(variant.id)
         if (conflict?.hasConflict) {
           const msg = conflict.reason === 'missing_local'
             ? `Newer portable save detected for "${game.canonical_title}", but no local save folder exists on this PC yet.\n\nRestore portable save before launching?`
             : `Newer portable save detected for "${game.canonical_title}" (modified more recently than this PC's local files).\n\nRestore portable save to this PC before launching?`
-          if (window.confirm(msg)) {
-            const rest = await window.api.saves.restore(variant.id, conflict.backupId)
-            if (rest?.success) {
-              notify(`Portable save restored for ${game.canonical_title}!`)
-            } else {
-              notify(rest?.error || 'Could not restore save backup.', 'warning')
-            }
-          }
+          setConfirmModal({
+            title: `Restore portable save for ${game.canonical_title}?`,
+            eyebrow: 'PORTABLE SAVE SYNC',
+            message: msg,
+            confirmText: 'Restore & Launch',
+            cancelText: 'Skip & Launch',
+            isDanger: false,
+            icon: Archive,
+            onConfirm: async () => {
+              setConfirmModal(null)
+              try {
+                const rest = await window.api.saves.restore(variant.id, conflict.backupId)
+                if (rest?.success) {
+                  notify(`Portable save restored for ${game.canonical_title}!`)
+                } else {
+                  notify(rest?.error || 'Could not restore save backup.', 'warning')
+                }
+              } catch {
+                notify('Could not restore save backup.', 'warning')
+              }
+              handleLaunch(game, forceBypassLock, bypassRamGuard, variant, true)
+            },
+            onCancel: () => {
+              setConfirmModal(null)
+              handleLaunch(game, forceBypassLock, bypassRamGuard, variant, true)
+            },
+          })
+          return
         }
       } catch {}
     }
@@ -8683,7 +8822,7 @@ function App() {
   const dossierInfoRef = useRef({})
   const SETTINGS_TAB_IDS = useMemo(() => [
     'general', 'themes', 'shortcuts', 'hud', 'theme-studio',
-    'ai', 'metadata', 'system', 'gamepad', 'backups', 'hidden', 'about'
+    'ai', 'metadata', 'system', 'storage', 'gamepad', 'backups', 'hidden', 'about'
   ], [])
   const [settingsSection, setSettingsSection] = useState('categories') // 'categories' | 'content'
   const [settingsCategoryIndex, setSettingsCategoryIndex] = useState(0)
@@ -10865,6 +11004,10 @@ onDossierInfo={(info) => {
       setQualityFilters(['missingGuide'])
       setSidebarView(installedOnly ? 'installed' : 'library')
     }}
+    onOpenStorageMover={(drive = null) => {
+      setSettingsStorageDrive(drive || null)
+      handleOpenSettings('storage')
+    }}
   />
 ) : view === 'about' ? <AboutView /> : view === 'system' ? (
         <>
@@ -11337,9 +11480,9 @@ onDossierInfo={(info) => {
     </div>
   </footer>
 ) : (
-  <footer className="statusbar"><span className="statusbar-item statusbar-terminal"><TerminalSquare size={13} style={{ color: 'var(--accent, #d6ff4b)', opacity: 0.9 }} /> {scannerStatus ? <span className="inline-flex items-center gap-1.5"><span className="pulse-dot" /> {scannerStatus}</span> : 'Ready'}</span>{globalSyncRunning && (<span className="statusbar-item statusbar-sync-active" title="Artwork & metadata sync in progress"><span className="pulse-dot" /><span>{globalSyncProgress?.gameTitle ? `Syncing: ${globalSyncProgress.gameTitle} (${globalSyncProgress.current}/${globalSyncProgress.total})${globalSyncProgress.formattedTransfer ? ` • ${globalSyncProgress.formattedTransfer}` : ''}` : (globalSyncProgress?.message || `Syncing artwork (${globalSyncProgress?.current || 0}/${globalSyncProgress?.total || 0})...`)}</span><button type="button" onClick={handleCancelGlobalSync} className="statusbar-cancel-btn" title="Cancel sync immediately"><X size={11} /> Cancel</button></span>)}{guideSyncStatus?.running && (<span className="statusbar-item statusbar-sync-active" title="Strategy guides downloading from StrategyWiki in progress"><span className="pulse-dot" /><span>{guideSyncStatus.progress?.title ? `Downloading Guides: ${guideSyncStatus.progress.title} (${guideSyncStatus.progress.current}/${guideSyncStatus.progress.total})` : 'Downloading Guides from StrategyWiki...'}</span><button type="button" onClick={() => window.api?.guides?.cancelBatch?.()} className="statusbar-cancel-btn" title="Cancel guide download"><X size={11} /> Cancel</button></span>)}<span className="statusbar-item statusbar-storage"><HardDrive size={11} style={{ color: 'var(--accent, #d6ff4b)', opacity: 0.85 }} /> Offline · Local storage</span>{isVoiceListening && (<span className="statusbar-item statusbar-voice-listening" style={{ color: 'var(--accent, #d6ff4b)' }}><span className="pulse-dot" style={{ background: 'var(--accent, #d6ff4b)', boxShadow: '0 0 8px var(--accent-glow, rgba(214, 255, 75, 0.6))' }} /> Listening (PTT)...</span>)}{connectedGamepad && (<><span className="statusbar-item statusbar-gamepad" title={`Connected Controller: ${connectedGamepad}`}><Gamepad2 size={12} style={{ color: 'var(--accent, #d6ff4b)' }} /><span>{connectedGamepad}</span></span><span className="statusbar-item statusbar-shortcuts" title="Controller Navigation Shortcuts"><span className="statusbar-shortcut-item"><GamepadGlyph button="A" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> Select</span><span className="statusbar-shortcut-item"><GamepadGlyph button="B" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> {isDetailView ? 'Library' : 'Back'}</span><span className="statusbar-shortcut-item"><GamepadGlyph button="X" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> {isDetailView ? 'Launch' : 'Status'}</span><span className="statusbar-shortcut-item"><GamepadGlyph button="Y" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> Fav</span><span className="statusbar-shortcut-item"><GamepadGlyph button="LB/RB" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> {isDetailView ? 'Tabs' : 'Views'}</span>{isDetailView && <span className="statusbar-shortcut-item"><GamepadGlyph button="LT/RT" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> Games</span>}</span></>)}<span className="statusbar-item statusbar-version">Version 1.3.98</span></footer>
+  <footer className="statusbar"><span className="statusbar-item statusbar-terminal"><TerminalSquare size={13} style={{ color: 'var(--accent, #d6ff4b)', opacity: 0.9 }} /> {scannerStatus ? <span className="inline-flex items-center gap-1.5"><span className="pulse-dot" /> {scannerStatus}</span> : 'Ready'}</span>{globalSyncRunning && (<span className="statusbar-item statusbar-sync-active" title="Artwork & metadata sync in progress"><span className="pulse-dot" /><span>{globalSyncProgress?.gameTitle ? `Syncing: ${globalSyncProgress.gameTitle} (${globalSyncProgress.current}/${globalSyncProgress.total})${globalSyncProgress.formattedTransfer ? ` • ${globalSyncProgress.formattedTransfer}` : ''}` : (globalSyncProgress?.message || `Syncing artwork (${globalSyncProgress?.current || 0}/${globalSyncProgress?.total || 0})...`)}</span><button type="button" onClick={handleCancelGlobalSync} className="statusbar-cancel-btn" title="Cancel sync immediately"><X size={11} /> Cancel</button></span>)}{guideSyncStatus?.running && (<span className="statusbar-item statusbar-sync-active" title="Strategy guides downloading from StrategyWiki in progress"><span className="pulse-dot" /><span>{guideSyncStatus.progress?.title ? `Downloading Guides: ${guideSyncStatus.progress.title} (${guideSyncStatus.progress.current}/${guideSyncStatus.progress.total})` : 'Downloading Guides from StrategyWiki...'}</span><button type="button" onClick={() => window.api?.guides?.cancelBatch?.()} className="statusbar-cancel-btn" title="Cancel guide download"><X size={11} /> Cancel</button></span>)}<span className="statusbar-item statusbar-storage"><HardDrive size={11} style={{ color: 'var(--accent, #d6ff4b)', opacity: 0.85 }} /> Offline · Local storage</span>{isVoiceListening && (<span className="statusbar-item statusbar-voice-listening" style={{ color: 'var(--accent, #d6ff4b)' }}><span className="pulse-dot" style={{ background: 'var(--accent, #d6ff4b)', boxShadow: '0 0 8px var(--accent-glow, rgba(214, 255, 75, 0.6))' }} /> Listening (PTT)...</span>)}{connectedGamepad && (<><span className="statusbar-item statusbar-gamepad" title={`Connected Controller: ${connectedGamepad}`}><Gamepad2 size={12} style={{ color: 'var(--accent, #d6ff4b)' }} /><span>{connectedGamepad}</span></span><span className="statusbar-item statusbar-shortcuts" title="Controller Navigation Shortcuts"><span className="statusbar-shortcut-item"><GamepadGlyph button="A" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> Select</span><span className="statusbar-shortcut-item"><GamepadGlyph button="B" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> {isDetailView ? 'Library' : 'Back'}</span><span className="statusbar-shortcut-item"><GamepadGlyph button="X" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> {isDetailView ? 'Launch' : 'Status'}</span><span className="statusbar-shortcut-item"><GamepadGlyph button="Y" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> Fav</span><span className="statusbar-shortcut-item"><GamepadGlyph button="LB/RB" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> {isDetailView ? 'Tabs' : 'Views'}</span>{isDetailView && <span className="statusbar-shortcut-item"><GamepadGlyph button="LT/RT" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> Games</span>}</span></>)}<span className="statusbar-item statusbar-version">Version 1.3.99</span></footer>
 )}</main>
-    </div><VirtualKeyboard isOpen={oskOpen} value={query} onChange={(val) => { setQuery(val); setDebouncedQuery(val); setGamepadIndex(0); if (view === 'system' || view === 'today' || view === 'about') setSidebarView('all'); }} onDone={() => { setOskOpen(false); setFocusZone('grid'); setGamepadIndex(0); }} onClose={() => { setOskOpen(false); setFocusZone('grid'); setGamepadIndex(0); }} activeRow={oskRow} activeCol={oskCol} matchCount={filteredGames.length} isGamepadMode={isGamepadMode} gamepadGlyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /><SettingsModal isOpen={settingsModalOpen} onClose={() => setSettingsModalOpen(false)} initialTab={settingsModalTab} isGamepadMode={isGamepadMode} settingsSection={settingsSection} settingsCategoryIndex={settingsCategoryIndex} settingsContentIndex={settingsContentIndex} onSettingsTabChange={(tabId) => { setSettingsModalTab(tabId); const idx = SETTINGS_TAB_IDS.indexOf(tabId); if (idx >= 0) setSettingsCategoryIndex(idx); }} gamepadGlyphStyle={gamepadGlyphStyle} onGamepadGlyphStyleChange={handleGamepadGlyphStyleChange} consoleAudioEnabled={consoleAudioEnabled} onToggleConsoleAudio={handleToggleConsoleAudio} stats={stats} health={libraryHealth} backupsList={backupsList} backupBusy={backupBusy} restoreBusy={restoreBusy} onBackupNow={handleBackupNow} onOpenBackupsFolder={handleOpenBackupsFolder} onOpenBackupsManager={handleOpenBackupsManager} onExport={handleExport} onBackupCache={handleBackupCache} onRestoreCache={handleRestoreCache} onPurge={() => setPurgeOpen(true)} onRefresh={() => loadData({ preserveScroll: true })} connectedGamepad={connectedGamepad} hiddenGames={hiddenGames} onRestoreHidden={(game) => updateHiddenState(game, false)} activityLog={activityLog} activityLoading={activityLoading} onRefreshActivity={fetchSystemHealthAndActivity} layoutTheme={layoutTheme} onLayoutThemeChange={handleLayoutThemeChange} sourcesPlacement={sourcesPlacement} onSourcesPlacementChange={handleSourcesPlacementChange} colorPalette={colorPalette} onColorPaletteChange={handleColorPaletteChange} onTriggerIntroPreview={() => { setSettingsModalOpen(false); setShowIntro(true); }} aiUserEnabled={aiUserEnabled} onToggleAiUserEnabled={handleToggleAiUserEnabled} aiInstalled={aiInstalled} isBigPictureMode={isBigPictureMode} onExitBigPicture={() => handleToggleBigPicture(false)} /><AiAssistantDrawer
+    </div><VirtualKeyboard isOpen={oskOpen} value={query} onChange={(val) => { setQuery(val); setDebouncedQuery(val); setGamepadIndex(0); if (view === 'system' || view === 'today' || view === 'about') setSidebarView('all'); }} onDone={() => { setOskOpen(false); setFocusZone('grid'); setGamepadIndex(0); }} onClose={() => { setOskOpen(false); setFocusZone('grid'); setGamepadIndex(0); }} activeRow={oskRow} activeCol={oskCol} matchCount={filteredGames.length} isGamepadMode={isGamepadMode} gamepadGlyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /><SettingsModal isOpen={settingsModalOpen} onClose={() => setSettingsModalOpen(false)} initialTab={settingsModalTab} initialStorageDrive={settingsStorageDrive} isGamepadMode={isGamepadMode} settingsSection={settingsSection} settingsCategoryIndex={settingsCategoryIndex} settingsContentIndex={settingsContentIndex} onSettingsTabChange={(tabId) => { setSettingsModalTab(tabId); const idx = SETTINGS_TAB_IDS.indexOf(tabId); if (idx >= 0) setSettingsCategoryIndex(idx); }} gamepadGlyphStyle={gamepadGlyphStyle} onGamepadGlyphStyleChange={handleGamepadGlyphStyleChange} consoleAudioEnabled={consoleAudioEnabled} onToggleConsoleAudio={handleToggleConsoleAudio} stats={stats} health={libraryHealth} backupsList={backupsList} backupBusy={backupBusy} restoreBusy={restoreBusy} onBackupNow={handleBackupNow} onOpenBackupsFolder={handleOpenBackupsFolder} onOpenBackupsManager={handleOpenBackupsManager} onExport={handleExport} onBackupCache={handleBackupCache} onRestoreCache={handleRestoreCache} onPurge={() => setPurgeOpen(true)} onRefresh={() => loadData({ preserveScroll: true })} connectedGamepad={connectedGamepad} hiddenGames={hiddenGames} onRestoreHidden={(game) => updateHiddenState(game, false)} activityLog={activityLog} activityLoading={activityLoading} onRefreshActivity={fetchSystemHealthAndActivity} layoutTheme={layoutTheme} onLayoutThemeChange={handleLayoutThemeChange} sourcesPlacement={sourcesPlacement} onSourcesPlacementChange={handleSourcesPlacementChange} colorPalette={colorPalette} onColorPaletteChange={handleColorPaletteChange} onTriggerIntroPreview={() => { setSettingsModalOpen(false); setShowIntro(true); }} aiUserEnabled={aiUserEnabled} onToggleAiUserEnabled={handleToggleAiUserEnabled} aiInstalled={aiInstalled} isBigPictureMode={isBigPictureMode} onExitBigPicture={() => handleToggleBigPicture(false)} /><AiAssistantDrawer
         open={aiDrawerOpen}
         onClose={() => setAiDrawerOpen(false)}
         activeGame={activeGame}

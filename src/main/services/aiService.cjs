@@ -83,9 +83,9 @@ PERSONALITY_PROFILES.coop_buddy = PERSONALITY_PROFILES.coop
 
 function resolvePersonality(personalityKey, layoutTheme) {
   const normKey = String(personalityKey || '').toLowerCase().replace(/[-_]/g, '')
-  if (normKey === 'coopbuddy' || normKey === 'coop') return PERSONALITY_PROFILES.coop
-  if (normKey === 'lorekeeper' || normKey === 'lore') return PERSONALITY_PROFILES.lorekeeper
-  if (normKey === 'speedrunner' || normKey === 'action') return PERSONALITY_PROFILES.speedrunner
+  if (normKey === 'coopbuddy' || normKey === 'coop' || normKey === 'companion') return PERSONALITY_PROFILES.coop
+  if (normKey === 'lorekeeper' || normKey === 'lore' || normKey === 'librarian') return PERSONALITY_PROFILES.lorekeeper
+  if (normKey === 'speedrunner' || normKey === 'action' || normKey === 'minimal') return PERSONALITY_PROFILES.speedrunner
   if (normKey === 'coach' || normKey === 'tactical') return PERSONALITY_PROFILES.coach
   if (normKey === 'storyteller' || normKey === 'story') return PERSONALITY_PROFILES.storyteller
 
@@ -820,7 +820,12 @@ async function ensureEngineLoaded(app) {
     let freeVramMb = 0
     try {
       if (process.platform === 'win32') {
-        const out = require('child_process').execFileSync('nvidia-smi', ['--query-gpu=memory.free', '--format=csv,noheader,nounits'], { timeout: 1200, windowsHide: true }).toString()
+        const { execFile } = require('node:child_process')
+        const out = await new Promise((resolve) => {
+          execFile('nvidia-smi', ['--query-gpu=memory.free', '--format=csv,noheader,nounits'], { timeout: 1200, windowsHide: true }, (err, stdout) => {
+            resolve(err ? '' : String(stdout || ''))
+          })
+        })
         freeVramMb = parseInt(out.trim(), 10) || 0
       }
     } catch {}
@@ -1510,7 +1515,7 @@ async function parseLibraryFilterIntent(userText, options = {}) {
     let session = null
     try {
       const status = getModelStatus(app)
-      if (status?.ready && status.modelPath) {
+      if (status?.installed && status.modelPath) {
         isInferring = true
         if (unloadTimer) {
           clearTimeout(unloadTimer)
@@ -1537,7 +1542,13 @@ async function parseLibraryFilterIntent(userText, options = {}) {
         if (match) {
           const parsed = JSON.parse(match[0])
           if (parsed && typeof parsed === 'object') {
-            return { ...heuristic, ...parsed }
+            const normalized = { ...parsed }
+            if (!normalized.genre && typeof parsed.genres === 'string') normalized.genre = parsed.genres
+            if (!normalized.genre && Array.isArray(parsed.genres) && typeof parsed.genres[0] === 'string') normalized.genre = parsed.genres[0]
+            if (normalized.max_hltb === undefined && typeof parsed.maxHours === 'number') normalized.max_hltb = parsed.maxHours
+            if (normalized.min_hltb === undefined && typeof parsed.minHours === 'number') normalized.min_hltb = parsed.minHours
+            if (normalized.unplayed === undefined && parsed.status === 'unplayed') normalized.unplayed = true
+            return { ...heuristic, ...normalized }
           }
         }
       }

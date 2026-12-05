@@ -3,7 +3,7 @@ const path = require('path')
 const { indexSingleFile } = require('./guideImporter.cjs')
 const { hasGuide } = require('../../../electron/db.cjs')
 
-const USER_AGENT = 'Logpile/1.3.98 (https://github.com/ritesh-soni-logpile/logpile; contact@logpile.local)'
+const USER_AGENT = 'Logpile/1.3.99 (https://github.com/ritesh-soni-logpile/logpile; contact@logpile.local)'
 
 const HEADERS = {
   'User-Agent': USER_AGENT,
@@ -119,7 +119,7 @@ async function searchStrategyWikiDirect(term) {
   // 1. OpenSearch
   try {
     const openUrl = `https://strategywiki.org/w/api.php?action=opensearch&search=${encodeURIComponent(term)}&limit=5&format=json`
-    const res = await fetch(openUrl, { headers: HEADERS })
+    const res = await fetch(openUrl, { headers: HEADERS, signal: AbortSignal.timeout(8000) })
     if (res.ok) {
       const data = await res.json()
       const titles = Array.isArray(data?.[1]) ? data[1] : []
@@ -136,7 +136,7 @@ async function searchStrategyWikiDirect(term) {
   // 2. Query search
   try {
     const queryUrl = `https://strategywiki.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(term)}&format=json`
-    const res = await fetch(queryUrl, { headers: HEADERS })
+    const res = await fetch(queryUrl, { headers: HEADERS, signal: AbortSignal.timeout(8000) })
     if (res.ok) {
       const data = await res.json()
       const searchResults = data?.query?.search || []
@@ -159,7 +159,7 @@ async function searchStrategyWikiDirect(term) {
 async function fetchPageWikitext(pageTitle) {
   try {
     const url = `https://strategywiki.org/w/api.php?action=parse&page=${encodeURIComponent(pageTitle)}&prop=wikitext&format=json`
-    const res = await fetch(url, { headers: HEADERS })
+    const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(8000) })
     if (!res.ok) return null
     const data = await res.json()
     return data?.parse?.wikitext?.['*'] || null
@@ -336,7 +336,7 @@ async function fetchWikipediaGuide(cleanTitle, canonicalTitle) {
   const queryWiki = async (searchTitle) => {
     try {
       const url = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts|pageprops&explaintext=1&redirects=1&titles=${encodeURIComponent(searchTitle)}&format=json`
-      const res = await fetch(url, { headers: HEADERS })
+      const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(8000) })
       if (!res.ok) return null
       const data = await res.json()
       const pages = data?.query?.pages || {}
@@ -361,7 +361,7 @@ async function fetchWikipediaGuide(cleanTitle, canonicalTitle) {
   if (!page || !page.extract || isDisambiguation(page) || page.extract.length < 150) {
     try {
       const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanTitle + ' video game')}&format=json`
-      const sRes = await fetch(searchUrl, { headers: HEADERS })
+      const sRes = await fetch(searchUrl, { headers: HEADERS, signal: AbortSignal.timeout(8000) })
       if (sRes.ok) {
         const sData = await sRes.json()
         const topResult = sData?.query?.search?.[0]?.title
@@ -377,7 +377,7 @@ async function fetchWikipediaGuide(cleanTitle, canonicalTitle) {
     const prefix = stripSubtitles(cleanTitle)
     if (prefix && prefix !== cleanTitle) {
       try {
-        const sRes = await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(prefix + ' video game')}&format=json`, { headers: HEADERS })
+        const sRes = await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(prefix + ' video game')}&format=json`, { headers: HEADERS, signal: AbortSignal.timeout(8000) })
         if (sRes.ok) {
           const sData = await sRes.json()
           const topResult = sData?.query?.search?.[0]?.title

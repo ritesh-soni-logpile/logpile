@@ -9,6 +9,7 @@ const {
   emitProgress,
   fsPromises,
   toNumber,
+  mapWithConcurrency,
 } = require('./scannerUtils.cjs')
 
 function epicManifestDirectory() {
@@ -395,8 +396,10 @@ async function scanEpic(onProgress, db, options = {}) {
 
   // 1. Scan Epic v1 (legacy) manifests
   if (v1Files.length > 0) {
-    const parsedV1 = await Promise.all(
-      v1Files.map((file) => parseEpicManifest(path.join(v1Directory, file)))
+    const parsedV1 = await mapWithConcurrency(
+      v1Files,
+      6,
+      (file) => parseEpicManifest(path.join(v1Directory, file))
     )
 
     parsedV1.forEach((record, index) => {

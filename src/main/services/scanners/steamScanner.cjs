@@ -11,6 +11,7 @@ const {
   emitProgress,
   fsPromises,
   toNumber,
+  mapWithConcurrency,
 } = require('./scannerUtils.cjs')
 
 function candidateSteamRoots() {
@@ -307,8 +308,10 @@ async function scanSteam(onProgress, db) {
       manifests = names.filter((name) => /^appmanifest_\d+\.acf$/i.test(name))
     } catch { manifests = [] }
 
-    const parsedRecords = await Promise.all(
-      manifests.map((manifest) => parseManifest(path.join(steamApps, manifest), libraryFolder, playtimeByApp))
+    const parsedRecords = await mapWithConcurrency(
+      manifests,
+      6,
+      (manifest) => parseManifest(path.join(steamApps, manifest), libraryFolder, playtimeByApp)
     )
 
     for (const record of parsedRecords) {

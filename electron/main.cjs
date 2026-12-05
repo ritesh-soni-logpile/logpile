@@ -105,10 +105,13 @@ const {
   updateGameModProfile,
   updateCheckpointNote,
   markSourceUninstalled,
+  getSaveBackups,
 } = require('./db.cjs')
 const { scanAndImportGuides, startGuideWatcher, stopGuideWatcher } = require('../src/main/services/guideImporter.cjs')
 const { scanAll, importFile, importBuffer } = require('../src/main/services/scanService.cjs')
 const { getGameUninstallInfo, executeGameUninstall, launchElevatedWindowsProcess } = require('../src/main/services/uninstallService.cjs')
+const { getStorageOverview } = require('../src/main/services/storageService.cjs')
+const { checkLaunchersStatus, closeLaunchers, moveGamesBatch } = require('../src/main/services/gameMoveService.cjs')
 const { discoverSteamLibraries, scanSteam } = require('../src/main/services/scanners/steamScanner.cjs')
 const { mergeRecords } = require('../src/main/services/deduplicationService.cjs')
 const {
@@ -729,6 +732,9 @@ function startPresentMonForGame(targetExe = null) {
               if (hudWindow && !hudWindow.isDestroyed() && hudWindow.isVisible()) {
                 hudWindow.webContents.send('hardware:telemetry-update', hardwareTelemetry);
               }
+              if (overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) {
+                overlayWindow.webContents.send('hardware:telemetry-update', hardwareTelemetry);
+              }
             }
           }
         }
@@ -809,6 +815,9 @@ function startHwInfoReader() {
             lastHwInfoTempTime = Date.now();
             if (hudWindow && !hudWindow.isDestroyed() && hudWindow.isVisible()) {
               hudWindow.webContents.send('hardware:telemetry-update', hardwareTelemetry);
+            }
+            if (overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) {
+              overlayWindow.webContents.send('hardware:telemetry-update', hardwareTelemetry);
             }
           }
         }
@@ -944,10 +953,8 @@ function endGameSession(session) {
         durationMinutes: Math.round(elapsedSeconds / 60),
         durationSeconds: elapsedSeconds,
       });
-      // Smart Save Watcher (100% offline, skips unchanged saves, 100MB circuit breaker, FIFO 3-cap)
-      try {
-        createSaveBackup(db, session.gameId, app.getPath('userData'), { isAuto: true });
-      } catch {}
+      // Smart Save Watcher (100% offline, runs in worker thread, skips unchanged saves, 100MB circuit breaker, FIFO 3-cap)
+      Promise.resolve().then(() => createSaveBackup(db, session.gameId, app.getPath('userData'), { isAuto: true })).catch(() => {});
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('library:updated');
       }
@@ -1519,6 +1526,9 @@ function sampleHardwareStats() {
             if (hudWindow && !hudWindow.isDestroyed() && hudWindow.isVisible()) {
               hudWindow.webContents.send('hardware:telemetry-update', hardwareTelemetry);
             }
+            if (overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) {
+              overlayWindow.webContents.send('hardware:telemetry-update', hardwareTelemetry);
+            }
             if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
               mainWindow.webContents.send('hardware:telemetry-update', hardwareTelemetry);
             }
@@ -1529,6 +1539,9 @@ function sampleHardwareStats() {
 
     if (hudWindow && !hudWindow.isDestroyed() && hudWindow.isVisible()) {
       hudWindow.webContents.send('hardware:telemetry-update', hardwareTelemetry);
+    }
+    if (overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) {
+      overlayWindow.webContents.send('hardware:telemetry-update', hardwareTelemetry);
     }
     if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
       mainWindow.webContents.send('hardware:telemetry-update', hardwareTelemetry);
@@ -2005,7 +2018,7 @@ function registerIpc() {
   })
   ipcMain.handle('saves:backupNow', async (_event, gameId) => {
     if (!gameId || !db) return { success: false, error: 'Invalid gameId or database offline.' }
-    return createSaveBackup(db, gameId, app.getPath('userData'), { isManual: true })
+    return await createSaveBackup(db, gameId, app.getPath('userData'), { isManual: true })
   })
   ipcMain.handle('saves:restore', async (_event, gameId, backupId) => {
     if (!gameId || !db) return { success: false, error: 'Invalid gameId or database offline.' }
@@ -2021,8 +2034,10 @@ function registerIpc() {
       archivePath = backups[0]?.archive_path
     }
 
-    if (!archivePath) return { success: false, error: 'Backup archive not found.' }
-    return restoreSaveBackup(archivePath, game.save_dir_path)
+    const resolvedArchivePath = resolvePortablePath(archivePath)
+    const resolvedSavePath = resolvePortablePath(game.save_dir_path)
+    if (!resolvedArchivePath) return { success: false, error: 'Backup archive not found.' }
+    return restoreSaveBackup(resolvedArchivePath, resolvedSavePath)
   })
   ipcMain.handle('saves:checkConflict', async (_event, gameId) => {
     if (!gameId || !db) return { hasConflict: false }
@@ -2049,15 +2064,22 @@ function registerIpc() {
       fpsOrientation: settings.fpsOrientation || 'horizontal',
       fpsOpacity: Number(settings.fpsOpacity) || 80,
       fpsStyle: settings.fpsStyle || 'minimalist-pill',
+      fpsTestMode: settings.fpsTestMode !== undefined ? Boolean(settings.fpsTestMode) : true,
       fpsMetrics: settings.fpsMetrics || {
         fps: true,
         onePercentLow: true,
         frametime: true,
+        bottleneck: true,
         gpu: true,
+        gpuTemp: true,
+        gpuClock: false,
+        vram: true,
         cpu: true,
+        cpuClock: false,
         ram: true,
-        battery: true,
         clock: true,
+        battery: false,
+        hwinfoCpuTemp: false,
       },
       customScanFolders: Array.isArray(settings.customScanFolders) ? settings.customScanFolders : [],
     }
@@ -2097,6 +2119,11 @@ function registerIpc() {
         mainWindow.webContents.send('fps:settings-updated', next)
       } catch {}
     }
+    if (overlayWindow && !overlayWindow.isDestroyed()) {
+      try {
+        overlayWindow.webContents.send('fps:settings-updated', next)
+      } catch {}
+    }
     return {
       autoHideSupportEntries: Boolean(next.autoHideSupportEntries),
       steamGridDbApiKey: typeof next.steamGridDbApiKey === 'string' ? next.steamGridDbApiKey : '',
@@ -2116,15 +2143,22 @@ function registerIpc() {
       fpsOrientation: next.fpsOrientation || 'horizontal',
       fpsOpacity: Number(next.fpsOpacity) || 80,
       fpsStyle: next.fpsStyle || 'minimalist-pill',
+      fpsTestMode: next.fpsTestMode !== undefined ? Boolean(next.fpsTestMode) : true,
       fpsMetrics: next.fpsMetrics || {
         fps: true,
         onePercentLow: true,
         frametime: true,
+        bottleneck: true,
         gpu: true,
+        gpuTemp: true,
+        gpuClock: false,
+        vram: true,
         cpu: true,
+        cpuClock: false,
         ram: true,
-        battery: true,
         clock: true,
+        battery: false,
+        hwinfoCpuTemp: false,
       },
       customScanFolders: Array.isArray(next.customScanFolders) ? next.customScanFolders : [],
     }
@@ -2155,6 +2189,18 @@ function registerIpc() {
     const artworkDir = possibleArtworkDirs.find((d) => fs.existsSync(d)) || possibleArtworkDirs[0]
     const liveDbPath = path.join(app.getPath('userData'), 'logpile.db')
     health.backupsDirectory = backupsDir
+    health.databasePath = liveDbPath
+    try {
+      const checkRes = db ? db.pragma('quick_check', { simple: true }) : null
+      health.integrityOk = checkRes === 'ok'
+    } catch {
+      health.integrityOk = Boolean(db?.open)
+    }
+    health.electronVersion = process.versions.electron || ''
+    health.chromeVersion = process.versions.chrome || ''
+    health.nodeVersion = process.versions.node || ''
+    health.osVersion = `${os.type()} ${os.release()} (${os.arch()})`
+    health.heapUsedMb = Math.round(process.memoryUsage().heapUsed / (1024 * 1024))
     if (fs.existsSync(liveDbPath)) {
       try {
         health.dbSizeBytes = fs.statSync(liveDbPath).size
@@ -2304,7 +2350,55 @@ function registerIpc() {
     return restored
   })
   ipcMain.handle('clear-art-cache', async () => {
-    return 0
+    const userDataPath = app.getPath('userData')
+    let clearedCount = 0
+    const referencedFiles = new Set()
+    if (db) {
+      try {
+        const rows = db.prepare('SELECT cover_url, hero_url, logo_url FROM games').all()
+        for (const row of rows) {
+          for (const rawUrl of [row.cover_url, row.hero_url, row.logo_url]) {
+            if (typeof rawUrl === 'string' && rawUrl.trim()) {
+              referencedFiles.add(path.basename(rawUrl).toLowerCase())
+            }
+          }
+        }
+      } catch {}
+    }
+
+    const legacyCacheDirs = [
+      path.join(userDataPath, 'art_cache'),
+      path.join(userDataPath, 'artwork_cache'),
+      path.join(userDataPath, 'artwork'),
+      path.join(userDataPath, 'icon_cache'),
+    ]
+    for (const dir of legacyCacheDirs) {
+      try {
+        if (!fs.existsSync(dir)) continue
+        const entries = await fs.promises.readdir(dir, { withFileTypes: true })
+        for (const entry of entries) {
+          if (entry.isFile()) {
+            await fs.promises.unlink(path.join(dir, entry.name)).catch(() => {})
+            clearedCount += 1
+          }
+        }
+      } catch {}
+    }
+
+    const artworkDbDir = path.join(userDataPath, 'artwork_database')
+    try {
+      if (fs.existsSync(artworkDbDir) && referencedFiles.size > 0) {
+        const entries = await fs.promises.readdir(artworkDbDir, { withFileTypes: true })
+        for (const entry of entries) {
+          if (entry.isFile() && !referencedFiles.has(entry.name.toLowerCase())) {
+            await fs.promises.unlink(path.join(artworkDbDir, entry.name)).catch(() => {})
+            clearedCount += 1
+          }
+        }
+      }
+    } catch {}
+
+    return clearedCount
   })
   ipcMain.handle('db:purgeLibrary', () => {
     const result = purgeLibrary(db)
@@ -2320,20 +2414,6 @@ function registerIpc() {
     return updated
   })
   ipcMain.handle('db:update-game-status', (_event, arg1, arg2) => {
-    let gameId = arg1
-    let status = arg2
-    if (arg1 && typeof arg1 === 'object') {
-      gameId = arg1.id ?? arg1.gameId
-      status = arg1.status
-    }
-    if (!gameId || typeof status !== 'string') {
-      throw new Error('Invalid game status update request.')
-    }
-    const updated = updateGameStatus(db, String(gameId), status)
-    mainWindow?.webContents.send('library:updated', updated)
-    return updated
-  })
-  ipcMain.handle('db:updateGameStatus', (_event, arg1, arg2) => {
     let gameId = arg1
     let status = arg2
     if (arg1 && typeof arg1 === 'object') {
@@ -2394,7 +2474,6 @@ function registerIpc() {
     return updated
   }
 
-  ipcMain.handle('db:moveGameCategory', (_event, gameId, category) => applyCategoryMove(gameId, category))
   ipcMain.handle('games:setCategory', (_event, gameId, category) => {
     const mapped = { game: 'main', dlc: 'dlc', utility: 'utility' }[category]
     if (!mapped) throw new Error('Invalid category relocation request.')
@@ -2403,10 +2482,30 @@ function registerIpc() {
 
   ipcMain.handle('roulette:pick', () => getRandomInstalledGame(db))
   let currentScanPromise = null
+  let batchRefreshTimer = null
+  let pendingBatchSource = null
+  const clearBatchRefreshTimer = () => {
+    if (batchRefreshTimer) {
+      clearTimeout(batchRefreshTimer)
+      batchRefreshTimer = null
+    }
+    pendingBatchSource = null
+  }
   const sendProgress = (payload) => {
     mainWindow?.webContents.send('scanner:progress', payload)
-    if (payload?.type === 'batch-updated' || payload?.type === 'scan-complete') {
-      mainWindow?.webContents.send('library:updated', { type: payload.type, source: payload.source })
+    if (payload?.type === 'batch-updated') {
+      pendingBatchSource = payload.source
+      if (!batchRefreshTimer) {
+        batchRefreshTimer = setTimeout(() => {
+          batchRefreshTimer = null
+          const src = pendingBatchSource
+          pendingBatchSource = null
+          mainWindow?.webContents.send('library:updated', { type: 'batch-updated', source: src })
+        }, 2000)
+      }
+    } else if (payload?.type === 'scan-complete') {
+      clearBatchRefreshTimer()
+      mainWindow?.webContents.send('library:updated', { type: 'scan-complete', source: payload.source })
     }
   }
   ipcMain.handle('scanner:scanAll', async () => {
@@ -2414,6 +2513,8 @@ function registerIpc() {
     currentScanPromise = (async () => {
       try {
         const summary = await scanAll(db, sendProgress, app.getPath('userData'))
+        clearBatchRefreshTimer()
+        lastRootsComputedAt = 0
         setAppConfig(db, 'last_scan_timestamp', String(Date.now()))
         logActivity(db, 'scan', null, {
           message: `Library scan complete · ${summary.scannedInstalledGames} installed titles detected`,
@@ -2426,6 +2527,7 @@ function registerIpc() {
         mainWindow?.webContents.send('library:updated', { type: 'scan-complete' })
         return summary
       } catch (err) {
+        clearBatchRefreshTimer()
         console.error('[Scanner] scanAll error:', err)
         throw err
       } finally {
@@ -2621,6 +2723,32 @@ function registerIpc() {
     })
     return result
   })
+  ipcMain.handle('scraper:testKey', async (_event, apiKey) => {
+    const settings = getLibrarySettings(db) || {}
+    const key = (typeof apiKey === 'string' && apiKey.trim()) ? apiKey.trim() : String(settings.steamGridDbApiKey || '').trim()
+    if (key.length < 8 || key.length > 300) {
+      return { success: false, error: 'Enter a valid SteamGridDB API key first.' }
+    }
+    try {
+      const response = await fetch('https://www.steamgriddb.com/api/v2/search/autocomplete/portal', {
+        headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' },
+        signal: AbortSignal.timeout(8000),
+      })
+      if (response.status === 401 || response.status === 403) {
+        return { success: false, error: `Invalid SteamGridDB API key (HTTP ${response.status}).` }
+      }
+      if (!response.ok) {
+        return { success: false, error: `SteamGridDB returned HTTP ${response.status}.` }
+      }
+      const data = await response.json().catch(() => null)
+      if (data && data.success === true) {
+        return { success: true }
+      }
+      return { success: false, error: 'SteamGridDB rejected the key.' }
+    } catch (err) {
+      return { success: false, error: err?.name === 'TimeoutError' ? 'SteamGridDB request timed out (8s).' : (err?.message || 'SteamGridDB network request failed.') }
+    }
+  })
   ipcMain.handle('scraper:testIgdb', async (_event, clientId, clientSecret) => {
     const settings = getLibrarySettings(db) || {}
     const id = clientId || settings.igdbClientId || ''
@@ -2700,7 +2828,6 @@ function registerIpc() {
     return updated
   }
   ipcMain.handle('selectCustomArtwork', selectCustomArtwork)
-  ipcMain.handle('artwork:change', selectCustomArtwork)
 
   ipcMain.handle('game:chooseExecutable', async () => {
     const result = await dialog.showOpenDialog(mainWindow, {
@@ -3120,6 +3247,38 @@ function registerIpc() {
     })
   })
 
+  ipcMain.handle('storage:getOverview', async (_event, options = {}) => {
+    const safeOptions = options && typeof options === 'object'
+      ? { forceRefresh: Boolean(options.forceRefresh) }
+      : {}
+    return await getStorageOverview(db, safeOptions)
+  })
+
+  ipcMain.handle('storage:checkLaunchers', async (_event, storeKeys = []) => {
+    return await checkLaunchersStatus(storeKeys)
+  })
+
+  ipcMain.handle('storage:closeLaunchers', async (_event, storeKeys = []) => {
+    return await closeLaunchers(storeKeys)
+  })
+
+  ipcMain.handle('storage:moveGames', async (event, payload = {}) => {
+    const sender = event.sender
+    const res = await moveGamesBatch(db, {
+      ...payload,
+      onProgress: (prog) => {
+        if (sender && !sender.isDestroyed()) {
+          sender.send('storage:moveProgress', prog)
+        }
+      },
+    })
+    if (res?.movedCount > 0) {
+      lastRootsComputedAt = 0
+      mainWindow?.webContents.send('library:updated', { type: 'games-moved', movedCount: res.movedCount })
+    }
+    return res
+  })
+
   ipcMain.handle('db:openArchivedSavesFolder', async () => {
     const dir = path.join(app.getPath('userData'), 'archived_saves')
     fs.mkdirSync(dir, { recursive: true })
@@ -3411,6 +3570,7 @@ function registerIpc() {
         canceled: false,
         filePath,
         fileName: path.basename(filePath),
+        fileSizeBytes: stats.size,
         sizeMb: Math.round(stats.size / (1024 * 1024)),
       };
     } catch (err) {
@@ -3915,10 +4075,6 @@ function registerIpc() {
     const win = BrowserWindow.fromWebContents(event.sender)
     if (win) win.minimize()
   })
-
-  ipcMain.handle('app:open-installer-preview', () => {
-    createInstallerWindow()
-  })
 }
 
 
@@ -3926,63 +4082,69 @@ const ALLOWED_IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gi
 
 let cachedAllowedRoots = []
 let lastRootsComputedAt = 0
+let rootsInFlight = null
 const ROOTS_CACHE_TTL_MS = 30000
 
-function getAllowedArtworkRoots(userDataPath, appPath, database) {
+async function getAllowedArtworkRootsAsync(userDataPath, appPath, database) {
   const now = Date.now()
   if (cachedAllowedRoots.length > 0 && (now - lastRootsComputedAt < ROOTS_CACHE_TTL_MS)) {
     return cachedAllowedRoots
   }
+  if (rootsInFlight) return rootsInFlight
 
-  const roots = new Set()
-
-  if (userDataPath) {
-    roots.add(path.join(userDataPath, 'artwork_database'))
-    roots.add(path.join(userDataPath, 'artwork'))
-    roots.add(path.join(userDataPath, 'art_cache'))
-    roots.add(path.join(userDataPath, 'artwork_cache'))
-    roots.add(path.join(userDataPath, 'captures'))
-  }
-
-  const legacyAppData = path.join(process.env.APPDATA || '', 'logpile')
-  if (legacyAppData) {
-    roots.add(path.join(legacyAppData, 'artwork_database'))
-    roots.add(path.join(legacyAppData, 'art_cache'))
-  }
-
-  if (appPath) {
-    roots.add(appPath)
-  }
-  if (process.resourcesPath) {
-    roots.add(process.resourcesPath)
-  }
-
-  if (database) {
+  rootsInFlight = (async () => {
     try {
-      const rows = database.prepare("SELECT DISTINCT install_path FROM games WHERE install_path IS NOT NULL AND TRIM(install_path) != ''").all()
-      for (const row of rows) {
-        if (row.install_path) roots.add(row.install_path)
-      }
-    } catch {}
-  }
+      const roots = new Set()
 
-  const resolved = []
-  for (const root of roots) {
-    try {
-      if (path.parse(root).root === root) {
-        continue
+      if (userDataPath) {
+        roots.add(path.join(userDataPath, 'artwork_database'))
+        roots.add(path.join(userDataPath, 'artwork'))
+        roots.add(path.join(userDataPath, 'art_cache'))
+        roots.add(path.join(userDataPath, 'artwork_cache'))
+        roots.add(path.join(userDataPath, 'captures'))
       }
-      if (fs.existsSync(root)) {
-        const real = fs.realpathSync(root)
-        if (path.parse(real).root !== real) {
-          resolved.push(real)
-        }
+
+      const legacyAppData = path.join(process.env.APPDATA || '', 'logpile')
+      if (legacyAppData) {
+        roots.add(path.join(legacyAppData, 'artwork_database'))
+        roots.add(path.join(legacyAppData, 'art_cache'))
       }
-    } catch {}
-  }
-  cachedAllowedRoots = resolved
-  lastRootsComputedAt = now
-  return resolved
+
+      if (appPath) roots.add(appPath)
+      if (process.resourcesPath) roots.add(process.resourcesPath)
+
+      if (database) {
+        try {
+          const rows = database.prepare("SELECT DISTINCT install_path FROM games WHERE install_path IS NOT NULL AND TRIM(install_path) != ''").all()
+          for (const row of rows) {
+            if (row.install_path) roots.add(row.install_path)
+          }
+        } catch {}
+      }
+
+      const candidates = [...roots].filter((root) => {
+        try { return path.parse(root).root !== root } catch { return false }
+      })
+      const resolvedList = await Promise.all(
+        candidates.map(async (root) => {
+          try {
+            const real = await fs.promises.realpath(root)
+            return path.parse(real).root !== real ? real : null
+          } catch {
+            return null
+          }
+        })
+      )
+      const resolved = resolvedList.filter(Boolean)
+      cachedAllowedRoots = resolved
+      lastRootsComputedAt = Date.now()
+      return resolved
+    } finally {
+      rootsInFlight = null
+    }
+  })()
+
+  return rootsInFlight
 }
 
 app.whenReady().then(() => {
@@ -4028,25 +4190,26 @@ app.whenReady().then(() => {
         return new Response('Access denied: Forbidden file type', { status: 403, statusText: 'Forbidden' })
       }
 
-      // 3. Missing file: return 404
-      if (!fs.existsSync(normalizedDiskPath)) {
-        return new Response('Artwork file not found', { status: 404, statusText: 'Not Found' })
-      }
-
-      // 4. Resolve real path with fs.realpathSync
+      // 3 & 4. Non-blocking resolve real path with fs.promises.realpath (returns 404 if missing)
       let realDiskPath
       try {
-        realDiskPath = fs.realpathSync(normalizedDiskPath)
+        realDiskPath = await fs.promises.realpath(normalizedDiskPath)
       } catch {
         return new Response('Artwork file not found', { status: 404, statusText: 'Not Found' })
       }
 
-      if (!fs.statSync(realDiskPath).isFile()) {
+      let st
+      try {
+        st = await fs.promises.stat(realDiskPath)
+      } catch {
+        return new Response('Artwork file not found', { status: 404, statusText: 'Not Found' })
+      }
+      if (!st.isFile()) {
         return new Response('Artwork file not found', { status: 404, statusText: 'Not Found' })
       }
 
-      // 5. Allowed root containment check using path.relative()
-      const allowedRoots = getAllowedArtworkRoots(app.getPath('userData'), app.getAppPath(), db)
+      // 5. Allowed root containment check using cached async root list
+      const allowedRoots = await getAllowedArtworkRootsAsync(app.getPath('userData'), app.getAppPath(), db)
       const isContained = allowedRoots.some((root) => {
         const rel = path.relative(root, realDiskPath)
         return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel)
@@ -4085,19 +4248,26 @@ app.whenReady().then(() => {
     const savedExecMode = db.prepare("SELECT value FROM app_settings WHERE key = 'ai_execution_mode'").get()
     if (savedExecMode?.value) setExecutionMode(savedExecMode.value)
   } catch {}
-  try {
-    const { relinkAllLocalArtwork } = require('../src/main/services/artworkService.cjs')
-    relinkAllLocalArtwork(db, app.getPath('userData'))
-  } catch (migErr) {
-    console.warn('[App] Artwork relink notice:', migErr?.message)
-  }
-  repairBrokenArtworkLinks(db, app.getPath('userData'))
-  try {
-    scanAndImportGuides(db, app)
-    startGuideWatcher(db, app)
-  } catch (gErr) {
-    console.warn('[Guides] Initial scan notice:', gErr?.message)
-  }
+  createWindow()
+
+  // Defer startup artwork relinking, broken-link cleanup, and guide indexing until right after window creation
+  setTimeout(() => {
+    try {
+      const { relinkAllLocalArtwork } = require('../src/main/services/artworkService.cjs')
+      relinkAllLocalArtwork(db, app.getPath('userData'))
+    } catch (migErr) {
+      console.warn('[App] Artwork relink notice:', migErr?.message)
+    }
+    try {
+      repairBrokenArtworkLinks(db, app.getPath('userData'))
+    } catch {}
+    try {
+      scanAndImportGuides(db, app)
+      startGuideWatcher(db, app)
+    } catch (gErr) {
+      console.warn('[Guides] Initial scan notice:', gErr?.message)
+    }
+  }, 150)
 
   // Lightweight Steam steamapps watcher for automatic Steam Move / install / uninstall sync
   try {
@@ -4138,8 +4308,6 @@ app.whenReady().then(() => {
       }
     }).catch(() => {})
   } catch {}
-
-  createWindow()
   createOverlayWindow()
   try {
     startHudGameMonitor()
@@ -4176,7 +4344,8 @@ function stopSteamLibraryWatcher() {
 
 app.on('before-quit', () => {
   app.isQuitting = true
-  if (hudMonitorTimer) clearInterval(hudMonitorTimer);
+  if (hudMonitorTimer) { clearInterval(hudMonitorTimer); hudMonitorTimer = null; }
+  if (hardwareMonitorTimer) { clearInterval(hardwareMonitorTimer); hardwareMonitorTimer = null; }
   try { stopPresentMon() } catch {}
   stopHwInfoReader();
   try { globalShortcut.unregisterAll() } catch {}

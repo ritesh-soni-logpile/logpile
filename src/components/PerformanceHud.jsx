@@ -283,19 +283,19 @@ function MetricRow({ label, value, color = '#38bdf8', labelColor, isVertical }) 
   // Stable horizontal fixed-width metric cell to prevent resizing/jiggling every second:
   const getMinWidth = (lbl) => {
     switch (lbl) {
-      case '1%L': return '24px'
-      case 'TIME': return '36px'
+      case '1%L': return '32px'
+      case 'TIME': return '42px'
       case 'GPU-LIM':
-      case 'CPU-LIM': return '38px'
-      case 'GPU': return '28px'
-      case 'G-TEMP': return '32px'
-      case 'G-CLK': return '38px'
-      case 'VRAM': return '32px'
-      case 'CPU': return '28px'
-      case 'C-CLK': return '38px'
-      case 'C-TEMP': return '32px'
-      case 'RAM': return '36px'
-      default: return '24px'
+      case 'CPU-LIM': return '44px'
+      case 'GPU': return '34px'
+      case 'G-TEMP': return '38px'
+      case 'G-CLK': return '44px'
+      case 'VRAM': return '40px'
+      case 'CPU': return '34px'
+      case 'C-CLK': return '44px'
+      case 'C-TEMP': return '38px'
+      case 'RAM': return '42px'
+      default: return '34px'
     }
   }
 
@@ -339,7 +339,7 @@ function MetricRow({ label, value, color = '#38bdf8', labelColor, isVertical }) 
    MAIN PERFORMANCE HUD COMPONENT - ADAPTIVE HORIZONTAL & VERTICAL
    ========================================================================== */
 
-export function PerformanceHud({ style = 'blood-moon', metrics = {}, orientation = 'horizontal', telemetry = null, customThemeObject = null }) {
+export function PerformanceHud({ style = 'minimalist-pill', metrics = {}, orientation = 'horizontal', telemetry = null, customThemeObject = null }) {
   const isVertical = orientation === 'vertical'
   const live = useLiveTelemetry(!telemetry)
   const data = telemetry || live
@@ -630,7 +630,7 @@ export function PerformanceHud({ style = 'blood-moon', metrics = {}, orientation
             fontVariantNumeric: 'tabular-nums',
             display: 'inline-flex',
             alignItems: 'center',
-            minWidth: isVertical ? 'auto' : '58px',
+            minWidth: isVertical ? 'auto' : '68px',
             textAlign: isVertical ? 'right' : 'left',
             lineHeight: 1,
             letterSpacing: '0.02em'

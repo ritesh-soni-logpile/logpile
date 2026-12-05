@@ -30,6 +30,7 @@ const { mergeRecords } = require('./deduplicationService.cjs')
 const {
   relinkAllLocalArtwork,
   autoResolveMissingArtwork,
+  isArtworkSyncActive,
 } = require('./artworkService.cjs')
 const { reconcileAllScanners } = require('./reconcileService.cjs')
 const { consolidateDuplicateGames } = require('../../../electron/db.cjs')
@@ -162,8 +163,10 @@ async function scanAll(db, onProgress, userDataPath) {
 
   // 2. Resolve missing artwork asynchronously so scan completion doesn't block low-end PCs
   const resolvedArtworkCount = 0
-  if (userDataPath) {
-    Promise.resolve().then(() => autoResolveMissingArtwork(db, userDataPath, onProgress)).catch(() => {})
+  if (userDataPath && !isArtworkSyncActive()) {
+    Promise.resolve().then(() => {
+      if (!isArtworkSyncActive()) return autoResolveMissingArtwork(db, userDataPath, onProgress)
+    }).catch(() => {})
   }
 
   const allRecords = results.flatMap((result) => result.records || [])

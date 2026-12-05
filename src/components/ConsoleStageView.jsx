@@ -125,7 +125,10 @@ export function ConsoleStageView({
   // Format play time string
   const playTimeStr = useMemo(() => {
     if (!activeGame) return 'Unplayed'
-    const minutes = Number(activeGame.play_time || activeGame.playtime_forever || 0)
+    const seconds = Number(activeGame.play_time_seconds || 0)
+    const minutes = seconds > 0
+      ? Math.max(1, Math.floor(seconds / 60))
+      : Number(activeGame.play_time || activeGame.playtime_forever || 0)
     if (!minutes) {
       if (layoutTheme === 'playful') {
         return activeGame.is_installed ? 'Fresh Pick' : 'Ready to Install'
@@ -158,7 +161,7 @@ export function ConsoleStageView({
 
   const hltbStr = useMemo(() => {
     if (!activeGame) return null
-    const hltb = activeGame.hltb_main || activeGame.hltb_story
+    const hltb = activeGame.hltb_main_hours || activeGame.hltb_main || activeGame.hltb_story
     if (!hltb) return null
     if (layoutTheme === 'playful') return `${hltb}h Story`
     if (layoutTheme === 'atmospheric') return `${hltb}H MAIN`

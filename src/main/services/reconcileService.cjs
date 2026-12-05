@@ -301,7 +301,7 @@ async function reconcileSingleGame(db, gameId, { userDataPath = null, keepSaveBa
 
   for (const src of sources) {
     if (!src.is_installed && !forceRemoveStandalone) continue
-    const rawPath = src.install_path || game.install_path || src.executable_path || game.executable_path
+    const rawPath = src.install_path || src.executable_path || (sources.length <= 1 ? (game.install_path || game.executable_path) : null)
     const resolved = resolvePortablePath(rawPath)
     const drive = getDriveLetter(resolved || game.drive_letter)
     if (drive && !(await isDriveMountedAsync(drive))) continue

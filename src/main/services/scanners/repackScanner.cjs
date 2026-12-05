@@ -1,5 +1,5 @@
 const path = require('node:path')
-const { warmUninstallRegistryCache, fileExists, fileExistsAsync, getDriveLetter, emitProgress, cleanExePath, resolveGameExecutable, directorySizeAsync } = require('./scannerUtils.cjs')
+const { warmUninstallRegistryCache, fileExistsAsync, getDriveLetter, emitProgress, cleanExePath, resolveGameExecutableAsync, directorySizeAsync, mapWithConcurrency } = require('./scannerUtils.cjs')
 
 async function scanRepacks(onProgress) {
   emitProgress(onProgress, { source: 'repack', phase: 'scanning', current: 0, total: 1, message: 'Scanning for standalone game installations...' })
@@ -53,7 +53,7 @@ async function scanRepacks(onProgress) {
     }
   }
 
-  const records = await Promise.all(candidates.map(async (item) => {
+  const records = await mapWithConcurrency(candidates, 4, async (item) => {
     const displayName = item.DisplayName || ''
     const publisher = item.Publisher || ''
     const installLocation = item.InstallLocation || ''
@@ -69,10 +69,10 @@ async function scanRepacks(onProgress) {
     const normalizedPath = folderPath ? path.normalize(folderPath) : null
     const isOnline = normalizedPath ? await fileExistsAsync(normalizedPath) : false
     const rawIconExe = cleanExePath(displayIcon)
-    const iconIsValidGameExe = rawIconExe && fileExists(rawIconExe) && !/(?:unins|setup|redist)/i.test(path.basename(rawIconExe))
+    const iconIsValidGameExe = Boolean(rawIconExe) && !/(?:unins|setup|redist)/i.test(path.basename(rawIconExe)) && await fileExistsAsync(rawIconExe)
     const resolvedExe = iconIsValidGameExe
       ? rawIconExe
-      : (isOnline ? resolveGameExecutable(normalizedPath, cleanTitle || displayName.trim(), { maxDepth: 3 }) : null)
+      : (isOnline ? await resolveGameExecutableAsync(normalizedPath, cleanTitle || displayName.trim(), { maxDepth: 3 }) : null)
 
     return {
       canonicalTitle: cleanTitle || displayName.trim(),
@@ -99,7 +99,7 @@ async function scanRepacks(onProgress) {
       source: 'local-scan',
       driveStatus: isOnline ? 'online' : 'offline',
     }
-  }))
+  })
 
   emitProgress(onProgress, { source: 'repack', phase: 'complete', current: 1, total: 1, message: `Found ${records.length} standalone installations.` })
   return { source: 'repack', records }

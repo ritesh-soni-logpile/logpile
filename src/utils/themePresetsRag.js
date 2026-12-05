@@ -823,7 +823,7 @@ export function buildCustomThemeFromPrompt(prompt = '', gameMetadata = null, aiR
 export function createThemeRestorePoint() {
   try {
     const currentTheme = localStorage.getItem('logpile-theme') || 'cinematic'
-    const currentFpsStyle = localStorage.getItem('logpile-fps-style') || 'bonfire-ember'
+    const currentFpsStyle = localStorage.getItem('logpile-fps-style') || 'minimalist-pill'
     const snapshot = {
       timestamp: new Date().toISOString(),
       displayTime: new Date().toLocaleTimeString(),

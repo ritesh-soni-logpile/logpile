@@ -20,6 +20,7 @@ import {
 import { normalizeArtworkUrl } from '../../utils/artworkUrl'
 import { SourceIcon } from '../SourceIcons'
 import { findDuplicateInstalls } from '../../utils/duplicateAdvisor.mjs'
+import { StorageStackedBar, StorageLegend, formatStorageGb } from '../StorageShared'
 
 function cn(...classes) {
   return classes.filter(Boolean).join(' ')
@@ -46,11 +47,35 @@ export function DashboardView({
   guideSyncStatus = { running: false, progress: null },
   onCancelGuideSync,
   onFilterMissingGuides,
+  onOpenStorageMover = null,
 }) {
   const [activeChartSlice, setActiveChartSlice] = useState(null)
   const [dupNotice, setDupNotice] = useState(null)
   const [rescanningDup, setRescanningDup] = useState(false)
+  const [storageOverview, setStorageOverview] = useState(null)
   const duplicateReport = useMemo(() => findDuplicateInstalls(games), [games])
+
+  const storageSignature = useMemo(() => {
+    let count = 0
+    let bytes = 0
+    for (const g of games) {
+      if (g?.is_installed && !g?.is_hidden) {
+        count += 1
+        bytes += Number(g.install_size_bytes || 0)
+      }
+    }
+    return `${count}:${bytes}`
+  }, [games])
+
+  useEffect(() => {
+    let cancelled = false
+    window.api?.storage?.getOverview?.()
+      .then((data) => {
+        if (!cancelled && data && Array.isArray(data.drives)) setStorageOverview(data)
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [storageSignature])
 
   const handleOpenDupFolder = async (installPath) => {
     try {
@@ -695,7 +720,11 @@ export function DashboardView({
           </div>
 
           <div className="store-bars-list">
-            {storeDistribution.map((item) => (
+            {storeDistribution.length === 0 ? (
+              <div className="dashboard-empty-note">
+                No games in your library yet. Scan your local drives or import a catalog to see storefront distribution.
+              </div>
+            ) : storeDistribution.map((item) => (
               <div key={item.name} className="store-bar-row">
                 <div className="store-bar-header">
                   <div className="store-title-wrap">
@@ -787,7 +816,7 @@ export function DashboardView({
                     Syncing HLTB: {hltbProgress.current} / {hltbProgress.total} titles ({hltbProgress.synced} updated)
                   </span>
                 </div>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)', maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span title={hltbProgress.gameTitle} style={{ fontSize: '11px', color: 'var(--text-muted)', maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {hltbProgress.gameTitle}
                 </span>
               </div>
@@ -1010,7 +1039,7 @@ export function DashboardView({
                   Downloading Guides: {currentGuideProgress.current} / {currentGuideProgress.total} titles ({currentGuideProgress.synced || 0} saved)
                 </span>
               </div>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span title={currentGuideProgress.title} style={{ fontSize: '11px', color: 'var(--text-muted)', maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {currentGuideProgress.title}
               </span>
             </div>
@@ -1173,7 +1202,7 @@ export function DashboardView({
                         </div>
                       )}
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <div title={game.canonical_title} style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {game.canonical_title}
                         </div>
                         <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
@@ -1225,6 +1254,117 @@ export function DashboardView({
           </div>
         )}
       </div>
+
+      {/* 4.4. PC Storage & Drives by Launcher */}
+      {storageOverview && (
+        <div className="dashboard-card" style={{ marginBottom: '20px' }}>
+          <div className="dashboard-card-header">
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <HardDrive size={16} style={{ color: 'var(--accent, #d6ff4b)' }} />
+                <h3 className="card-heading">PC Storage &amp; Drives by Launcher</h3>
+                <span className="card-badge-neutral">
+                  {formatStorageGb(storageOverview.overall?.freeBytes)} free of {formatStorageGb(storageOverview.overall?.totalBytes)} ({formatStorageGb(storageOverview.overall?.gamesBytes)} in games)
+                </span>
+              </div>
+              <p className="card-sub">Combined space used by every storefront across all drives and per drive</p>
+            </div>
+            {onOpenStorageMover && (
+              <button
+                type="button"
+                className="dashboard-sync-btn"
+                onClick={() => onOpenStorageMover(storageOverview.drives?.[0]?.drive || null)}
+                title="Open clean Settings -> Storage mover"
+              >
+                <span>Open Storage Mover</span>
+                <ArrowRight size={12} />
+              </button>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '16px' }}>
+            <StorageStackedBar
+              totalBytes={storageOverview.overall?.totalBytes}
+              byStorefront={storageOverview.overall?.byStorefront}
+              otherBytes={storageOverview.overall?.otherBytes}
+              freeBytes={storageOverview.overall?.freeBytes}
+              height={14}
+            />
+            <StorageLegend
+              byStorefront={storageOverview.overall?.byStorefront}
+              otherBytes={storageOverview.overall?.otherBytes}
+              freeBytes={storageOverview.overall?.freeBytes}
+            />
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+              gap: '12px',
+            }}
+          >
+            {(storageOverview.drives || []).map((d) => (
+              <div
+                key={d.drive}
+                style={{
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: '10px',
+                  padding: '12px 14px',
+                  background: 'var(--bg-app, rgba(0,0,0,0.16))',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <strong style={{ fontSize: '13px', color: 'var(--text-primary)' }}>
+                      {d.label} ({d.drive}) {d.isOsDrive ? '★' : ''}
+                    </strong>
+                    <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                      {d.games?.length || 0} {d.games?.length === 1 ? 'game' : 'games'}
+                    </span>
+                  </div>
+
+                  <StorageStackedBar
+                    totalBytes={d.totalBytes}
+                    byStorefront={d.byStorefront}
+                    otherBytes={d.otherBytes}
+                    freeBytes={d.freeBytes}
+                    height={10}
+                  />
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', fontVariantNumeric: 'tabular-nums' }}>
+                    <strong style={{ color: 'var(--text-primary)' }}>{formatStorageGb(d.freeBytes)} free</strong>
+                    <span style={{ color: 'var(--text-muted)' }}>of {formatStorageGb(d.totalBytes)}</span>
+                  </div>
+
+                  <StorageLegend
+                    byStorefront={d.byStorefront}
+                    otherBytes={d.otherBytes}
+                    freeBytes={d.freeBytes}
+                    compact
+                  />
+                </div>
+
+                {onOpenStorageMover && (
+                  <button
+                    type="button"
+                    className="outline-button"
+                    style={{ width: '100%', height: '30px', justifyContent: 'center' }}
+                    onClick={() => onOpenStorageMover(d.drive)}
+                  >
+                    <span>Manage / Move Games</span>
+                    <ArrowRight size={12} />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 4.5. Duplicate Installs & Storage Saver */}
       <div className="dashboard-card" style={{ marginBottom: '20px' }}>
@@ -1441,7 +1581,7 @@ export function DashboardView({
                     </div>
                     <div className="rank-item-info">
                       <div className="rank-item-header">
-                        <strong className="rank-game-title truncate">{game.canonical_title}</strong>
+                        <strong className="rank-game-title truncate" title={game.canonical_title}>{game.canonical_title}</strong>
                         <span className="rank-hours">{formatHours(game.play_time_seconds)}</span>
                       </div>
                       <div className="rank-bar-track">
@@ -1493,7 +1633,7 @@ export function DashboardView({
                       </span>
                     </div>
                     <div className="quick-win-info">
-                      <strong className="quick-win-title truncate">{game.canonical_title}</strong>
+                      <strong className="quick-win-title truncate" title={game.canonical_title}>{game.canonical_title}</strong>
                       <span className="quick-win-status">Unplayed Backlog</span>
                     </div>
                   </div>

@@ -877,4 +877,16 @@ describe('Universal PC Platform Scanners (v1.3.96)', () => {
     assert.equal(typeof scanRepacks, 'function')
     clearRegistryCache()
   })
+
+  it('autoResolveMissingArtwork emits phase complete when finished', async () => {
+    const { autoResolveMissingArtwork } = require('../src/main/services/artworkService.cjs')
+    const root = makeTempDir()
+    const db = createDatabase(path.join(root, 'art.db'))
+    const events = []
+    const res = await autoResolveMissingArtwork(db, root, (ev) => events.push(ev))
+    assert.equal(res.total, 0)
+    assert.equal(events.length > 0, true)
+    assert.equal(events[events.length - 1].phase, 'complete')
+    db.close()
+  })
 })

@@ -91,7 +91,7 @@ export function PlayfulConsoleStage({
                     </div>
                   )}
                 </div>
-                <h1 className="console-playful-capsule-title">{todayCandidate.canonical_title}</h1>
+                <h1 className="console-playful-capsule-title" title={todayCandidate.canonical_title}>{todayCandidate.canonical_title}</h1>
                 <div className="console-playful-capsule-sub">
                   {todayCandidate.developer || todayCandidate.publisher || 'Couch Arcade'}
                 </div>

@@ -403,6 +403,51 @@ function resolveGameExecutable(game) {
   return null
 }
 
+let manualSyncCount = 0
+let autoResolveInFlight = false
+let autoResolveAbortController = null
+
+function isArtworkSyncActive() {
+  return manualSyncCount > 0 || autoResolveInFlight
+}
+
+function acquireManualSyncLock() {
+  manualSyncCount += 1
+  if (autoResolveAbortController) {
+    try { autoResolveAbortController.abort() } catch {}
+  }
+  let released = false
+  return () => {
+    if (!released) {
+      released = true
+      manualSyncCount = Math.max(0, manualSyncCount - 1)
+    }
+  }
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const extSignal = options?.signal
+  const onExtAbort = () => controller.abort()
+  if (extSignal) {
+    if (extSignal.aborted) {
+      clearTimeout(timer)
+      controller.abort()
+    } else {
+      extSignal.addEventListener('abort', onExtAbort, { once: true })
+    }
+  }
+  try {
+    return await fetch(url, { ...options, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+    if (extSignal) {
+      try { extSignal.removeEventListener('abort', onExtAbort) } catch {}
+    }
+  }
+}
+
 async function fetchSteamStorePoster(title) {
   const base = title.replace(/[™®]/g, '').trim()
   const stripped = stripTitleNoise(title)
@@ -412,9 +457,9 @@ async function fetchSteamStorePoster(title) {
 
   for (const q of queries) {
     try {
-      const res = await fetch(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(q)}&l=english&cc=US`, {
+      const res = await fetchWithTimeout(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(q)}&l=english&cc=US`, {
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-      })
+      }, 8000)
       if (!res.ok) continue
       const data = await res.json()
       if (data?.items?.length > 0) {
@@ -424,12 +469,12 @@ async function fetchSteamStorePoster(title) {
           let heroUrl = `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${match.id}/library_hero.jpg`
           
           try {
-            const coverRes = await fetch(coverUrl, { method: 'HEAD' })
+            const coverRes = await fetchWithTimeout(coverUrl, { method: 'HEAD' }, 6000)
             if (!coverRes.ok) coverUrl = null
           } catch { coverUrl = null }
           
           try {
-            const heroRes = await fetch(heroUrl, { method: 'HEAD' })
+            const heroRes = await fetchWithTimeout(heroUrl, { method: 'HEAD' }, 6000)
             if (!heroRes.ok) heroUrl = null
           } catch { heroUrl = null }
           
@@ -444,6 +489,12 @@ async function fetchSteamStorePoster(title) {
 }
 
 async function autoResolveMissingArtwork(db, userDataPath, onProgress) {
+  if (isArtworkSyncActive()) {
+    return { total: 0, updated: 0, skipped: true }
+  }
+  autoResolveInFlight = true
+  autoResolveAbortController = new AbortController()
+  const lockSignal = autoResolveAbortController.signal
   const cacheDir = getArtworkDirectory(userDataPath)
 
   try {
@@ -453,83 +504,114 @@ async function autoResolveMissingArtwork(db, userDataPath, onProgress) {
   let candidates = []
   try {
     candidates = db.prepare(`SELECT * FROM games WHERE cover_url IS NULL OR TRIM(cover_url) = '' ORDER BY canonical_title COLLATE NOCASE`).all()
-  } catch { return { total: 0, updated: 0 } }
+  } catch {
+    autoResolveInFlight = false
+    autoResolveAbortController = null
+    return { total: 0, updated: 0 }
+  }
 
   let updatedCount = 0
 
-  for (let i = 0; i < candidates.length; i++) {
-    const game = candidates[i]
-    if (onProgress) onProgress({ source: 'artwork-resolver', phase: 'fetching', current: i + 1, total: candidates.length, title: game.canonical_title, message: `Searching Steam for: ${game.canonical_title}...` })
+  try {
+    for (let i = 0; i < candidates.length; i++) {
+      if (lockSignal.aborted || manualSyncCount > 0) break
+      const game = candidates[i]
+      if (onProgress) onProgress({ source: 'artwork-resolver', phase: 'fetching', current: i + 1, total: candidates.length, title: game.canonical_title, message: `Searching Steam for: ${game.canonical_title}...` })
 
-    let resolvedUrl = null
+      let resolvedUrl = null
 
-    try {
-      const match = await fetchSteamStorePoster(game.canonical_title)
-      if (match && match.coverUrl) {
-        db.prepare('UPDATE games SET cover_url = COALESCE(@cover, cover_url), hero_url = COALESCE(@hero, hero_url), updated_at = CURRENT_TIMESTAMP WHERE id = @id').run({ id: game.id, cover: match.coverUrl, hero: match.heroUrl || null })
-        resolvedUrl = match.coverUrl
-        updatedCount++
-        if (onProgress) onProgress({ source: 'artwork-resolver', phase: 'fetching', current: i + 1, total: candidates.length, title: game.canonical_title, message: `Success: Found Steam poster for ${game.canonical_title}` })
+      try {
+        const match = await fetchSteamStorePoster(game.canonical_title)
+        if (match && match.coverUrl) {
+          db.prepare('UPDATE games SET cover_url = COALESCE(@cover, cover_url), hero_url = COALESCE(@hero, hero_url), updated_at = CURRENT_TIMESTAMP WHERE id = @id').run({ id: game.id, cover: match.coverUrl, hero: match.heroUrl || null })
+          resolvedUrl = match.coverUrl
+          updatedCount++
+          if (onProgress) onProgress({ source: 'artwork-resolver', phase: 'fetching', current: i + 1, total: candidates.length, title: game.canonical_title, message: `Success: Found Steam poster for ${game.canonical_title}` })
+        }
+      } catch {}
+
+      if (!resolvedUrl) {
+        const sgdbKey = getAppSettingValue(db, 'steamgriddb_api_key')
+        if (sgdbKey) {
+          try {
+            const searchRes = await apiGet(`/search/autocomplete/${encodeURIComponent(cleanArtworkTitle(game.canonical_title))}`, sgdbKey).catch(() => [])
+            const best = findBestAutocompleteMatch(searchRes, game.canonical_title)
+            if (best?.id) {
+              const grids = await fetchGridsForId(best.id, sgdbKey)
+              const heroes = await fetchHeroesForId(best.id, sgdbKey)
+              const bestGrid = pickBestGrid(grids)
+              const bestHero = pickBestHero(heroes)
+              let newCover = null
+              let newHero = null
+              if (bestGrid?.url) {
+                const ext = getArtworkExtension(bestGrid.url, 'jpg')
+                const dest = path.join(cacheDir, `${artworkSlug(game)}-cover.${ext}`)
+                newCover = await downloadImage(bestGrid.url, dest).catch(() => null)
+              }
+              if (bestHero?.url) {
+                const hExt = getArtworkExtension(bestHero.url, 'jpg')
+                const hDest = path.join(cacheDir, `${artworkSlug(game)}-hero.${hExt}`)
+                newHero = await downloadImage(bestHero.url, hDest).catch(() => null)
+              }
+              if (newCover || newHero) {
+                db.prepare('UPDATE games SET cover_url = COALESCE(?, cover_url), hero_url = COALESCE(?, hero_url), steamgriddb_id = COALESCE(steamgriddb_id, ?), updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(newCover, newHero, String(best.id), game.id)
+                resolvedUrl = newCover
+                updatedCount++
+                if (onProgress) onProgress({ source: 'artwork-resolver', phase: 'fetching', current: i + 1, total: candidates.length, title: game.canonical_title, message: `Success: Found SteamGridDB poster for ${game.canonical_title}` })
+              }
+            }
+          } catch {}
+        }
       }
-    } catch {}
 
-    if (!resolvedUrl) {
-      const sgdbKey = getAppSettingValue(db, 'steamgriddb_api_key')
-      if (sgdbKey) {
-        try {
-          const searchRes = await apiGet(`/search/autocomplete/${encodeURIComponent(cleanArtworkTitle(game.canonical_title))}`, sgdbKey).catch(() => [])
-          const best = findBestAutocompleteMatch(searchRes, game.canonical_title)
-          if (best?.id) {
-            const grids = await fetchGridsForId(best.id, sgdbKey)
-            const heroes = await fetchHeroesForId(best.id, sgdbKey)
-            const bestGrid = pickBestGrid(grids)
-            const bestHero = pickBestHero(heroes)
-            let newCover = null
-            let newHero = null
-            if (bestGrid?.url) {
-              const ext = getArtworkExtension(bestGrid.url, 'jpg')
-              const dest = path.join(cacheDir, `${artworkSlug(game)}-cover.${ext}`)
-              newCover = await downloadImage(bestGrid.url, dest).catch(() => null)
-            }
-            if (bestHero?.url) {
-              const hExt = getArtworkExtension(bestHero.url, 'jpg')
-              const hDest = path.join(cacheDir, `${artworkSlug(game)}-hero.${hExt}`)
-              newHero = await downloadImage(bestHero.url, hDest).catch(() => null)
-            }
-            if (newCover || newHero) {
-              db.prepare('UPDATE games SET cover_url = COALESCE(?, cover_url), hero_url = COALESCE(?, hero_url), steamgriddb_id = COALESCE(steamgriddb_id, ?), updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(newCover, newHero, String(best.id), game.id)
-              resolvedUrl = newCover
+      if (!resolvedUrl) {
+        const exe = resolveGameExecutable(game)
+        if (exe) {
+          try {
+            const destPng = path.join(cacheDir, `${artworkSlug(game)}-icon.png`)
+            if (extractExeIcon(exe, destPng)) {
+              const iconUrl = pathToFileURL(destPng).href
+              db.prepare('UPDATE games SET cover_url = ?, executable_path = COALESCE(executable_path, ?), updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(iconUrl, exe, game.id)
+              resolvedUrl = iconUrl
               updatedCount++
-              if (onProgress) onProgress({ source: 'artwork-resolver', phase: 'fetching', current: i + 1, total: candidates.length, title: game.canonical_title, message: `Success: Found SteamGridDB poster for ${game.canonical_title}` })
+              if (onProgress) onProgress({ source: 'artwork-resolver', phase: 'fetching', current: i + 1, total: candidates.length, title: game.canonical_title, message: `Extracted executable icon for ${game.canonical_title}` })
             }
-          }
-        } catch {}
+          } catch {}
+        }
       }
     }
-
-    if (!resolvedUrl) {
-      const exe = resolveGameExecutable(game)
-      if (exe) {
-        try {
-          const destPng = path.join(cacheDir, `${artworkSlug(game)}-icon.png`)
-          if (extractExeIcon(exe, destPng)) {
-            const iconUrl = pathToFileURL(destPng).href
-            db.prepare('UPDATE games SET cover_url = ?, executable_path = COALESCE(executable_path, ?), updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(iconUrl, exe, game.id)
-            resolvedUrl = iconUrl
-            updatedCount++
-            if (onProgress) onProgress({ source: 'artwork-resolver', phase: 'fetching', current: i + 1, total: candidates.length, title: game.canonical_title, message: `Extracted executable icon for ${game.canonical_title}` })
-          }
-        } catch {}
-      }
+  } finally {
+    autoResolveInFlight = false
+    autoResolveAbortController = null
+    if (onProgress) {
+      onProgress({
+        source: 'artwork-resolver',
+        phase: 'complete',
+        current: candidates.length,
+        total: candidates.length,
+        message: updatedCount > 0 ? `Artwork check complete (${updatedCount} updated).` : 'Scan & artwork check complete.',
+      })
     }
   }
 
   return { total: candidates.length, updated: updatedCount }
 }
 
-function relinkLocalArtwork(db, userDataPath, game) {
+function buildFilenameSet(dirPath) {
+  const map = new Map()
+  try {
+    for (const name of fsSync.readdirSync(dirPath)) {
+      map.set(name.toLowerCase(), path.join(dirPath, name))
+    }
+  } catch {}
+  return map
+}
+
+function relinkLocalArtwork(db, userDataPath, game, dirIndex = null) {
   const artworkDir = getArtworkDirectory(userDataPath)
   const legacyDir = path.join(userDataPath, 'art_cache')
+  const artMap = dirIndex ? dirIndex.artMap : null
+  const legacyMap = dirIndex ? dirIndex.legacyMap : null
   const updates = {}
   for (const kind of ['cover', 'hero']) {
     const column = kind === 'cover' ? 'cover_url' : 'hero_url'
@@ -539,28 +621,48 @@ function relinkLocalArtwork(db, userDataPath, game) {
         const localPath = String(game[column]).startsWith('file:') ? fileURLToPath(game[column]) : String(game[column])
         const rel = path.relative(userDataPath, localPath)
         const isInsideUserData = !rel.startsWith('..') && !path.isAbsolute(rel)
-        currentValid = isInsideUserData && fsSync.existsSync(localPath)
+        if (isInsideUserData) {
+          if (artMap && path.dirname(localPath).toLowerCase() === artworkDir.toLowerCase()) {
+            currentValid = artMap.has(path.basename(localPath).toLowerCase())
+          } else if (legacyMap && path.dirname(localPath).toLowerCase() === legacyDir.toLowerCase()) {
+            currentValid = legacyMap.has(path.basename(localPath).toLowerCase())
+          } else {
+            currentValid = fsSync.existsSync(localPath)
+          }
+        }
       } catch {
         currentValid = false
       }
     }
     if (!currentValid) {
       const slug = artworkSlug(game)
-      const localMatches = [
-        path.join(artworkDir, `${slug}-${kind}.webp`),
-        path.join(artworkDir, `${slug}-${kind}.jpg`),
-        path.join(artworkDir, `${slug}-${kind}.png`),
-        path.join(artworkDir, `${slug}_${kind}.webp`),
-        path.join(artworkDir, `${slug}_${kind}.jpg`),
-        path.join(artworkDir, `${slug}-icon.png`),
-        path.join(legacyDir, `${slug}-${kind}.webp`),
-        path.join(legacyDir, `${slug}-${kind}.jpg`),
-        path.join(legacyDir, `${slug}-${kind}.png`),
-        path.join(legacyDir, `${slug}_${kind}.webp`),
-        path.join(legacyDir, `${slug}_${kind}.jpg`),
-        path.join(legacyDir, `${slug}-icon.png`),
+      const candidates = [
+        `${slug}-${kind}.webp`,
+        `${slug}-${kind}.jpg`,
+        `${slug}-${kind}.png`,
+        `${slug}_${kind}.webp`,
+        `${slug}_${kind}.jpg`,
+        `${slug}-icon.png`,
       ]
-      const found = localMatches.find(p => fsSync.existsSync(p))
+      let found = null
+      if (artMap) {
+        for (const name of candidates) {
+          const hit = artMap.get(name.toLowerCase())
+          if (hit) { found = hit; break }
+        }
+        if (!found && legacyMap) {
+          for (const name of candidates) {
+            const hit = legacyMap.get(name.toLowerCase())
+            if (hit) { found = hit; break }
+          }
+        }
+      } else {
+        const localMatches = [
+          ...candidates.map((c) => path.join(artworkDir, c)),
+          ...candidates.map((c) => path.join(legacyDir, c)),
+        ]
+        found = localMatches.find(p => fsSync.existsSync(p))
+      }
       if (found) updates[kind] = pathToFileURL(found).href
     }
   }
@@ -570,19 +672,26 @@ function relinkLocalArtwork(db, userDataPath, game) {
 
 function relinkAllLocalArtwork(db, userDataPath) {
   migrateLegacyArtwork(userDataPath)
-  const games = db.prepare('SELECT * FROM games').all()
-  let relinked = 0
-  for (const game of games) {
-    const updates = relinkLocalArtwork(db, userDataPath, game)
-    if (updates.cover || updates.hero) relinked += 1
+  const dirIndex = {
+    artMap: buildFilenameSet(getArtworkDirectory(userDataPath)),
+    legacyMap: buildFilenameSet(path.join(userDataPath, 'art_cache')),
   }
+  const games = db.prepare('SELECT id, canonical_title, normalized_title, cover_url, hero_url FROM games').all()
+  let relinked = 0
+  const tx = db.transaction(() => {
+    for (const game of games) {
+      const updates = relinkLocalArtwork(db, userDataPath, game, dirIndex)
+      if (updates.cover || updates.hero) relinked += 1
+    }
+  })
+  tx()
   return relinked
 }
 
 async function apiGet(endpoint, apiKey, signal, options = {}) {
   const startTime = Date.now()
   const url = `${API_BASE}${endpoint}`
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' }, signal })
+  const res = await fetchWithTimeout(url, { headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' }, signal }, 12000)
   if (!res.ok) throw new Error(`SteamGridDB error: ${res.status}`)
   const text = await res.text()
   const bytes = Buffer.byteLength(text, 'utf8')
@@ -637,7 +746,7 @@ function abortableSleep(ms, signal) {
 async function downloadImage(url, destination, signal = null, options = {}) {
   if (signal?.aborted) throw new Error('Download aborted')
   const startTime = Date.now()
-  const res = await fetch(url, { signal: signal || undefined })
+  const res = await fetchWithTimeout(url, { signal: signal || undefined }, 15000)
   if (!res.ok) throw new Error(`Download failed: ${res.status}`)
   if (signal?.aborted) throw new Error('Download aborted')
   const contentType = (res.headers.get('content-type') || '').toLowerCase()
@@ -694,6 +803,8 @@ async function downloadImage(url, destination, signal = null, options = {}) {
 }
 
 async function runBulkArtworkSync(db, userDataPath, apiKey, onProgress, signal, options = {}) {
+  const releaseLock = acquireManualSyncLock()
+  try {
   const key = safeKey(apiKey)
   if (!key) throw new Error('SteamGridDB API key is required.')
   const cacheDir = getArtworkDirectory(userDataPath)
@@ -1018,6 +1129,9 @@ async function runBulkArtworkSync(db, userDataPath, apiKey, onProgress, signal, 
     })
   }
   return { updated, candidates: candidates.length, assetsUpdated: totalAssetsUpdatedThisSync, totalBytes: totalBytesThisSync, formattedTransfer: formatTransferBytes(totalBytesThisSync) }
+  } finally {
+    releaseLock()
+  }
 }
 
 async function refetchArtworkByExactId(db, userDataPath, game, exactId, apiKey) {
@@ -1420,6 +1534,10 @@ function repairBrokenArtworkLinks(db, userDataPath) {
   const rows = db.prepare(`SELECT id, canonical_title, cover_url, hero_url FROM games WHERE (cover_url IS NOT NULL AND TRIM(cover_url) != '') OR (hero_url IS NOT NULL AND TRIM(hero_url) != '')`).all()
   let repaired = 0
   const details = []
+  const artworkDir = userDataPath ? getArtworkDirectory(userDataPath).toLowerCase() : null
+  const legacyDir = userDataPath ? path.join(userDataPath, 'art_cache').toLowerCase() : null
+  const artMap = artworkDir ? buildFilenameSet(getArtworkDirectory(userDataPath)) : null
+  const legacyMap = legacyDir ? buildFilenameSet(path.join(userDataPath, 'art_cache')) : null
 
   function isBrokenLocal(url) {
     if (!url || (!url.startsWith('file:') && !url.startsWith('local-file:'))) return false
@@ -1443,6 +1561,9 @@ function repairBrokenArtworkLinks(db, userDataPath) {
       } else {
         localPath = fileURLToPath(url)
       }
+      const dirLower = path.dirname(localPath).toLowerCase()
+      if (artMap && dirLower === artworkDir) return !artMap.has(path.basename(localPath).toLowerCase())
+      if (legacyMap && dirLower === legacyDir) return !legacyMap.has(path.basename(localPath).toLowerCase())
       return !fsSync.existsSync(localPath)
     } catch {
       return true
@@ -1491,10 +1612,10 @@ async function fetchSteamAppDetails(appId, signal, retryCount = 0, options = {})
   try {
     const startTime = Date.now()
     const url = `https://store.steampowered.com/api/appdetails?appids=${appId}&l=english`
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
       signal,
-    })
+    }, 10000)
     if (res.status === 429 && retryCount < 2) {
       console.warn(`[Steam] Rate-limited (429) on appId ${appId}. Backing off for ${(retryCount + 1) * 3}s...`)
       await new Promise((resolve) => setTimeout(resolve, (retryCount + 1) * 3000))
@@ -1574,10 +1695,10 @@ async function findSteamAppIdForTitle(title, signal, retryCount = 0) {
   for (const q of queries) {
     if (!q) continue
     try {
-      const res = await fetch(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(q)}&l=english&cc=US`, {
+      const res = await fetchWithTimeout(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(q)}&l=english&cc=US`, {
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
         signal,
-      })
+      }, 10000)
       if (res.status === 429 && retryCount < 2) {
         console.warn(`[Steam Search] Rate-limited (429) for "${q}". Backing off for ${(retryCount + 1) * 3}s...`)
         await new Promise((resolve) => setTimeout(resolve, (retryCount + 1) * 3000))
@@ -1685,6 +1806,8 @@ function getAppSettingValue(db, key, fallback = '') {
 }
 
 async function syncLibraryMetadata(db, userDataPath, apiKey, onProgress, signal, options = {}) {
+  const releaseLock = acquireManualSyncLock()
+  try {
   const key = safeKey(apiKey)
   const igdbClientId = getAppSettingValue(db, 'igdb_client_id')
   const igdbClientSecret = getAppSettingValue(db, 'igdb_client_secret')
@@ -1898,7 +2021,7 @@ async function syncLibraryMetadata(db, userDataPath, apiKey, onProgress, signal,
       })
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 800))
+    await abortableSleep(800, signal)
   }
 
   if (onProgress) {
@@ -1915,9 +2038,14 @@ async function syncLibraryMetadata(db, userDataPath, apiKey, onProgress, signal,
   }
 
   return { metadataUpdated: updated, candidates: total, assetsUpdated: updated, totalBytes: totalBytesThisSync, formattedTransfer: formatTransferBytes(totalBytesThisSync) }
+  } finally {
+    releaseLock()
+  }
 }
 
 async function syncLibraryMetadataAndArt(db, userDataPath, apiKey, onProgress, signal, options = {}) {
+  const releaseLock = acquireManualSyncLock()
+  try {
   const key = safeKey(apiKey)
   const cacheDir = getArtworkDirectory(userDataPath)
   const heroResolution = options?.heroResolution || getAppSettingValue(db, 'hero_resolution', '2.5k')
@@ -2030,7 +2158,8 @@ async function syncLibraryMetadataAndArt(db, userDataPath, apiKey, onProgress, s
           db,
           gameId: game.id,
           gameTitle: game.canonical_title,
-          onBytesTransferred: (bytes) => {
+          onBytesTransferred: (info) => {
+            const bytes = typeof info === 'number' ? info : Number(info?.bytes || 0)
             totalBytesThisSync += bytes
             currentFileBytes = bytes
             lastAssetLabel = 'IGDB Synopsis'
@@ -2053,7 +2182,8 @@ async function syncLibraryMetadataAndArt(db, userDataPath, apiKey, onProgress, s
         db,
         gameId: game.id,
         gameTitle: game.canonical_title,
-        onBytesTransferred: (bytes) => {
+        onBytesTransferred: (info) => {
+          const bytes = typeof info === 'number' ? info : Number(info?.bytes || 0)
           totalBytesThisSync += bytes
           currentFileBytes = bytes
           lastAssetLabel = 'Steam Store Info'
@@ -2175,7 +2305,8 @@ async function syncLibraryMetadataAndArt(db, userDataPath, apiKey, onProgress, s
           gameId: game.id,
           gameTitle: game.canonical_title,
           assetType: 'Poster',
-          onComplete: (bytes) => {
+          onComplete: (info) => {
+            const bytes = typeof info === 'number' ? info : Number(info?.bytes || 0)
             totalBytesThisSync += bytes
             totalAssetsUpdatedThisSync++
             currentFileBytes = bytes
@@ -2191,7 +2322,8 @@ async function syncLibraryMetadataAndArt(db, userDataPath, apiKey, onProgress, s
           gameId: game.id,
           gameTitle: game.canonical_title,
           assetType: 'Hero Backdrop',
-          onComplete: (bytes) => {
+          onComplete: (info) => {
+            const bytes = typeof info === 'number' ? info : Number(info?.bytes || 0)
             totalBytesThisSync += bytes
             totalAssetsUpdatedThisSync++
             currentFileBytes = bytes
@@ -2206,7 +2338,8 @@ async function syncLibraryMetadataAndArt(db, userDataPath, apiKey, onProgress, s
           gameId: game.id,
           gameTitle: game.canonical_title,
           assetType: 'Logo',
-          onComplete: (bytes) => {
+          onComplete: (info) => {
+            const bytes = typeof info === 'number' ? info : Number(info?.bytes || 0)
             totalBytesThisSync += bytes
             totalAssetsUpdatedThisSync++
             currentFileBytes = bytes
@@ -2233,7 +2366,8 @@ async function syncLibraryMetadataAndArt(db, userDataPath, apiKey, onProgress, s
             gameId: game.id,
             gameTitle: game.canonical_title,
             assetType: 'Steam Cover',
-            onComplete: (bytes) => {
+            onComplete: (info) => {
+              const bytes = typeof info === 'number' ? info : Number(info?.bytes || 0)
               totalBytesThisSync += bytes
               totalAssetsUpdatedThisSync++
               currentFileBytes = bytes
@@ -2248,7 +2382,8 @@ async function syncLibraryMetadataAndArt(db, userDataPath, apiKey, onProgress, s
             gameId: game.id,
             gameTitle: game.canonical_title,
             assetType: 'Steam Hero',
-            onComplete: (bytes) => {
+            onComplete: (info) => {
+              const bytes = typeof info === 'number' ? info : Number(info?.bytes || 0)
               totalBytesThisSync += bytes
               totalAssetsUpdatedThisSync++
               currentFileBytes = bytes
@@ -2348,6 +2483,9 @@ async function syncLibraryMetadataAndArt(db, userDataPath, apiKey, onProgress, s
     heroesUpdated,
     totalBytes: totalBytesThisSync,
     formattedTransfer: formatTransferBytes(totalBytesThisSync),
+  }
+  } finally {
+    releaseLock()
   }
 }
 async function fetchGameMetadata(db, gameId, signal) {
@@ -2525,6 +2663,7 @@ function restoreStaticCoversLocal(db, userDataPath) {
 module.exports = {
   getArtworkDirectory,
   migrateLegacyArtwork,
+  isArtworkSyncActive,
   autoResolveMissingArtwork,
   relinkAllLocalArtwork,
   relinkLocalArtwork,

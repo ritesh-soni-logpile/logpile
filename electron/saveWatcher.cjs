@@ -1,7 +1,10 @@
 const path = require('node:path')
 const fs = require('node:fs')
+const fsp = fs.promises
+const { Worker } = require('node:worker_threads')
 const AdmZip = require('adm-zip')
 const { recordSaveBackup, getSaveBackups, deleteSaveBackup } = require('./db.cjs')
+const { resolvePortablePath } = require('./pathUtils.cjs')
 const { isSafeSavePath } = require('../src/main/services/pcgwService.cjs')
 
 const MAX_BACKUPS_PER_GAME = 3
@@ -34,6 +37,54 @@ function getDirectoryStats(targetPath) {
   return { totalBytes, newestMtime }
 }
 
+async function getDirectoryStatsAsync(targetPath) {
+  let totalBytes = 0
+  let newestMtime = 0
+  const stack = [targetPath]
+
+  while (stack.length > 0) {
+    const current = stack.pop()
+    try {
+      const stat = await fsp.stat(current)
+      if (stat.mtimeMs > newestMtime) newestMtime = stat.mtimeMs
+      if (stat.isDirectory()) {
+        const entries = await fsp.readdir(current, { withFileTypes: true })
+        for (const entry of entries) {
+          if (entry.isSymbolicLink()) continue
+          stack.push(path.join(current, entry.name))
+        }
+      } else if (stat.isFile()) {
+        totalBytes += stat.size
+      }
+    } catch {}
+  }
+
+  return { totalBytes, newestMtime }
+}
+
+function runBackupWorker(workerData) {
+  return new Promise((resolve) => {
+    const worker = new Worker(path.join(__dirname, 'saveBackupWorker.cjs'), { workerData })
+    let settled = false
+    worker.once('message', (msg) => {
+      if (settled) return
+      settled = true
+      resolve(msg)
+    })
+    worker.once('error', (err) => {
+      if (settled) return
+      settled = true
+      resolve({ success: false, error: err?.message || 'Backup worker error.' })
+    })
+    worker.once('exit', (code) => {
+      if (settled) return
+      settled = true
+      if (code !== 0) resolve({ success: false, error: `Backup worker exited with code ${code}` })
+      else resolve({ success: false, error: 'Backup worker exited unexpectedly.' })
+    })
+  })
+}
+
 function enforceBackupCap(db, gameId, maxCount = MAX_BACKUPS_PER_GAME) {
   if (!db || !gameId) return
   try {
@@ -42,8 +93,9 @@ function enforceBackupCap(db, gameId, maxCount = MAX_BACKUPS_PER_GAME) {
       const excess = existing.slice(maxCount)
       for (const old of excess) {
         try {
-          if (old.archive_path && fs.existsSync(old.archive_path)) {
-            fs.unlinkSync(old.archive_path)
+          const resolvedOldPath = resolvePortablePath(old.archive_path)
+          if (resolvedOldPath && fs.existsSync(resolvedOldPath)) {
+            fs.unlinkSync(resolvedOldPath)
           }
         } catch {}
         deleteSaveBackup(db, old.id)
@@ -52,7 +104,7 @@ function enforceBackupCap(db, gameId, maxCount = MAX_BACKUPS_PER_GAME) {
   } catch {}
 }
 
-function createSaveBackup(db, gameId, userDataPath, options = {}) {
+async function createSaveBackup(db, gameId, userDataPath, options = {}) {
   if (!db || !gameId) {
     return { success: false, error: 'Database and gameId are required.' }
   }
@@ -70,97 +122,57 @@ function createSaveBackup(db, gameId, userDataPath, options = {}) {
     return { success: false, skipped: true, reason: 'No save_dir_path configured for this game.' }
   }
 
-  const saveDirPath = path.normalize(row.save_dir_path.trim())
+  const saveDirPath = path.normalize(resolvePortablePath(row.save_dir_path.trim()))
 
   if (typeof isSafeSavePath === 'function' && !isSafeSavePath(saveDirPath)) {
     return { success: false, skipped: true, reason: `Unsafe save directory path: ${saveDirPath}` }
   }
 
-  if (!fs.existsSync(saveDirPath)) {
+  try {
+    await fsp.access(saveDirPath)
+  } catch {
     return { success: false, skipped: true, reason: `Save directory does not exist on disk: ${saveDirPath}` }
   }
 
   let archivePath = null
 
   try {
-    const stats = fs.statSync(saveDirPath)
-    const { totalBytes, newestMtime } = getDirectoryStats(saveDirPath)
-
+    let lastBackupTime = 0
     if (isAuto) {
       const existingBackups = getSaveBackups(db, gameId)
       if (existingBackups.length > 0) {
         const lastBackup = existingBackups[0]
-        let lastBackupTime = 0
-        if (lastBackup.archive_path && fs.existsSync(lastBackup.archive_path)) {
+        const resolvedLastPath = resolvePortablePath(lastBackup.archive_path)
+        if (resolvedLastPath) {
           try {
-            lastBackupTime = fs.statSync(lastBackup.archive_path).mtimeMs
+            const st = await fsp.stat(resolvedLastPath)
+            lastBackupTime = st.mtimeMs
           } catch {}
         }
         if (!lastBackupTime && lastBackup.timestamp) {
           lastBackupTime = new Date(lastBackup.timestamp).getTime() || 0
         }
-
-        if (newestMtime > 0 && lastBackupTime > 0 && newestMtime <= lastBackupTime) {
-          return { success: false, skipped: true, reason: 'unmodified' }
-        }
       }
     }
 
     const maxBytesLimit = typeof options.maxBytes === 'number' ? options.maxBytes : MAX_AUTO_BACKUP_BYTES
-    if (isAuto && totalBytes > maxBytesLimit) {
-      const sizeMb = (totalBytes / (1024 * 1024)).toFixed(1)
-      return {
-        success: false,
-        aborted: true,
-        reason: 'Too large for auto-backup',
-        sizeBytes: totalBytes,
-        sizeMb,
-      }
-    }
-
     const rootData = userDataPath || path.join(process.cwd(), 'logpile_data')
     const savesDir = path.join(rootData, 'saves', String(gameId))
-    if (!fs.existsSync(savesDir)) {
-      fs.mkdirSync(savesDir, { recursive: true })
-    }
-
     const timestamp = getTimestampString()
     archivePath = path.join(savesDir, `${timestamp}.zip`)
-
     const maxRetries = isAuto ? 2 : 1
 
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      try {
-        const zip = new AdmZip()
-        if (stats.isDirectory()) {
-          zip.addLocalFolder(saveDirPath)
-        } else if (stats.isFile()) {
-          zip.addLocalFile(saveDirPath)
-        } else {
-          return { success: false, error: 'Save path is neither a file nor a directory.' }
-        }
+    const workerResult = await runBackupWorker({
+      saveDirPath,
+      archivePath,
+      isAuto,
+      lastBackupTime,
+      maxBytesLimit,
+      maxRetries,
+    })
 
-        zip.writeZip(archivePath)
-        break
-      } catch (zipErr) {
-        const isLocked = zipErr?.code === 'EBUSY' || zipErr?.code === 'EACCES' || /busy|locked|access/i.test(zipErr?.message || '')
-        if (isLocked && attempt < maxRetries) {
-          if (archivePath && fs.existsSync(archivePath)) {
-            try { fs.unlinkSync(archivePath) } catch {}
-          }
-          const start = Date.now()
-          while (Date.now() - start < 400) {}
-          continue
-        }
-        throw zipErr
-      }
-    }
-
-    if (!fs.existsSync(archivePath) || fs.statSync(archivePath).size === 0) {
-      if (fs.existsSync(archivePath)) {
-        try { fs.unlinkSync(archivePath) } catch {}
-      }
-      return { success: false, error: 'Failed to write valid zip archive (0 bytes or missing).' }
+    if (!workerResult?.success) {
+      return workerResult || { success: false, error: 'Backup failed.' }
     }
 
     recordSaveBackup(db, gameId, archivePath)
@@ -171,14 +183,13 @@ function createSaveBackup(db, gameId, userDataPath, options = {}) {
       gameId,
       archivePath,
       timestamp,
-      sizeBytes: fs.statSync(archivePath).size,
+      sizeBytes: workerResult.sizeBytes,
     }
   } catch (err) {
-    if (archivePath && fs.existsSync(archivePath)) {
+    if (archivePath) {
       try {
-        if (fs.statSync(archivePath).size === 0) {
-          fs.unlinkSync(archivePath)
-        }
+        const st = await fsp.stat(archivePath)
+        if (st.size === 0) await fsp.unlink(archivePath)
       } catch {}
     }
     return { success: false, error: err.message }
@@ -189,15 +200,17 @@ function listSaveBackupsForGame(db, gameId) {
   if (!db || !gameId) return []
   const rows = getSaveBackups(db, gameId)
   return rows.map((r) => {
-    const exists = Boolean(r.archive_path && fs.existsSync(r.archive_path))
+    const resolvedPath = resolvePortablePath(r.archive_path)
+    const exists = Boolean(resolvedPath && fs.existsSync(resolvedPath))
     let sizeBytes = 0
     if (exists) {
       try {
-        sizeBytes = fs.statSync(r.archive_path).size
+        sizeBytes = fs.statSync(resolvedPath).size
       } catch {}
     }
     return {
       ...r,
+      archive_path: resolvedPath || r.archive_path,
       exists,
       sizeBytes,
     }
@@ -205,63 +218,89 @@ function listSaveBackupsForGame(db, gameId) {
 }
 
 function restoreSaveBackup(archivePath, targetDir) {
-  if (!archivePath || !fs.existsSync(archivePath)) {
+  const resolvedArchive = resolvePortablePath(archivePath)
+  const resolvedTarget = targetDir ? path.normalize(resolvePortablePath(String(targetDir).trim())) : ''
+  if (!resolvedArchive || !fs.existsSync(resolvedArchive)) {
     return { success: false, error: 'Backup archive does not exist.' }
   }
-  const stat = fs.statSync(archivePath)
+  const stat = fs.statSync(resolvedArchive)
   if (!stat.isFile() || stat.size === 0) {
     return { success: false, error: 'Backup archive is empty or invalid.' }
   }
-  if (!targetDir || (typeof isSafeSavePath === 'function' && !isSafeSavePath(targetDir))) {
-    return { success: false, error: `Unsafe target directory: ${targetDir}` }
+  if (!resolvedTarget || (typeof isSafeSavePath === 'function' && !isSafeSavePath(resolvedTarget))) {
+    return { success: false, error: `Unsafe target directory: ${resolvedTarget || targetDir}` }
   }
 
   try {
-    if (!fs.existsSync(targetDir)) {
-      fs.mkdirSync(targetDir, { recursive: true })
+    const zip = new AdmZip(resolvedArchive)
+    const fileEntries = zip.getEntries().filter((e) => !e.isDirectory)
+    const targetExists = fs.existsSync(resolvedTarget)
+    const targetIsExistingFile = targetExists && fs.statSync(resolvedTarget).isFile()
+    const looksLikeSingleFileSave = !targetExists &&
+      fileEntries.length === 1 &&
+      Boolean(path.extname(resolvedTarget)) &&
+      path.basename(resolvedTarget).toLowerCase() === path.basename(fileEntries[0].entryName).toLowerCase()
+
+    if (targetIsExistingFile || looksLikeSingleFileSave) {
+      const entry = fileEntries[0]
+      if (!entry) {
+        return { success: false, error: 'Backup archive contains no save file.' }
+      }
+      const parentDir = path.dirname(resolvedTarget)
+      if (!fs.existsSync(parentDir)) {
+        fs.mkdirSync(parentDir, { recursive: true })
+      }
+      fs.writeFileSync(resolvedTarget, entry.getData())
+      return { success: true, targetDir: resolvedTarget, archivePath: resolvedArchive }
     }
-    const zip = new AdmZip(archivePath)
-    zip.extractAllTo(targetDir, true)
-    return { success: true, targetDir, archivePath }
+
+    if (!targetExists) {
+      fs.mkdirSync(resolvedTarget, { recursive: true })
+    }
+    zip.extractAllTo(resolvedTarget, true)
+    return { success: true, targetDir: resolvedTarget, archivePath: resolvedArchive }
   } catch (err) {
     return { success: false, error: err.message }
   }
 }
 
-function checkSaveConflict(db, gameId) {
+async function checkSaveConflict(db, gameId) {
   if (!db || !gameId) return { hasConflict: false }
   try {
     const row = db.prepare('SELECT id, canonical_title, save_dir_path FROM games WHERE id = ?').get(String(gameId))
     if (!row || !row.save_dir_path) return { hasConflict: false }
 
-    const saveDirPath = path.normalize(row.save_dir_path.trim())
+    const saveDirPath = path.normalize(resolvePortablePath(row.save_dir_path.trim()))
     const backups = getSaveBackups(db, gameId)
     if (!backups || backups.length === 0) return { hasConflict: false }
 
     const latest = backups[0]
-    if (!latest.archive_path || !fs.existsSync(latest.archive_path)) return { hasConflict: false }
+    const resolvedLatestArchive = resolvePortablePath(latest.archive_path)
+    if (!resolvedLatestArchive) return { hasConflict: false }
 
     let backupMtime = 0
     try {
-      backupMtime = fs.statSync(latest.archive_path).mtimeMs
+      backupMtime = (await fsp.stat(resolvedLatestArchive)).mtimeMs
     } catch {
-      backupMtime = new Date(latest.timestamp).getTime() || 0
+      return { hasConflict: false }
     }
 
-    if (!fs.existsSync(saveDirPath)) {
+    try {
+      await fsp.access(saveDirPath)
+    } catch {
       return {
         hasConflict: true,
         reason: 'missing_local',
         gameId,
         title: row.canonical_title,
         backupId: latest.id,
-        backupPath: latest.archive_path,
+        backupPath: resolvedLatestArchive,
         backupTime: backupMtime,
         targetDir: saveDirPath,
       }
     }
 
-    const { newestMtime } = getDirectoryStats(saveDirPath)
+    const { newestMtime } = await getDirectoryStatsAsync(saveDirPath)
     if (backupMtime > newestMtime + 2000) {
       return {
         hasConflict: true,
@@ -269,7 +308,7 @@ function checkSaveConflict(db, gameId) {
         gameId,
         title: row.canonical_title,
         backupId: latest.id,
-        backupPath: latest.archive_path,
+        backupPath: resolvedLatestArchive,
         backupTime: backupMtime,
         localTime: newestMtime,
         targetDir: saveDirPath,
@@ -289,6 +328,7 @@ module.exports = {
   listSaveBackupsForGame,
   enforceBackupCap,
   getDirectoryStats,
+  getDirectoryStatsAsync,
   MAX_BACKUPS_PER_GAME,
   MAX_AUTO_BACKUP_BYTES,
 }

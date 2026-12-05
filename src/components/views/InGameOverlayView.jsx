@@ -3,7 +3,6 @@ import { Search, X, Check, Mic, MicOff } from 'lucide-react'
 import { LAYOUT_PALETTES, themeVars } from '../../utils/themePalettes'
 import { speakConfirmation } from '../../utils/voiceService'
 import { useGamepad } from '../../utils/useGamepad'
-import { renderHudPreview } from '../SettingsModal'
 
 const api = typeof window !== 'undefined' ? window.api : null
 
@@ -115,68 +114,6 @@ function InGameOverlayView() {
       return false
     }
   })
-
-  const [hudSettings, setHudSettings] = useState({
-    fpsEnabled: false,
-    fpsStyle: 'bonfire-ember',
-    fpsPosition: 'top-right',
-    fpsOpacity: 80,
-    fpsOrientation: 'horizontal',
-    fpsMetrics: {
-      fps: true,
-      onePercentLow: true,
-      frametime: true,
-      gpu: true,
-      cpu: true,
-      ram: true,
-      battery: true,
-      clock: true
-    }
-  })
-
-  useEffect(() => {
-    let active = true
-    const loadHudSettings = async () => {
-      try {
-        const s = await api?.database?.getLibrarySettings?.()
-        if (active && s) {
-          setHudSettings({
-            fpsEnabled: Boolean(s.fpsEnabled),
-            fpsStyle: s.fpsStyle || 'bonfire-ember',
-            fpsPosition: s.fpsPosition || 'top-right',
-            fpsOpacity: Number(s.fpsOpacity) || 80,
-            fpsOrientation: s.fpsOrientation || 'horizontal',
-            fpsMetrics: s.fpsMetrics || {
-              fps: true,
-              onePercentLow: true,
-              frametime: true,
-              gpu: true,
-              cpu: true,
-              ram: true,
-              battery: true,
-              clock: true
-            }
-          })
-        }
-      } catch {}
-    }
-    loadHudSettings()
-
-    const onIpc = (_event, data) => {
-      if (data && typeof data.fpsEnabled === 'boolean') {
-        setHudSettings((prev) => ({ ...prev, fpsEnabled: data.fpsEnabled }))
-      }
-    }
-    if (window.electron?.ipcRenderer?.on) {
-      window.electron.ipcRenderer.on('fps:status-changed', onIpc)
-    }
-    return () => {
-      active = false
-      if (window.electron?.ipcRenderer?.removeListener) {
-        window.electron.ipcRenderer.removeListener('fps:status-changed', onIpc)
-      }
-    }
-  }, [])
 
   const handleDismissAdvisory = () => {
     setAdvisoryDismissed(true)
@@ -521,6 +458,7 @@ function InGameOverlayView() {
       width: '100vw',
       height: '100vh',
       display: 'flex',
+      flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
       background: 'transparent',
@@ -678,7 +616,12 @@ function InGameOverlayView() {
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, overflow: 'hidden' }}>
               <span style={{ fontSize: '14px', flexShrink: 0 }}>{isLowRam ? '⚠️' : '💡'}</span>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span
+                style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                title={isLowRam
+                  ? '8 GB RAM detected: AI may cause brief frame drops. Fast Guide mode is recommended for max FPS.'
+                  : 'Advisory: Running AI during heavy games may cause frame drops. Fast Guide mode is recommended for max FPS.'}
+              >
                 {isLowRam ? (
                   <><strong>8 GB RAM detected:</strong> AI may cause brief frame drops. Fast Guide mode is recommended for max FPS.</>
                 ) : (
@@ -714,7 +657,21 @@ function InGameOverlayView() {
         )}
 
         {/* Search / Prompt Input with Action Button */}
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            background: themeCardConfig.inputBg,
+            border: '1px solid var(--border-color)',
+            borderRadius: themeCardConfig.innerRadius,
+            padding: '0 7px 0 14px',
+            height: '44px',
+            boxSizing: 'border-box',
+            boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.5)',
+            transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
+          }}
+        >
           <input
             ref={inputRef}
             type="text"
@@ -727,36 +684,38 @@ function InGameOverlayView() {
               : (activeGameInfo.isPlaying && title ? `Ask about ${title}, boss tactics, or tips...` : 'Ask about any game, your installed library, or what to play next...')
             }
             style={{
-              width: '100%',
-              height: '44px',
-              boxSizing: 'border-box',
-              padding: query ? '0 185px 0 14px' : '0 135px 0 14px',
+              flex: 1,
+              minWidth: 0,
+              height: '100%',
+              background: 'transparent',
+              border: 'none',
+              padding: 0,
               fontSize: '13px',
               fontWeight: 500,
-              background: themeCardConfig.inputBg,
-              border: '1px solid var(--border-color)',
-              borderRadius: themeCardConfig.innerRadius,
               color: 'var(--text-primary, #ffffff)',
               outline: 'none',
-              boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.5)',
-              transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
             }}
             onFocus={(e) => {
-              e.target.style.borderColor = 'var(--accent)'
-              e.target.style.boxShadow = 'inset 0 2px 4px rgba(0,0,0,0.5), 0 0 12px var(--accent-glow)'
+              const wrap = e.currentTarget.parentElement
+              if (wrap) {
+                wrap.style.borderColor = 'var(--accent)'
+                wrap.style.boxShadow = 'inset 0 2px 4px rgba(0,0,0,0.5), 0 0 12px var(--accent-glow)'
+              }
             }}
             onBlur={(e) => {
-              e.target.style.borderColor = 'var(--border-color)'
-              e.target.style.boxShadow = 'inset 0 2px 4px rgba(0,0,0,0.5)'
+              const wrap = e.currentTarget.parentElement
+              if (wrap) {
+                wrap.style.borderColor = 'var(--border-color)'
+                wrap.style.boxShadow = 'inset 0 2px 4px rgba(0,0,0,0.5)'
+              }
             }}
           />
 
           <div style={{
-            position: 'absolute',
-            right: '7px',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
+            flexShrink: 0,
           }}>
             {query && (
               <button
@@ -1197,24 +1156,6 @@ function InGameOverlayView() {
           <span>Press <kbd style={{ padding: '1px 5px', background: 'rgba(255,255,255,0.1)', borderRadius: '3px', color: 'var(--text-primary)', fontSize: '10px' }}>Esc</kbd> to {activeGameInfo.isPlaying ? 'return to game' : 'close'}</span>
         </div>
       </div>
-
-      {/* Live Themed Performance HUD Overlay */}
-      {hudSettings.fpsEnabled && (
-        <div
-          style={{
-            position: 'fixed',
-            top: hudSettings.fpsPosition.includes('top') ? '24px' : 'auto',
-            bottom: hudSettings.fpsPosition.includes('bottom') ? '24px' : 'auto',
-            left: hudSettings.fpsPosition.includes('left') ? '24px' : 'auto',
-            right: hudSettings.fpsPosition.includes('right') ? '24px' : 'auto',
-            zIndex: 999999,
-            opacity: (hudSettings.fpsOpacity || 80) / 100,
-            pointerEvents: 'none'
-          }}
-        >
-          {renderHudPreview(hudSettings.fpsStyle, hudSettings.fpsMetrics, hudSettings.fpsOrientation)}
-        </div>
-      )}
     </div>
   )
 }

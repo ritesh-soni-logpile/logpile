@@ -16,6 +16,7 @@ async function getHltbToken() {
         'User-Agent': USER_AGENT,
         'Referer': 'https://howlongtobeat.com/',
       },
+      signal: AbortSignal.timeout(8000),
     })
     if (!res.ok) {
       console.warn('[HLTB] Init token returned status:', res.status)
@@ -102,6 +103,7 @@ async function queryHltbApi(searchTerms) {
         'User-Agent': USER_AGENT,
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000),
     })
 
     if (!res.ok) {

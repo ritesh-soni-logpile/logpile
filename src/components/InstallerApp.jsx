@@ -151,6 +151,7 @@ export function InstallerApp() {
       } catch (err) {
         console.error('Failed to initialize installer detection:', err)
         setInstallPath('D:\\Games\\Logpile')
+        setFreeSpace('Unavailable')
       }
     }
     init()
@@ -186,10 +187,13 @@ export function InstallerApp() {
     try {
       if (window.api?.installer?.getDriveSpace) {
         const space = await window.api.installer.getDriveSpace(pathToCheck)
-        setFreeSpace(space?.freeGb ? `${space.freeGb} GB` : 'Available')
+        const gbNum = Number(space?.freeGb)
+        setFreeSpace(Number.isFinite(gbNum) && gbNum > 0 ? `${gbNum} GB` : 'Unavailable')
+      } else {
+        setFreeSpace('Unavailable')
       }
     } catch {
-      setFreeSpace('Available')
+      setFreeSpace('Unavailable')
     }
   }
 
@@ -250,7 +254,11 @@ export function InstallerApp() {
     }
   }
 
+  const [finishing, setFinishing] = useState(false)
+
   const handleFinish = async () => {
+    if (finishing) return
+    setFinishing(true)
     try {
       if (launchOnFinish && window.api?.installer?.launch) {
         await window.api.installer.launch(installPath)
@@ -260,6 +268,8 @@ export function InstallerApp() {
     } catch (err) {
       console.error('Launch failed:', err)
       if (window.api?.installer?.close) window.api.installer.close()
+    } finally {
+      setFinishing(false)
     }
   }
 
@@ -330,7 +340,7 @@ export function InstallerApp() {
           <span style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.08em', color: '#94a3b8' }}>
             LOGPILE SETUP
           </span>
-          <span style={{ fontSize: '10px', color: '#64748b', fontWeight: 600 }}>v1.3.98</span>
+          <span style={{ fontSize: '10px', color: '#64748b', fontWeight: 600 }}>v1.3.99</span>
           <span
             style={{
               fontSize: '8.5px',
@@ -815,7 +825,7 @@ export function InstallerApp() {
             </h2>
             <p style={{ margin: '0 0 20px', fontSize: '13px', color: '#94a3b8', maxWidth: '420px', lineHeight: 1.4 }}>
               {isUpdate
-                ? `Upgrade to v1.3.98 completed successfully. All your games, settings, and ${activeTheme.name} theme are intact.`
+                ? `Upgrade to v1.3.99 completed successfully. All your games, settings, and ${activeTheme.name} theme are intact.`
                 : 'Installation completed successfully. Your desktop shortcut and performance monitors are configured.'}
             </p>
 

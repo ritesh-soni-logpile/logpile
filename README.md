@@ -10,12 +10,12 @@
 [![AlternativeTo](https://img.shields.io/badge/AlternativeTo-Listed-267ecb?style=for-the-badge)](https://alternativeto.net/software/logpile-desktop/about/)
 
 <p align="center">
-  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.3.98/Logpile.Setup.1.3.98.exe">
-    <img src="https://img.shields.io/badge/Download-Installer%20(.exe)%20--%20v1.3.98-2ea44f?style=for-the-badge&logo=windows" alt="Download Installer" />
+  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.3.99/Logpile.Setup.1.3.99.exe">
+    <img src="https://img.shields.io/badge/Download-Installer%20(.exe)%20--%20v1.3.99-2ea44f?style=for-the-badge&logo=windows" alt="Download Installer" />
   </a>
   &nbsp;&nbsp;
-  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.3.98/Logpile-1.3.98-win.zip">
-    <img src="https://img.shields.io/badge/Download-Portable%20(.zip)%20--%20v1.3.98-0969da?style=for-the-badge&logo=zip" alt="Download Portable" />
+  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.3.99/Logpile-1.3.99-win.zip">
+    <img src="https://img.shields.io/badge/Download-Portable%20(.zip)%20--%20v1.3.99-0969da?style=for-the-badge&logo=zip" alt="Download Portable" />
   </a>
 </p>
 
@@ -52,7 +52,7 @@ Logpile is built for gamers who want the best offline PC game launcher, library 
 <details>
 <summary><strong>View comparison table as text</strong></summary>
 
-| Feature | Logpile v1.3.98 | Steam | Playnite | GOG Galaxy | LaunchBox |
+| Feature | Logpile v1.3.99 | Steam | Playnite | GOG Galaxy | LaunchBox |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Local Game Detection** | **Zero logins:** Scans drives & folders directly | Store account login required | Account logins required for library sync | GOG account login required | Account logins or store tokens required |
 | **PC Store & Launcher Coverage** | **22+ Stores & Custom Folders:** Steam, Epic, GOG, Xbox, EA, Ubisoft, Amazon, Itch.io, Battle.net, Riot, Rockstar, CDPR, Humble, HoYoPlay, Legacy, Wargaming & more | Steam only | Via store plugins | Via community integrations | Via store imports |
@@ -149,16 +149,14 @@ Export your game sanctuary into balanced high-resolution gallery posters across 
 
 ---
 
-## What's New in v1.3.98
+## What's New in v1.3.99
 
-### In-App Uninstall, All-25-Scanner Cleanup, Steam Watcher & Security Hardening
-- **In-App Uninstall & Save Backup Choice:** Uninstall directly from Game Details (`⋯` → **Uninstall Game...**) via Steam, native Windows uninstallers (`UninstallString` / `unins000.exe`), or confirmed portable folder removal, with an option to keep save-game backups in `logpile_data/archived_saves/`.
-- **Universal 25-Scanner Uninstall Cleanup:** Rescanning now reconciles uninstalled games across all 25 scanners while protecting unmounted drives.
-- **Auto-Launch `.exe` & UAC Support:** Automatically resolves missing `.exe` paths on **Play** for Standalone/Custom games, adds **Run as Administrator**, and watches Steam `steamapps/` for live Steam Move / install / uninstall sync.
-- **Duplicate Consolidation & Faster Scans:** Automatically merges duplicate cards sharing the same store ID or install path, skips redundant folder-size walks on rescan, and runs `xboxScanner` / hardware spec queries asynchronously.
-- **Security & License Hardening:** DPAPI (`safeStorage`) encryption for API keys, `sandbox: true` on all Electron windows, CSS sanitization, and `THIRD_PARTY_LICENSES.txt` for Intel PresentMon.
+### Universal Safe Game Mover, Non-Blocking Background Engine & 24-Point Stability Overhaul
+- **Storage Aggregator & Universal Safe Game Mover:** Inspect per-drive storage across internal and USB drives by launcher, and safely move games between drives across Steam, Epic (v1 + v2), GOG, Amazon, itch.io, and Riot with consent-first launcher checks, destination verification, automatic rollback on error, and SQLite WAL/SHM sidecar backups.
+- **Non-Blocking Save Backups & Faster Library Scans:** Save folder scanning and ZIP compression now run in a dedicated background worker (`saveBackupWorker.cjs`) without freezing the UI, paired with database indexes, debounced scan refreshes, and async file/image checks.
+- **Console Mode, Overlay & 24-Point Polish:** Fixed Game Dossier hook ordering, z-index layering above Console Mode chrome, responsive `1024px–1280px` Console Mode ribbon, Dark Mode lock with improved community theme contrast, transparent Gaming Assistant (`#overlay`) window with dedicated `#hud` rendering, persisted Console Mode / FPS HUD settings, SteamGridDB **Test Key**, and inline confirmations replacing native dialogs.
 
-👉 **[View Full Version History & Changelog (v1.3.5 - v1.3.98)](CHANGELOG.md)**
+👉 **[View Full Version History & Changelog (v1.3.5 - v1.3.99)](CHANGELOG.md)**
 
 ---
 
@@ -175,8 +173,8 @@ Export your game sanctuary into balanced high-resolution gallery posters across 
 
 ### For Gamers
 1. Grab the latest installer or portable archive from [Releases](https://github.com/ritesh-soni-logpile/logpile/releases/latest):
-   - **Installer:** [`Logpile.Setup.1.3.98.exe`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.3.98/Logpile.Setup.1.3.98.exe)
-   - **Portable (.zip):** [`Logpile-1.3.98-win.zip`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.3.98/Logpile-1.3.98-win.zip)
+   - **Installer:** [`Logpile.Setup.1.3.99.exe`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.3.99/Logpile.Setup.1.3.99.exe)
+   - **Portable (.zip):** [`Logpile-1.3.99-win.zip`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.3.99/Logpile-1.3.99-win.zip)
 2. Extract or install to any internal drive or portable SSD (`logpile_data/` stores all assets self-contained).
 3. *(Optional)* Drop any quantized `.gguf` model into the `/models` directory to enable offline conversational backlog guidance.
 

@@ -9,9 +9,20 @@ class VoiceService extends EventEmitter {
     this.isListening = false
     this.wakeWordEnabled = false
     this.silenceTimer = null
+    this.killTimer = null
+    this.isStopping = false
   }
 
   start(options = {}) {
+    if (this.killTimer) {
+      clearTimeout(this.killTimer)
+      this.killTimer = null
+    }
+    if (this.isStopping && this.process) {
+      try { this.process.kill() } catch {}
+      this.process = null
+      this.isStopping = false
+    }
     if (this.process) {
       this.isListening = true
       this.emit('stateChange', { isListening: true })
@@ -112,10 +123,14 @@ try {
 
       this.process.stderr.on('data', () => {})
 
-      this.process.on('close', () => {
-        this.process = null
-        this.isListening = false
-        this.emit('stateChange', { isListening: false })
+      const spawned = this.process
+      spawned.on('close', () => {
+        if (this.process === spawned) {
+          this.process = null
+          this.isStopping = false
+          this.isListening = false
+          this.emit('stateChange', { isListening: false })
+        }
       })
 
       return { success: true }
@@ -126,14 +141,22 @@ try {
   }
 
   stop() {
-    if (this.process) {
+    if (this.killTimer) {
+      clearTimeout(this.killTimer)
+      this.killTimer = null
+    }
+    const procToStop = this.process
+    if (procToStop) {
+      this.isStopping = true
       try {
-        this.process.stdin.write('QUIT\n')
+        procToStop.stdin.write('QUIT\n')
       } catch {}
-      setTimeout(() => {
-        if (this.process) {
-          try { this.process.kill() } catch {}
+      this.killTimer = setTimeout(() => {
+        this.killTimer = null
+        try { procToStop.kill() } catch {}
+        if (this.process === procToStop) {
           this.process = null
+          this.isStopping = false
         }
       }, 800)
     }

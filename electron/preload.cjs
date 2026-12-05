@@ -135,6 +135,7 @@ contextBridge.exposeInMainWorld('api', {
     cancelSync: () => ipcRenderer.invoke('scraper:cancelSync'),
     syncMetadata: (apiKey) => ipcRenderer.invoke('scraper:syncMetadata', apiKey),
     generateAutomaticFallbacks: () => ipcRenderer.invoke('scraper:generateAutomaticFallbacks'),
+    testKey: (apiKey) => ipcRenderer.invoke('scraper:testKey', apiKey),
     testIgdb: (clientId, clientSecret) => ipcRenderer.invoke('scraper:testIgdb', clientId, clientSecret),
     fetchGameMetadata: (gameId) => ipcRenderer.invoke('scraper:fetchGameMetadata', gameId),
     chooseOverride: () => ipcRenderer.invoke('artwork:chooseOverride'),
@@ -291,5 +292,17 @@ contextBridge.exposeInMainWorld('api', {
   },
   theme: {
     save: (data) => ipcRenderer.invoke('theme:save', data),
+  },
+  storage: {
+    getOverview: (options) => ipcRenderer.invoke('storage:getOverview', options),
+    checkLaunchers: (storeKeys) => ipcRenderer.invoke('storage:checkLaunchers', storeKeys),
+    closeLaunchers: (storeKeys) => ipcRenderer.invoke('storage:closeLaunchers', storeKeys),
+    moveGames: (payload) => ipcRenderer.invoke('storage:moveGames', payload),
+    onMoveProgress: (callback) => {
+      if (typeof callback !== 'function') return () => {}
+      const handler = (_event, data) => callback(data)
+      ipcRenderer.on('storage:moveProgress', handler)
+      return () => ipcRenderer.removeListener('storage:moveProgress', handler)
+    },
   },
 })

@@ -21,6 +21,7 @@ const cn = (...classes) => classes.filter(Boolean).join(' ')
 
 export function PcgwTechSyncButton({ game, onGameUpdated }) {
   const [loading, setLoading] = useState(false)
+  const [syncError, setSyncError] = useState('')
   const hasSavePath = Boolean(game?.save_dir_path)
 
   const handleSync = async (e) => {
@@ -29,6 +30,7 @@ export function PcgwTechSyncButton({ game, onGameUpdated }) {
     if (loading || !game?.id) return
 
     setLoading(true)
+    setSyncError('')
     try {
       const res = await window.api?.pcgw?.fetchManual?.(game.id)
 
@@ -37,8 +39,14 @@ export function PcgwTechSyncButton({ game, onGameUpdated }) {
           ...game,
           save_dir_path: res.saveDirPath || game.save_dir_path,
         })
+      } else {
+        setSyncError(res?.error || 'No PCGamingWiki save path or fixes found.')
+        setTimeout(() => setSyncError(''), 4500)
       }
-    } catch {} finally {
+    } catch (err) {
+      setSyncError(err?.message || 'PCGamingWiki sync failed.')
+      setTimeout(() => setSyncError(''), 4500)
+    } finally {
       setLoading(false)
     }
   }
@@ -48,8 +56,8 @@ export function PcgwTechSyncButton({ game, onGameUpdated }) {
       <button
         type="button"
         className="hero-ghost-btn"
-        style={{ borderColor: 'rgba(74, 222, 128, 0.35)', color: '#4ade80' }}
-        title={`PCGW save path & technical fixes indexed:\n${game.save_dir_path}\nClick to re-sync.`}
+        style={syncError ? { borderColor: 'rgba(248, 113, 113, 0.5)', color: '#fca5a5' } : { borderColor: 'rgba(74, 222, 128, 0.35)', color: '#4ade80' }}
+        title={syncError || `PCGW save path & technical fixes indexed:\n${game.save_dir_path}\nClick to re-sync.`}
         onClick={handleSync}
         disabled={loading}
       >
@@ -57,6 +65,11 @@ export function PcgwTechSyncButton({ game, onGameUpdated }) {
           <>
             <RotateCw size={14} className="spin-icon" />
             <span>Syncing PCGW...</span>
+          </>
+        ) : syncError ? (
+          <>
+            <AlertTriangle size={14} />
+            <span>{syncError}</span>
           </>
         ) : (
           <>
@@ -73,7 +86,8 @@ export function PcgwTechSyncButton({ game, onGameUpdated }) {
     <button
       type="button"
       className="hero-ghost-btn"
-      title={`Locate Windows save directory and technical fixes via PCGamingWiki for ${game?.canonical_title}`}
+      style={syncError ? { borderColor: 'rgba(248, 113, 113, 0.5)', color: '#fca5a5' } : undefined}
+      title={syncError || `Locate Windows save directory and technical fixes via PCGamingWiki for ${game?.canonical_title}`}
       onClick={handleSync}
       disabled={loading}
     >
@@ -81,6 +95,11 @@ export function PcgwTechSyncButton({ game, onGameUpdated }) {
         <>
           <RotateCw size={14} className="spin-icon" />
           <span>Syncing PCGW...</span>
+        </>
+      ) : syncError ? (
+        <>
+          <AlertTriangle size={14} />
+          <span>{syncError}</span>
         </>
       ) : (
         <>
@@ -141,11 +160,17 @@ export function SaveBackupsPanel({ game, onGameUpdated }) {
   }
 
   const [restoringId, setRestoringId] = useState(null)
+  const [confirmRestoreBackup, setConfirmRestoreBackup] = useState(null)
 
-  const handleRestore = async (b) => {
+  const handleRestore = (b) => {
     if (!b?.id || restoringId) return
-    const conf = window.confirm(`Restore save backup from ${formatTimestamp(b.timestamp)}?\n\nThis will overwrite files in:\n${game.save_dir_path}`)
-    if (!conf) return
+    setConfirmRestoreBackup(b)
+  }
+
+  const executeConfirmRestore = async () => {
+    const b = confirmRestoreBackup
+    if (!b?.id || restoringId) return
+    setConfirmRestoreBackup(null)
     setRestoringId(b.id)
     try {
       const res = await window.api?.saves?.restore?.(game.id, b.id)
@@ -165,6 +190,7 @@ export function SaveBackupsPanel({ game, onGameUpdated }) {
   const handleInlinePcgwSync = async () => {
     if (syncingPcgw || !game?.id) return
     setSyncingPcgw(true)
+    setNotice(null)
     try {
       const res = await window.api?.pcgw?.fetchManual?.(game.id)
       if (res?.success && res.saveDirPath) {
@@ -172,9 +198,15 @@ export function SaveBackupsPanel({ game, onGameUpdated }) {
           ...game,
           save_dir_path: res.saveDirPath,
         })
+        setNotice({ type: 'success', text: 'Save directory detected via PCGamingWiki.' })
+      } else {
+        setNotice({ type: 'error', text: res?.error || 'Could not locate save directory on PCGamingWiki.' })
       }
-    } catch {} finally {
+    } catch (err) {
+      setNotice({ type: 'error', text: err?.message || 'PCGamingWiki lookup failed.' })
+    } finally {
       setSyncingPcgw(false)
+      setTimeout(() => setNotice(null), 4500)
     }
   }
 
@@ -272,6 +304,36 @@ export function SaveBackupsPanel({ game, onGameUpdated }) {
           )}
         </button>
       </div>
+
+      {confirmRestoreBackup && (
+        <div
+          style={{
+            marginBottom: '12px',
+            padding: '10px 12px',
+            borderRadius: '8px',
+            background: 'rgba(245, 158, 11, 0.12)',
+            border: '1px solid rgba(245, 158, 11, 0.35)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            fontSize: '12px',
+          }}
+        >
+          <span style={{ color: '#fde68a' }}>
+            Restore backup from {formatTimestamp(confirmRestoreBackup.timestamp)}? Current files in {game.save_dir_path} will be overwritten.
+          </span>
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <button type="button" className="outline-button small-button" onClick={() => setConfirmRestoreBackup(null)}>
+              Cancel
+            </button>
+            <button type="button" className="primary-button small-button" onClick={executeConfirmRestore}>
+              Restore Backup
+            </button>
+          </div>
+        </div>
+      )}
 
       <div
         className="dossier-path-box"
@@ -556,6 +618,7 @@ export function ModProfilePanel({ game, onGameUpdated }) {
         style={{
           display: 'flex',
           alignItems: 'center',
+          flexWrap: 'wrap',
           gap: '8px',
         }}
       >
@@ -754,7 +817,7 @@ export function JumpBackInCard({ game, onPlay, isFocused = false }) {
         )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: captureUrl ? '1fr 200px' : '1fr', gap: '20px', alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: captureUrl ? 'repeat(auto-fit, minmax(220px, 1fr))' : '1fr', gap: '20px', alignItems: 'start' }}>
         <div>
           <div
             style={{

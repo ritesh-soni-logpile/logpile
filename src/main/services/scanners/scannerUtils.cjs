@@ -380,6 +380,81 @@ function resolveGameExecutable(installDir, title, options = {}) {
   return candidates[0].fullPath
 }
 
+async function resolveGameExecutableAsync(installDir, title, options = {}) {
+  if (!installDir || !(await fileExistsAsync(installDir))) return null
+  const maxDepth = typeof options.maxDepth === 'number' ? options.maxDepth : 2
+  const preferred = (options.preferredExeNames || []).map((n) => n.toLowerCase())
+  const ignoreKeywords = [...DEFAULT_IGNORE_EXE_KEYWORDS, ...(options.ignoreKeywords || [])]
+
+  const candidates = []
+  const stack = [{ dir: installDir, depth: 0 }]
+  while (stack.length) {
+    const { dir, depth } = stack.pop()
+    let entries = []
+    try { entries = await fsPromises.readdir(dir, { withFileTypes: true }) } catch { continue }
+    const exeFiles = []
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue
+      const fullPath = path.join(dir, entry.name)
+      if (entry.isFile()) {
+        const lower = entry.name.toLowerCase()
+        if (!lower.endsWith('.exe')) continue
+        if (ignoreKeywords.some((kw) => lower.includes(kw))) continue
+        exeFiles.push({ fullPath, nameLower: lower, depth })
+      } else if (entry.isDirectory() && depth < maxDepth) {
+        const dirLower = entry.name.toLowerCase()
+        if (['redist', '_redist', 'directx', 'support', 'logs', 'cache', 'crash', '__installer'].some((skip) => dirLower.includes(skip))) {
+          continue
+        }
+        stack.push({ dir: fullPath, depth: depth + 1 })
+      }
+    }
+    if (exeFiles.length) {
+      const sizes = await Promise.all(
+        exeFiles.map((item) => fsPromises.stat(item.fullPath).then((s) => s.size).catch(() => 0))
+      )
+      for (let i = 0; i < exeFiles.length; i++) {
+        candidates.push({ ...exeFiles[i], size: sizes[i] })
+      }
+    }
+  }
+
+  if (!candidates.length) return null
+
+  for (const pref of preferred) {
+    const exact = candidates.find((c) => c.nameLower === pref)
+    if (exact) return exact.fullPath
+  }
+
+  const normalizedTitle = String(title || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  candidates.sort((a, b) => {
+    const aBase = a.nameLower.replace(/\.exe$/i, '').replace(/[^a-z0-9]/g, '')
+    const bBase = b.nameLower.replace(/\.exe$/i, '').replace(/[^a-z0-9]/g, '')
+    const aMatch = normalizedTitle && (aBase === normalizedTitle ? 3 : (normalizedTitle.includes(aBase) || aBase.includes(normalizedTitle) ? 2 : 0))
+    const bMatch = normalizedTitle && (bBase === normalizedTitle ? 3 : (normalizedTitle.includes(bBase) || bBase.includes(normalizedTitle) ? 2 : 0))
+    if (bMatch !== aMatch) return bMatch - aMatch
+    if (a.depth !== b.depth) return a.depth - b.depth
+    return b.size - a.size
+  })
+
+  return candidates[0].fullPath
+}
+
+async function mapWithConcurrency(items, concurrency, mapper) {
+  if (!Array.isArray(items) || items.length === 0) return []
+  const results = new Array(items.length)
+  let nextIndex = 0
+  const workerCount = Math.max(1, Math.min(concurrency || 4, items.length))
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (nextIndex < items.length) {
+      const current = nextIndex++
+      results[current] = await mapper(items[current], current)
+    }
+  })
+  await Promise.all(workers)
+  return results
+}
+
 function matchUninstallEntriesByRule(rule, options = {}) {
   const entries = getUninstallRegistryEntries(options)
   const records = []
@@ -499,5 +574,7 @@ module.exports = {
   directorySizeSafe,
   directorySizeAsync,
   resolveGameExecutable,
+  resolveGameExecutableAsync,
+  mapWithConcurrency,
   matchUninstallEntriesByRule,
 }

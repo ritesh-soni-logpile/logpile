@@ -494,59 +494,86 @@ export function AiAssistantDrawer({
     } catch {}
   }
 
+  const activeRequestTokenRef = useRef(0)
+  const isMountedRef = useRef(true)
+
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => { isMountedRef.current = false }
+  }, [])
+
   // Session Management Actions
   const handleNewChat = useCallback(() => {
+    activeRequestTokenRef.current += 1
+    setLoading(false)
+    setStreamingText('')
+    setStreamSpeed(null)
     const newSess = createBlankSession(selectedPersona)
-    const updated = [newSess, ...sessions]
-    setSessions(updated)
+    setSessions((prev) => {
+      const updated = [newSess, ...prev]
+      try {
+        localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(updated))
+        localStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, newSess.id)
+      } catch {}
+      return updated
+    })
     setActiveSessionId(newSess.id)
     setShowHistory(false)
     setConfirmClear(false)
     setQuery('')
-    try {
-      localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(updated))
-      localStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, newSess.id)
-    } catch {}
     setTimeout(() => inputRef.current?.focus(), 80)
-  }, [selectedPersona, sessions])
+  }, [selectedPersona])
 
   const handleClearCurrentChat = useCallback(() => {
-    const updated = sessions.map((s) => {
-      if (s.id === activeSession.id) {
-        return {
-          ...s,
-          messages: [],
-          title: 'New Conversation',
-          updatedAt: Date.now(),
-        }
-      }
-      return s
+    activeRequestTokenRef.current += 1
+    setLoading(false)
+    setStreamingText('')
+    setStreamSpeed(null)
+    const targetId = activeSession.id
+    setSessions((prev) => {
+      const updated = prev.map((s) => (
+        s.id === targetId
+          ? { ...s, messages: [], title: 'New Conversation', updatedAt: Date.now() }
+          : s
+      ))
+      try {
+        localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(updated))
+      } catch {}
+      return updated
     })
-    setSessions(updated)
     setConfirmClear(false)
-    try {
-      localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(updated))
-    } catch {}
-  }, [activeSession.id, sessions])
+  }, [activeSession.id])
 
   const handleDeleteSession = useCallback((e, sessId) => {
     e.stopPropagation()
-    const updated = sessions.filter((s) => s.id !== sessId)
-    const nextSessions = updated.length > 0 ? updated : [createBlankSession(selectedPersona)]
-    setSessions(nextSessions)
-    try {
-      localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(nextSessions))
-    } catch {}
     if (activeSessionId === sessId) {
-      const nextActiveId = nextSessions[0].id
-      setActiveSessionId(nextActiveId)
-      try {
-        localStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, nextActiveId)
-      } catch {}
+      activeRequestTokenRef.current += 1
+      setLoading(false)
+      setStreamingText('')
+      setStreamSpeed(null)
     }
-  }, [activeSessionId, selectedPersona, sessions])
+    setSessions((prev) => {
+      const updated = prev.filter((s) => s.id !== sessId)
+      const nextSessions = updated.length > 0 ? updated : [createBlankSession(selectedPersona)]
+      try {
+        localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(nextSessions))
+      } catch {}
+      if (activeSessionId === sessId) {
+        const nextActiveId = nextSessions[0].id
+        setActiveSessionId(nextActiveId)
+        try {
+          localStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, nextActiveId)
+        } catch {}
+      }
+      return nextSessions
+    })
+  }, [activeSessionId, selectedPersona])
 
   const handleSelectSession = useCallback((sessId) => {
+    activeRequestTokenRef.current += 1
+    setLoading(false)
+    setStreamingText('')
+    setStreamSpeed(null)
     setActiveSessionId(sessId)
     setShowHistory(false)
     setConfirmClear(false)
@@ -560,6 +587,8 @@ export function AiAssistantDrawer({
     const textToSend = typeof userText === 'string' ? userText.trim() : query.trim()
     if (!textToSend || loading) return
 
+    const targetSessionId = activeSession.id
+    const myRequestToken = ++activeRequestTokenRef.current
     const gameTitle = activeGame?.canonical_title || ''
     const userMsg = { role: 'user', content: textToSend, timestamp: Date.now(), gameContext: gameTitle }
 
@@ -569,22 +598,17 @@ export function AiAssistantDrawer({
       : activeSession.title
 
     const updatedMessagesWithUser = [...messages, userMsg]
-    const updatedSessionsWithUser = sessions.map((s) => {
-      if (s.id === activeSession.id) {
-        return {
-          ...s,
-          title: currentTitle,
-          updatedAt: Date.now(),
-          messages: updatedMessagesWithUser,
-        }
-      }
-      return s
+    setSessions((prev) => {
+      const next = prev.map((s) => (
+        s.id === targetSessionId
+          ? { ...s, title: currentTitle, updatedAt: Date.now(), messages: updatedMessagesWithUser }
+          : s
+      ))
+      try {
+        localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(next))
+      } catch {}
+      return next
     })
-
-    setSessions(updatedSessionsWithUser)
-    try {
-      localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(updatedSessionsWithUser))
-    } catch {}
 
     setQuery('')
     setLoading(true)
@@ -598,16 +622,17 @@ export function AiAssistantDrawer({
         timestamp: Date.now(),
         persona: selectedPersona,
       }
-      const finalSessions = updatedSessionsWithUser.map((s) => {
-        if (s.id === activeSession.id) {
-          return { ...s, messages: [...updatedMessagesWithUser, botMsg], updatedAt: Date.now() }
-        }
-        return s
+      setSessions((prev) => {
+        const next = prev.map((s) => (
+          s.id === targetSessionId
+            ? { ...s, messages: [...updatedMessagesWithUser, botMsg], updatedAt: Date.now() }
+            : s
+        ))
+        try {
+          localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(next))
+        } catch {}
+        return next
       })
-      setSessions(finalSessions)
-      try {
-        localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(finalSessions))
-      } catch {}
       setLoading(false)
       return
     }
@@ -624,6 +649,10 @@ export function AiAssistantDrawer({
         theme: layoutTheme,
         history: historyContext,
       })
+
+      if (!isMountedRef.current || activeRequestTokenRef.current !== myRequestToken) {
+        return
+      }
 
       const isRejection = /\b(trash|garbage|jank|janky|shit|crap|sucks?|hate (it|this)|looks? like|not this|anything else|something else|skip|pass|next|nah|no way|fuck this|fuck that|fuck no|hell no|wont play|won't play|not playing|aint playing|ain't playing|bad|terrible|awful|boring)\b/i.test(textToSend)
       const isUserQuestion = !isRejection && (/\?/.test(textToSend) || /\b(?:how|where|what|why|who|when|which|whose|stuck|guide|help|walkthrough|solve|beat|defeat|kill|find|locate|get out|gwet out|pass|progress|puzzle|boss|mission|quest|tip|tips|advice|do here|need to do)\b/i.test(textToSend))
@@ -653,50 +682,48 @@ export function AiAssistantDrawer({
         }
       }
 
-      const updatedMessagesWithBot = [...updatedMessagesWithUser, botMsg]
-      const updatedSessionsWithBot = sessions.map((s) => {
-        if (s.id === activeSession.id) {
-          return {
-            ...s,
-            updatedAt: Date.now(),
-            messages: updatedMessagesWithBot,
-          }
-        }
-        return s
+      setSessions((prev) => {
+        if (!prev.some((s) => s.id === targetSessionId)) return prev
+        const next = prev.map((s) => (
+          s.id === targetSessionId
+            ? { ...s, updatedAt: Date.now(), messages: [...updatedMessagesWithUser, botMsg] }
+            : s
+        ))
+        try {
+          localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(next))
+        } catch {}
+        return next
       })
-
-      setSessions(updatedSessionsWithBot)
-      try {
-        localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(updatedSessionsWithBot))
-      } catch {}
       fetchStatus()
     } catch (err) {
+      if (!isMountedRef.current || activeRequestTokenRef.current !== myRequestToken) {
+        return
+      }
       const errMsg = {
         role: 'assistant',
         content: `AI Engine Error: ${err.message || 'Could not communicate with offline model.'}`,
         isError: true,
         timestamp: Date.now(),
       }
-      const updatedMessagesWithError = [...updatedMessagesWithUser, errMsg]
-      const updatedSessionsWithError = sessions.map((s) => {
-        if (s.id === activeSession.id) {
-          return {
-            ...s,
-            updatedAt: Date.now(),
-            messages: updatedMessagesWithError,
-          }
-        }
-        return s
+      setSessions((prev) => {
+        if (!prev.some((s) => s.id === targetSessionId)) return prev
+        const next = prev.map((s) => (
+          s.id === targetSessionId
+            ? { ...s, updatedAt: Date.now(), messages: [...updatedMessagesWithUser, errMsg] }
+            : s
+        ))
+        try {
+          localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(next))
+        } catch {}
+        return next
       })
-      setSessions(updatedSessionsWithError)
-      try {
-        localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(updatedSessionsWithError))
-      } catch {}
     } finally {
-      setStreamingText('')
-      setStreamSpeed(null)
-      setLoading(false)
-      setTimeout(() => inputRef.current?.focus(), 50)
+      if (isMountedRef.current && activeRequestTokenRef.current === myRequestToken) {
+        setStreamingText('')
+        setStreamSpeed(null)
+        setLoading(false)
+        setTimeout(() => inputRef.current?.focus(), 50)
+      }
     }
   }
 
@@ -1000,7 +1027,7 @@ export function AiAssistantDrawer({
                       className={`ai-history-item ${isActive ? 'ai-history-item-active' : ''}`}
                     >
                       <div className="ai-history-item-main">
-                        <strong className="ai-history-item-title truncate">
+                        <strong className="ai-history-item-title truncate" title={sess.title || 'New Conversation'}>
                           {sess.title || 'New Conversation'}
                         </strong>
                         <span className="ai-history-item-meta">
@@ -1105,7 +1132,7 @@ export function AiAssistantDrawer({
                       onClick={() => handleSend(chip.prompt)}
                     >
                       <Icon size={13} className="text-[var(--accent)] shrink-0" />
-                      <span className="truncate text-left flex-1">{chip.label}</span>
+                      <span className="truncate text-left flex-1" title={chip.label}>{chip.label}</span>
                       {isFocused && (
                         <GamepadGlyph button="A" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} />
                       )}

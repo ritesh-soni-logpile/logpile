@@ -4,6 +4,16 @@ All notable changes to [Logpile](https://github.com/ritesh-soni-logpile/logpile)
 
 ---
 
+## [v1.3.99] — 2026-12-05
+
+### Universal Safe Game Mover, Non-Blocking Background Engine & 24-Point Stability Overhaul
+- **Storage Aggregator & Universal Safe Game Mover:** Added per-drive storage breakdown by launcher (including removable USB drives) and consent-first game moving across Steam, Epic (v1 + v2), GOG, Amazon, itch.io, and Riot with file verification, automatic rollback on error, zero-size folder measurement fallback, and SQLite WAL/SHM sidecar backups.
+- **Non-Blocking Save Backups & Scanner Performance:** Removed the 400 ms busy-wait loop in `saveWatcher.cjs`, moved save folder scanning and ZIP compression to `saveBackupWorker.cjs`, added database indexes for storefront IDs and install paths, debounced scanner UI refreshes, and converted synchronous file/image checks to async.
+- **Overlay, HUD & Console Mode Fixes:** Fixed In-Game Overlay IPC listeners, persisted `consoleModeShortcut`, `allowEscExitConsole`, `fpsTestMode`, and all 14 FPS HUD metric toggles, removed the hardcoded `F11` override, fixed Console Mode playtime/HLTB fields, kept `#overlay` transparent under Dark Mode, and ensured the Performance HUD renders exclusively through `#hud`.
+- **24-Point Audit & Polish:** Fixed Game Dossier React hook ordering, z-index layering above Console Mode chrome, responsive `1024px–1280px` Console Mode ribbon, Dark Mode lock with improved community theme contrast, SteamGridDB **Test Key**, AI personality/filter alignment, network sync timeouts & artwork sync lock, and inline error/confirmation UI replacing native dialogs.
+
+---
+
 ## [v1.3.98] — 2026-11-28
 
 ### In-App Uninstall, All-25-Scanner Cleanup, Steam Watcher & Security Hardening

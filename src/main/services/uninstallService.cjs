@@ -7,9 +7,15 @@ const { reconcileSingleGame, archiveGameSaveBackups } = require('./reconcileServ
 const { resolvePortablePath } = require('../../../electron/pathUtils.cjs')
 
 const UNSAFE_DELETE_SEGMENTS = new Set([
-  'windows', 'program files', 'program files (x86)', 'programdata',
-  'users', 'steam', 'steamapps', 'common', 'epic games', 'gog games',
+  'windows', 'system32', 'syswow64', 'program files', 'program files (x86)', 'programw6432',
+  'programdata', 'users', 'documents', 'desktop', 'downloads', 'appdata', 'local', 'roaming',
+  'games', 'my games', 'pc games', 'steam', 'steamlibrary', 'steamapps', 'common',
+  'epic games', 'gog games', 'ea games', 'ubisoft game launcher', 'amazon games', 'riot games',
   'xboxgames', 'modifiablewindowsapps', 'windowsapps', 'logpile', 'logpile_data',
+])
+
+const PROTECTED_USER_SUBFOLDERS = new Set([
+  'documents', 'desktop', 'downloads', 'appdata', 'pictures', 'videos', 'music', 'saved games',
 ])
 
 function isSafeFolderDeletionTarget(rawPath) {
@@ -21,13 +27,25 @@ function isSafeFolderDeletionTarget(rawPath) {
   if (!normalized || normalized.toLowerCase() === parsed.root.replace(/[\\/]+$/, '').toLowerCase()) return false
   const rel = normalized.slice(parsed.root.length)
   const parts = rel.split(/[\\/]+/).filter(Boolean)
-  // Require at least 1 subfolder under root (or 2+ segments if under generic parent) and block protected system/store dirs
+  // Require at least 1 subfolder under root and block protected system, user, and shared store parent dirs
   if (parts.length === 0) return false
+  const firstLower = parts[0].toLowerCase()
   const lastLower = parts[parts.length - 1].toLowerCase()
   if (UNSAFE_DELETE_SEGMENTS.has(lastLower)) return false
-  if (parts.length === 1 && UNSAFE_DELETE_SEGMENTS.has(parts[0].toLowerCase())) return false
+  if (parts.length === 1 && UNSAFE_DELETE_SEGMENTS.has(firstLower)) return false
+  if (firstLower === 'users' && parts.length <= 2) return false
+  if (firstLower === 'users' && parts.length === 3 && PROTECTED_USER_SUBFOLDERS.has(lastLower)) return false
+  if (firstLower === 'programdata' && parts.length <= 2) return false
   const lowerFull = normalized.toLowerCase()
-  if (lowerFull.includes('\\windows\\') || lowerFull.endsWith('\\steamapps\\common')) return false
+  if (
+    lowerFull.includes('\\windows\\') ||
+    lowerFull.endsWith('\\steamapps\\common') ||
+    lowerFull.endsWith('\\ubisoft game launcher\\games') ||
+    lowerFull.endsWith('\\amazon games\\library') ||
+    lowerFull.endsWith('\\itch\\apps')
+  ) {
+    return false
+  }
   return true
 }
 
@@ -134,8 +152,8 @@ function launchElevatedWindowsProcess(exePath, argsString = '') {
     const escapedExe = String(exePath).replace(/'/g, "''")
     const escapedArgs = String(argsString || '').replace(/'/g, "''")
     const psCmd = escapedArgs
-      ? `Start-Process -FilePath '${escapedExe}' -ArgumentList '${escapedArgs}' -Verb RunAs`
-      : `Start-Process -FilePath '${escapedExe}' -Verb RunAs`
+      ? `Start-Process -FilePath '${escapedExe}' -ArgumentList '${escapedArgs}' -Verb RunAs -Wait`
+      : `Start-Process -FilePath '${escapedExe}' -Verb RunAs -Wait`
     const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psCmd], {
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -205,7 +223,15 @@ async function executeGameUninstall(db, { gameId, mode, keepSaveBackups = true, 
     if (keepSaveBackups && userDataPath) {
       archiveGameSaveBackups(db, gameId, info.title, userDataPath)
     }
-    await fs.promises.rm(info.installPath, { recursive: true, force: true })
+    try {
+      await fs.promises.rm(info.installPath, { recursive: true, force: true })
+    } catch (rmErr) {
+      const code = rmErr?.code || ''
+      if (code === 'EPERM' || code === 'EBUSY' || code === 'EACCES') {
+        throw new Error(`Could not delete ${info.installPath} because some files are locked or need administrator access. Close any running game/launcher and try again.`)
+      }
+      throw rmErr
+    }
     const res = await reconcileSingleGame(db, gameId, {
       userDataPath,
       keepSaveBackups: false, // already archived above if keepSaveBackups was true

@@ -131,6 +131,7 @@ import {
   MicOff,
   Tv
 } from 'lucide-react'
+import { SettingsStorageTab } from './SettingsStorageTab'
 import {
   getCustomThemes,
   saveCustomThemes,
@@ -191,6 +192,7 @@ function getActivityIcon(eventType) {
     case 'artwork_update': return ImagePlus
     case 'game_launch': return Play
     case 'backup': return Archive
+    case 'game_moved': return ArrowRightLeft
     default: return Activity
   }
 }
@@ -202,6 +204,7 @@ function getActivityTone(eventType) {
     case 'artwork_update': return 'violet'
     case 'game_launch': return 'green'
     case 'backup': return 'amber'
+    case 'game_moved': return 'blue'
     default: return 'cyan'
   }
 }
@@ -209,6 +212,11 @@ function getActivityTone(eventType) {
 function formatActivityMessage(item) {
   const type = item.event_type || 'activity'
   const details = item.details || {}
+  if (type === 'game_moved') {
+    const title = details.title || 'Game'
+    if (details.from && details.to) return `Moved ${title} from ${details.from} to ${details.to}`
+    return `Moved ${title} to ${details.to || 'another drive'}`
+  }
   if (type === 'game_launch') {
     const title = details.title || 'Game'
     if (details.method === 'executable') return `Launched ${title} (Direct executable)`
@@ -452,6 +460,7 @@ export function SettingsModal({
   aiInstalled = false,
   isBigPictureMode = false,
   onExitBigPicture = null,
+  initialStorageDrive = null,
 }) {
   const [activeTab, setActiveTab] = useState(initialTab)
 
@@ -508,13 +517,7 @@ export function SettingsModal({
   const [preferAnimatedArtwork, setPreferAnimatedArtwork] = useState(false)
   const [preferAnimatedCovers, setPreferAnimatedCovers] = useState(false)
   const [minimizeToTray, setMinimizeToTray] = useState(false)
-  const [playIntro, setPlayIntro] = useState(() => {
-    try {
-      return localStorage.getItem('logpile-play-intro') !== 'false'
-    } catch {
-      return true
-    }
-  })
+  const [confirmPendingAction, setConfirmPendingAction] = useState(null)
   const [introMuted, setIntroMuted] = useState(() => {
     try {
       return localStorage.getItem('logpile-intro-muted') !== 'false'
@@ -999,6 +1002,8 @@ export function SettingsModal({
   const [fpsTestMode, setFpsTestMode] = useState(false)
 
   const [shortcutSavedNotice, setShortcutSavedNotice] = useState(false)
+  const [shortcutErrorNotice, setShortcutErrorNotice] = useState('')
+  const [saveKeysError, setSaveKeysError] = useState('')
   const [aiStatus, setAiStatus] = useState(null)
   const [aiPersonality, setAiPersonality] = useState(() => {
     try {
@@ -1021,6 +1026,7 @@ export function SettingsModal({
   const [saving, setSaving] = useState(false)
   const [savedNotice, setSavedNotice] = useState(false)
   const [igdbTestStatus, setIgdbTestStatus] = useState(null)
+  const [sgdbTestStatus, setSgdbTestStatus] = useState(null)
 
   // AI Theme Studio states & deterministic RAG engine
   const [themePrompt, setThemePrompt] = useState('')
@@ -1165,27 +1171,45 @@ export function SettingsModal({
 
   const handleBulkDeleteThemes = () => {
     if (selectedCustomThemeIds.length === 0) return
-    if (!window.confirm(`Delete ${selectedCustomThemeIds.length} selected custom theme(s)?`)) return
-    const updated = bulkRemoveCustomThemes(selectedCustomThemeIds)
-    setCustomThemesList(updated)
-    setSelectedCustomThemeIds([])
-    setThemeStudioMessage('Selected custom themes deleted.')
+    setConfirmPendingAction({
+      scope: 'themes',
+      title: `Delete ${selectedCustomThemeIds.length} selected custom theme(s)?`,
+      confirmLabel: 'Delete Selected',
+      onConfirm: () => {
+        const updated = bulkRemoveCustomThemes(selectedCustomThemeIds)
+        setCustomThemesList(updated)
+        setSelectedCustomThemeIds([])
+        setThemeStudioMessage('Selected custom themes deleted.')
+      },
+    })
   }
 
   const handleSingleDeleteTheme = (id, name) => {
-    if (!window.confirm(`Delete theme "${name}"?`)) return
-    const updated = removeCustomTheme(id)
-    setCustomThemesList(updated)
-    setSelectedCustomThemeIds((prev) => prev.filter((x) => x !== id))
-    setThemeStudioMessage(`Theme "${name}" deleted.`)
+    setConfirmPendingAction({
+      scope: 'themes',
+      title: `Delete theme "${name}"?`,
+      confirmLabel: 'Delete Theme',
+      onConfirm: () => {
+        const updated = removeCustomTheme(id)
+        setCustomThemesList(updated)
+        setSelectedCustomThemeIds((prev) => prev.filter((x) => x !== id))
+        setThemeStudioMessage(`Theme "${name}" deleted.`)
+      },
+    })
   }
 
   const handleFactoryResetThemes = () => {
-    if (!window.confirm('Delete ALL custom themes and reset to factory presets? This cannot be undone.')) return
-    resetAllCustomThemes()
-    setCustomThemesList([])
-    setSelectedCustomThemeIds([])
-    setThemeStudioMessage('All custom themes deleted. Factory presets restored.')
+    setConfirmPendingAction({
+      scope: 'themes',
+      title: 'Delete ALL custom themes and reset to factory presets? This cannot be undone.',
+      confirmLabel: 'Reset All Themes',
+      onConfirm: () => {
+        resetAllCustomThemes()
+        setCustomThemesList([])
+        setSelectedCustomThemeIds([])
+        setThemeStudioMessage('All custom themes deleted. Factory presets restored.')
+      },
+    })
   }
 
   const SURPRISE_HUD_STYLES = [
@@ -1566,17 +1590,34 @@ export function SettingsModal({
     }
   }, [initialTab, isOpen])
 
-  // Escape to close
+  // Escape to close sub-modal first, then main Settings
   useEffect(() => {
     if (!isOpen) return
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
+        if (modelIntakeModal.isOpen) {
+          if (!modelIntakeModal.isProcessing) {
+            setModelIntakeModal({ isOpen: false, fileInfo: null, isProcessing: false, error: null })
+          }
+          return
+        }
+        if (confirmDeleteModal) {
+          setConfirmDeleteModal(null)
+          return
+        }
+        if (confirmPendingAction) {
+          setConfirmPendingAction(null)
+          return
+        }
+        if (document.querySelector('.storage-move-modal')) {
+          return
+        }
         onClose?.()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
+  }, [isOpen, onClose, modelIntakeModal.isOpen, modelIntakeModal.isProcessing, confirmDeleteModal, confirmPendingAction])
 
   // Load settings on open
   useEffect(() => {
@@ -1633,18 +1674,22 @@ export function SettingsModal({
   }, [isOpen, api])
 
   const handleUpdateShortcutSetting = async (fields) => {
+    setShortcutErrorNotice('')
     try {
       await api.database?.setLibrarySettings?.(fields)
       setShortcutSavedNotice(true)
       setTimeout(() => setShortcutSavedNotice(false), 3000)
     } catch (err) {
       console.warn('Failed to update shortcut setting:', err)
+      setShortcutErrorNotice(err?.message || 'Failed to save setting.')
+      setTimeout(() => setShortcutErrorNotice(''), 4500)
     }
   }
 
   const handleSaveKeys = async (e) => {
     e?.preventDefault?.()
     setSaving(true)
+    setSaveKeysError('')
     try {
       await api.database?.setLibrarySettings?.({
         steamGridDbApiKey: steamGridDbApiKey.trim(),
@@ -1663,6 +1708,7 @@ export function SettingsModal({
       }
     } catch (err) {
       console.error(err)
+      setSaveKeysError(err?.message || 'Failed to save API credentials & settings.')
     } finally {
       setSaving(false)
     }
@@ -1709,24 +1755,27 @@ export function SettingsModal({
   }
 
   const handleTestKey = async () => {
-    if (!steamGridDbApiKey.trim()) return
+    if (!steamGridDbApiKey.trim()) {
+      setSgdbTestStatus({ ok: false, message: 'Enter your SteamGridDB API key first.' })
+      return
+    }
     setSaving(true)
+    setSgdbTestStatus({ testing: true, ok: null, message: 'Testing SteamGridDB API key...' })
     try {
       const res = await api.scraper?.testKey?.(steamGridDbApiKey.trim())
       if (res?.success) {
-        alert('Connected! SteamGridDB API key is valid.')
+        setSgdbTestStatus({ ok: true, message: 'Connected! SteamGridDB API key is valid.' })
       } else {
-        alert(res?.error ? `Validation failed: ${res.error}` : 'Could not validate key. Ensure it is correct.')
+        setSgdbTestStatus({ ok: false, message: res?.error || 'Could not validate key. Ensure it is correct.' })
       }
     } catch (err) {
-      alert(`Validation error: ${err.message}`)
+      setSgdbTestStatus({ ok: false, message: `Validation error: ${err?.message || 'Unknown error'}` })
     } finally {
       setSaving(false)
     }
   }
 
-  const handleRestoreStaticArtwork = async () => {
-    if (!confirm('Revert motion artwork back to crisp static covers for instant 120+ FPS grid scrolling?')) return
+  const executeRestoreStaticArtwork = async () => {
     setActiveSync('restore-static')
     setSyncNotice('')
     try {
@@ -1744,6 +1793,15 @@ export function SettingsModal({
     } finally {
       setActiveSync('none')
     }
+  }
+
+  const handleRestoreStaticArtwork = () => {
+    setConfirmPendingAction({
+      scope: 'scraper',
+      title: 'Revert motion artwork back to crisp static covers for instant 120+ FPS grid scrolling?',
+      confirmLabel: 'Restore Static Covers',
+      onConfirm: executeRestoreStaticArtwork,
+    })
   }
 
   const handleSyncAll = async () => {
@@ -1805,6 +1863,7 @@ export function SettingsModal({
     { id: 'ai', label: 'AI & Voice', icon: Bot, desc: 'Offline gaming intelligence, local RAM auto-unload, and hands-free voice controls' },
     { id: 'metadata', label: 'Metadata & Keys', icon: KeyRound, desc: 'SteamGridDB & IGDB credentials, plus library bulk enrichment' },
     { id: 'system', label: 'System & Specs', icon: Cpu, desc: 'Hardware specifications, disk storage capacity, and engine diagnostics' },
+    { id: 'storage', label: 'Storage', icon: HardDrive, desc: 'Drive storage manager and safe game mover across all launchers' },
     { id: 'gamepad', label: 'Controller', icon: Gamepad2, desc: 'Seamless controller navigation across your library, dossiers, and overlay' },
     { id: 'backups', label: 'Backups & Activity', icon: Database, desc: 'Point-in-time SQLite snapshots, CSV catalog export, and audit trail' },
     { id: 'hidden', label: 'Hidden Apps', icon: EyeOff, desc: 'Support packages, DLC, and manually hidden titles excluded from main view' },
@@ -1864,7 +1923,7 @@ export function SettingsModal({
 
           <div className="settings-sidebar-footer">
             <span>Logpile Desktop</span>
-            <span className="settings-card-badge">v1.3.98</span>
+            <span className="settings-card-badge">v1.3.99</span>
           </div>
         </aside>
 
@@ -2854,8 +2913,8 @@ export function SettingsModal({
                         onClick={() => {
                           const url = 'https://github.com/ritesh-soni-logpile/logpile/tree/main/themes'
                           try {
-                            if (window.api?.shell?.openExternal) {
-                              window.api.shell.openExternal(url)
+                            if (window.api?.openExternal) {
+                              window.api.openExternal(url)
                             } else {
                               window.open(url, '_blank')
                             }
@@ -3019,7 +3078,7 @@ export function SettingsModal({
                           >
                             <div>
                               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                                <strong style={{ fontSize: '13px', color: '#fff' }}>{addon.name}</strong>
+                                <strong style={{ fontSize: '13px', color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={addon.name}>{addon.name}</strong>
                                 <span style={{ fontSize: '9px', fontWeight: 600, padding: '1px 5px', borderRadius: '3px', background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.6)' }}>
                                   {addon.category || 'Addon'}
                                 </span>
@@ -3232,6 +3291,12 @@ export function SettingsModal({
                   <div className="settings-alert success">
                     <Check size={14} />
                     <span>Keyboard shortcuts updated and registered!</span>
+                  </div>
+                )}
+                {shortcutErrorNotice && (
+                  <div className="settings-alert error">
+                    <AlertTriangle size={14} />
+                    <span>{shortcutErrorNotice}</span>
                   </div>
                 )}
 
@@ -4232,6 +4297,16 @@ export function SettingsModal({
                         <span>{selectedCustomThemeIds.length} selected</span>
                       </div>
 
+                      {confirmPendingAction?.scope === 'themes' && (
+                        <div style={{ marginTop: '12px', marginBottom: '8px', padding: '10px 12px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.35)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '12px' }}>
+                          <span style={{ color: '#fca5a5' }}>{confirmPendingAction.title}</span>
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button type="button" className="outline-button small-button" onClick={() => setConfirmPendingAction(null)}>Cancel</button>
+                            <button type="button" className="danger-button small-button" onClick={() => { const fn = confirmPendingAction.onConfirm; setConfirmPendingAction(null); fn?.() }}>{confirmPendingAction.confirmLabel}</button>
+                          </div>
+                        </div>
+                      )}
+
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                         {customThemesList.map((theme) => {
                           const isSelected = selectedCustomThemeIds.includes(theme.id)
@@ -4273,7 +4348,7 @@ export function SettingsModal({
                                   {badge}
                                 </span>
                                 <div style={{ overflow: 'hidden' }}>
-                                  <strong style={{ fontSize: '12.5px', color: '#ffffff', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  <strong title={theme.name} style={{ fontSize: '12.5px', color: '#ffffff', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                     {theme.name}
                                   </strong>
                                   <small style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>
@@ -4389,11 +4464,12 @@ export function SettingsModal({
                       }}
                       className="settings-select"
                     >
-                      <option value="auto">Auto-Detect (Adaptive based on active game)</option>
-                      <option value="companion">The Co-op Buddy (Enthusiastic, encouraging, spoiler-free)</option>
-                      <option value="librarian">The Lore Keeper (Deep game history, plot analysis, worldbuilding)</option>
-                      <option value="coach">The Speedrun Coach (Min-max builds, boss attack windows, optimal paths)</option>
-                      <option value="minimal">The Silent Partner (Concise, 1-line answers, no small talk)</option>
+                      <option value="auto">Auto-Detect (Adaptive based on active theme)</option>
+                      <option value="storyteller">The Storyteller (Cinematic lore, story, and worldbuilding)</option>
+                      <option value="speedrunner">Action Speedrunner (Fast, direct meta &amp; combat tips)</option>
+                      <option value="lorekeeper">The Lore-Keeper (Deep game history &amp; RPG secrets)</option>
+                      <option value="coop">The Co-op Buddy (Unfiltered couch gamer friend)</option>
+                      <option value="coach">The Tactical Coach (Competitive builds, min-maxing, strategy)</option>
                     </select>
                   </div>
 
@@ -4643,6 +4719,12 @@ export function SettingsModal({
                         <span>Test Key</span>
                       </button>
                     </div>
+                    {sgdbTestStatus && (
+                      <div className={`settings-alert ${sgdbTestStatus.ok ? 'success' : sgdbTestStatus.testing ? 'info' : 'error'}`} style={{ marginTop: '8px' }}>
+                        {sgdbTestStatus.testing ? <RefreshCw size={13} className="spin-icon" /> : sgdbTestStatus.ok ? <Check size={13} /> : <AlertTriangle size={13} />}
+                        <span>{sgdbTestStatus.message}</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* IGDB Client ID */}
@@ -4674,6 +4756,13 @@ export function SettingsModal({
                       className="settings-input"
                     />
                   </div>
+
+                  {saveKeysError && (
+                    <div className="settings-alert error" style={{ marginTop: '10px' }}>
+                      <AlertTriangle size={13} />
+                      <span>{saveKeysError}</span>
+                    </div>
+                  )}
 
                   {igdbTestStatus && (
                     <div className={`settings-alert ${igdbTestStatus.ok ? 'success' : igdbTestStatus.testing ? 'info' : 'error'}`} style={{ marginTop: '10px' }}>
@@ -4712,6 +4801,16 @@ export function SettingsModal({
                       <small className="settings-card-subtitle">Cache optimization and visual refresh</small>
                     </div>
                   </div>
+
+                  {confirmPendingAction?.scope === 'scraper' && (
+                    <div style={{ marginBottom: '14px', padding: '10px 12px', borderRadius: '8px', background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.35)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '12px' }}>
+                      <span style={{ color: '#fde68a' }}>{confirmPendingAction.title}</span>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <button type="button" className="outline-button small-button" onClick={() => setConfirmPendingAction(null)}>Cancel</button>
+                        <button type="button" className="primary-button small-button" onClick={() => { const fn = confirmPendingAction.onConfirm; setConfirmPendingAction(null); fn?.() }}>{confirmPendingAction.confirmLabel}</button>
+                      </div>
+                    </div>
+                  )}
 
                   {syncNotice && (
                     <div className="settings-alert info" style={{ marginBottom: '14px' }}>
@@ -4896,6 +4995,10 @@ export function SettingsModal({
                   </div>
                 </div>
               </div>
+            )}
+
+            {activeTab === 'storage' && (
+              <SettingsStorageTab initialDrive={initialStorageDrive} onLibraryRefresh={onRefresh} />
             )}
 
             {/* TAB 6: CONTROLLER & GAMEPAD (Image 2 Fix: Restored earlier 3-zone cards layout!) */}
@@ -5176,10 +5279,10 @@ export function SettingsModal({
                   <div className="settings-backups-list custom-scrollbar">
                     {backupsList?.length ? (
                       backupsList.map((backup) => (
-                        <div key={backup.path || backup.filename} className="settings-backup-item">
+                        <div key={backup.filePath || backup.path || backup.fileName || backup.filename} className="settings-backup-item">
                           <div>
-                            <strong>{backup.filename || 'logpile-backup.db'}</strong>
-                            <small>{formatTimestamp(backup.timestamp)} · {formatBytes(backup.sizeBytes)}</small>
+                            <strong>{backup.fileName || backup.filename || 'logpile-backup.db'}</strong>
+                            <small>{formatTimestamp(backup.mtimeMs ?? backup.timestamp)} · {formatBytes(backup.sizeBytes)}</small>
                           </div>
                           <button
                             type="button"
@@ -5674,7 +5777,7 @@ export function SettingsModal({
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <h3 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Logpile Desktop</h3>
-                        <span className="settings-version-tag">v1.3.98</span>
+                        <span className="settings-version-tag">v1.3.99</span>
                       </div>
                       <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '4px 0 0' }}>
                         An offline-first, private personal game sanctuary &amp; library manager.
@@ -5906,7 +6009,7 @@ export function SettingsModal({
                 {modelIntakeModal.fileInfo.fileName}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                Size: {formatBytes(modelIntakeModal.fileInfo.fileSizeBytes)} • Path: {modelIntakeModal.fileInfo.filePath}
+                Size: {formatBytes(modelIntakeModal.fileInfo.fileSizeBytes ?? ((modelIntakeModal.fileInfo.sizeMb || 0) * 1024 * 1024))} • Path: {modelIntakeModal.fileInfo.filePath}
               </div>
             </div>
 
