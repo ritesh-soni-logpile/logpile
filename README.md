@@ -36,7 +36,7 @@ Logpile is built for gamers who want the best offline PC game launcher, library 
 - **22+ Storefronts & Custom Folders:** Deep scanning across Steam, Epic Games (v1 + v2), GOG, Xbox / Game Pass, EA App, Ubisoft Connect, Amazon Games, Battle.net, Riot, itch.io, Netmarble, LoadingBay, HoYoPlay, and portable SSD game directories.
 - **Duplicate Installs Advisor:** Detects multi-store duplicates (e.g. Steam + Epic + Game Pass copies), advises which to keep, and shows reclaimable disk space.
 - **Automated Game Saver:** Automatically monitors local game save folders and creates rolling timestamped ZIP backups before every session.
-- **Portable SSD Path Healing:** Uses `{{PORTABLE_ROOT}}` variables to self-heal broken game paths when drive letters change.
+- **Portable SSD Path Healing:** Automatically updates drive letters and portable paths so games keep working when you plug your SSD into another PC.
 - **50+ Themed Performance HUDs:** Custom in-game FPS and hardware telemetry overlays powered by Intel PresentMon that pull 0.0% idle GPU power when minimized.
 - **HowLongToBeat Backlog Tracker:** Built-in Excel and CSV backlog import with campaign debt calculation.
 - **100% Offline & Private:** Open-source MIT license, zero network telemetry, and zero background services.
@@ -153,7 +153,7 @@ Export your game sanctuary into balanced high-resolution gallery posters across 
 
 ### Universal Safe Game Mover, Non-Blocking Background Engine & 24-Point Stability Overhaul
 - **Storage Aggregator & Universal Safe Game Mover:** Inspect per-drive storage across internal and USB drives by launcher, and safely move games between drives across Steam, Epic (v1 + v2), GOG, Amazon, itch.io, and Riot with consent-first launcher checks, destination verification, automatic rollback on error, and SQLite WAL/SHM sidecar backups.
-- **Non-Blocking Save Backups & Faster Library Scans:** Save folder scanning and ZIP compression now run in a dedicated background worker (`saveBackupWorker.cjs`) without freezing the UI, paired with database indexes, debounced scan refreshes, and async file/image checks.
+- **Non-Blocking Save Backups & Faster Library Scans:** Save folder scanning and ZIP compression now run in a dedicated background worker without freezing the app, paired with database indexes, debounced scan refreshes, and async file/image checks.
 - **Console Mode, Overlay & 24-Point Polish:** Fixed Game Dossier hook ordering, z-index layering above Console Mode chrome, responsive `1024px–1280px` Console Mode ribbon, Dark Mode lock with improved community theme contrast, transparent Gaming Assistant (`#overlay`) window with dedicated `#hud` rendering, persisted Console Mode / FPS HUD settings, SteamGridDB **Test Key**, and inline confirmations replacing native dialogs.
 
 👉 **[View Full Version History & Changelog (v1.3.5 - v1.3.99)](CHANGELOG.md)**
