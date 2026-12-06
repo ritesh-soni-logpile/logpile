@@ -318,7 +318,7 @@ test('v1.4.0 Emulator Engine (PCSX2, Dolphin, PPSSPP)', async (t) => {
 
   await t.test('registry exposes all 7 v1.4.0 + v1.4.1 emulators cleanly', () => {
     const defs = getEmulatorDefinitions()
-    assert.deepEqual(defs.map((d) => d.id), ['pcsx2', 'dolphin', 'ppsspp', 'mgba', 'melonds', 'mesen', 'bsnes', 'rmg', 'stella', 'a7800', 'handy', 'altirra', 'duckstation', 'lime3ds', 'cemu', 'retroarch', 'ares', 'bigpemu'])
+    assert.deepEqual(defs.map((d) => d.id), ['pcsx2', 'dolphin', 'ppsspp', 'mgba', 'melonds', 'mesen', 'bsnes', 'rmg', 'stella', 'a7800', 'handy', 'altirra', 'duckstation', 'lime3ds', 'cemu', 'retroarch', 'ares', 'bigpemu', 'xemu', 'xenia'])
   })
 
   await t.test('v1.4.1 Classic Nintendo & Handheld batch: detects mGBA, melonDS, Mesen, bsnes, maps ROM subfolders, cleans titles, builds CLI flags, and links saves', async () => {
@@ -584,6 +584,42 @@ test('v1.4.0 Emulator Engine (PCSX2, Dolphin, PPSSPP)', async (t) => {
         assert.ok(liveDet.detected.retroarch?.exePath)
         assert.ok(liveDet.detected.ares?.exePath)
         assert.ok(liveDet.detected.bigpemu?.exePath)
+      }
+    } finally {
+      try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
+    }
+  })
+
+  await t.test('v1.4.5 Xbox Family batch: detects xemu and Xenia Canary, maps ROM subfolders, cleans titles, and builds CLI flags', async () => {
+    const tmp = makeTempDir('logpile-emu-v145-')
+    try {
+      const xemuExe = path.join(tmp, 'xemu-0.8.139-windows-x86_64', 'xemu.exe')
+      const xeniaExe = path.join(tmp, 'xenia_canary_windows', 'xenia_canary.exe')
+
+      writeFile(xemuExe)
+      writeFile(xeniaExe)
+
+      const romsRoot = path.join(tmp, 'ROMs')
+      writeFile(path.join(romsRoot, 'Xbox', 'Halo - Combat Evolved (USA).xiso'), 'xiso')
+      writeFile(path.join(romsRoot, 'Xbox 360', 'Halo 3 (USA).iso'), 'x360')
+
+      const { detected } = detectEmulatorsInRoot(tmp, { documentsDir: path.join(tmp, 'NoDocs') })
+
+      assert.equal(path.normalize(detected.xemu.exePath), path.normalize(xemuExe))
+      assert.ok(detected.xemu.romFolders.length >= 1)
+      assert.equal(path.normalize(detected.xenia.exePath), path.normalize(xeniaExe))
+      assert.equal(detected.xenia.romFolders.length, 1)
+
+      assert.equal(cleanRomTitle('Halo - Combat Evolved (USA).xiso'), 'Halo - Combat Evolved')
+      assert.equal(cleanRomTitle('Halo 3 (USA).iso'), 'Halo 3')
+
+      assert.match(buildEmulatorLaunchArgs('xemu', 'C:\\ROMs\\Xbox\\Halo.xiso'), /^-full-screen -dvd_path "C:\\ROMs\\Xbox\\Halo\.xiso"$/)
+      assert.match(buildEmulatorLaunchArgs('xenia', 'C:\\ROMs\\Xbox 360\\Halo3.iso'), /^--fullscreen "C:\\ROMs\\Xbox 360\\Halo3\.iso"$/)
+
+      if (fs.existsSync('K:\\Emulators')) {
+        const liveDet = detectEmulatorsInRoot('K:\\Emulators')
+        assert.ok(liveDet.detected.xemu?.exePath)
+        assert.ok(liveDet.detected.xenia?.exePath)
       }
     } finally {
       try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}

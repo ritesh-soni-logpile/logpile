@@ -19,6 +19,8 @@ import { CemuWiiUView } from './emulators/CemuWiiUView'
 import { RetroArchView } from './emulators/RetroArchView'
 import { AresMultiView } from './emulators/AresMultiView'
 import { BigPEmuJaguarView } from './emulators/BigPEmuJaguarView'
+import { XemuXboxView } from './emulators/XemuXboxView'
+import { Xenia360View } from './emulators/Xenia360View'
 
 export function EmulatorHubView({
   games = [],
@@ -466,6 +468,46 @@ export function EmulatorHubView({
     )
   }
 
+  if (activeEmulatorId === 'xemu') {
+    return (
+      <XemuXboxView
+        games={activeGames}
+        selectedIndex={selectedGameIndex}
+        onSelectIndex={setSelectedGameIndex}
+        onLaunch={onLaunchGame}
+        onBackupSaves={onBackupSaves}
+        onOpenGuide={onOpenGuide}
+        onOpenDossier={onOpenDossier}
+        onRefetchArtwork={onRefetchArtwork}
+        onOpenSettings={onOpenEmulatorSettings}
+        onBackToHub={() => setActiveEmulatorId(null)}
+        backupBusyId={backupBusyId}
+        filterQuery={filterQuery}
+        onFilterChange={setFilterQuery}
+      />
+    )
+  }
+
+  if (activeEmulatorId === 'xenia') {
+    return (
+      <Xenia360View
+        games={activeGames}
+        selectedIndex={selectedGameIndex}
+        onSelectIndex={setSelectedGameIndex}
+        onLaunch={onLaunchGame}
+        onBackupSaves={onBackupSaves}
+        onOpenGuide={onOpenGuide}
+        onOpenDossier={onOpenDossier}
+        onRefetchArtwork={onRefetchArtwork}
+        onOpenSettings={onOpenEmulatorSettings}
+        onBackToHub={() => setActiveEmulatorId(null)}
+        backupBusyId={backupBusyId}
+        filterQuery={filterQuery}
+        onFilterChange={setFilterQuery}
+      />
+    )
+  }
+
   const totalRoms = games.length
 
   return (
@@ -473,7 +515,7 @@ export function EmulatorHubView({
       <div className="emu-hub-inner">
         <header className="emu-hub-header">
           <div>
-            <span className="emu-hub-eyebrow">CONSOLE SHELF · V1.4.4</span>
+            <span className="emu-hub-eyebrow">CONSOLE SHELF · V1.4.5</span>
             <h1 className="emu-hub-title">Select an Emulator</h1>
             <p className="emu-hub-subtitle">
               Each console launches in its own authentic system interface, isolated from your PC library.

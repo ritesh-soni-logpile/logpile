@@ -4,6 +4,17 @@ All notable changes to [Logpile](https://github.com/ritesh-soni-logpile/logpile)
 
 ---
 
+## [v1.4.5] — 2026-12-06
+
+### Xbox Family Emulators (xemu, Xenia Canary)
+- **2 New Emulators with Console-Native UIs:**
+  - **xemu** (Original Xbox) — Matte-black & neon-green OG Xbox dashboard (`.iso`, `.xiso`, `-full-screen -dvd_path`).
+  - **Xenia Canary** (Xbox 360) — Silver & lime-green Xbox 360 blades deck (`.iso`, `.xex`, `.zar`, `--fullscreen`).
+- **ROM Extension & Subfolder Support:** Added `.xiso` and `.zar` to `cleanRomTitle` and auto-mapped `\Xbox` and `\Xbox 360` subfolders.
+- **Note on Emulator Mode:** Tested with mocked ROMs and automated unit tests (`tests/emulators.test.cjs`), not full commercial game backups. If you hit any issues with your own ISOs or setups, open an issue on GitHub.
+
+---
+
 ## [v1.4.4] — 2026-12-06
 
 ### Multi-Core Frontends & Jaguar (RetroArch, ares, BigPEmu)

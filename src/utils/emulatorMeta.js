@@ -197,6 +197,28 @@ export const EMULATOR_CONSOLES = [
     extensions: ['.j64', '.jag', '.abs', '.cof', '.rom', '.zip'],
     description: '1993 Atari Jaguar matte-black & crimson cartridge deck.',
   },
+  {
+    id: 'xemu',
+    name: 'xemu',
+    consoleName: 'Original Xbox',
+    shortConsole: 'Xbox',
+    uiTheme: 'xbox-og',
+    uiLabel: 'OG Xbox Green Ring',
+    releaseYear: '2001',
+    extensions: ['.iso', '.xiso'],
+    description: 'Original Xbox matte-black & neon-green dashboard for .xiso/.iso.',
+  },
+  {
+    id: 'xenia',
+    name: 'Xenia Canary',
+    consoleName: 'Xbox 360',
+    shortConsole: 'Xbox 360',
+    uiTheme: 'xbox360-blades',
+    uiLabel: 'Xbox 360 Blades Deck',
+    releaseYear: '2005',
+    extensions: ['.iso', '.xex', '.zar'],
+    description: 'Xbox 360 silver & lime-green blades deck for .iso/.xex/.zar.',
+  },
 ]
 
 export const EMULATOR_CONSOLE_BY_ID = Object.fromEntries(
