@@ -318,7 +318,7 @@ test('v1.4.0 Emulator Engine (PCSX2, Dolphin, PPSSPP)', async (t) => {
 
   await t.test('registry exposes all 7 v1.4.0 + v1.4.1 emulators cleanly', () => {
     const defs = getEmulatorDefinitions()
-    assert.deepEqual(defs.map((d) => d.id), ['pcsx2', 'dolphin', 'ppsspp', 'mgba', 'melonds', 'mesen', 'bsnes', 'rmg', 'stella', 'a7800', 'handy', 'altirra'])
+    assert.deepEqual(defs.map((d) => d.id), ['pcsx2', 'dolphin', 'ppsspp', 'mgba', 'melonds', 'mesen', 'bsnes', 'rmg', 'stella', 'a7800', 'handy', 'altirra', 'duckstation', 'lime3ds', 'cemu'])
   })
 
   await t.test('v1.4.1 Classic Nintendo & Handheld batch: detects mGBA, melonDS, Mesen, bsnes, maps ROM subfolders, cleans titles, builds CLI flags, and links saves', async () => {
@@ -497,6 +497,50 @@ test('v1.4.0 Emulator Engine (PCSX2, Dolphin, PPSSPP)', async (t) => {
         assert.ok(liveDet.detected.a7800?.exePath)
         assert.ok(liveDet.detected.handy?.exePath)
         assert.ok(liveDet.detected.altirra?.exePath)
+      }
+    } finally {
+      try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
+    }
+  })
+
+  await t.test('v1.4.3 Major Consoles batch: detects DuckStation, Lime 3DS, Cemu, maps ROM subfolders, cleans titles, and builds CLI flags', async () => {
+    const tmp = makeTempDir('logpile-emu-v143-')
+    try {
+      const duckExe = path.join(tmp, 'DuckStation', 'duckstation-qt-x64-ReleaseLTCG.exe')
+      const limeExe = path.join(tmp, 'Lime 3Ds', 'lime3ds.exe')
+      const cemuExe = path.join(tmp, 'cemu-2.6-windows-x64', 'Cemu_2.6', 'Cemu.exe')
+
+      writeFile(duckExe)
+      writeFile(limeExe)
+      writeFile(cemuExe)
+
+      const romsRoot = path.join(tmp, 'ROMs')
+      writeFile(path.join(romsRoot, 'PS1', 'Metal Gear Solid (USA) (Disc 1).chd'), 'ps1')
+      writeFile(path.join(romsRoot, '3DS', 'The Legend of Zelda - A Link Between Worlds (USA).3ds'), '3ds')
+      writeFile(path.join(romsRoot, 'Wii U', 'Mario Kart 8 (USA).wua'), 'wiiu')
+
+      const { detected } = detectEmulatorsInRoot(tmp, { documentsDir: path.join(tmp, 'NoDocs') })
+
+      assert.equal(path.normalize(detected.duckstation.exePath), path.normalize(duckExe))
+      assert.equal(detected.duckstation.romFolders.length, 1)
+      assert.equal(path.normalize(detected.lime3ds.exePath), path.normalize(limeExe))
+      assert.equal(detected.lime3ds.romFolders.length, 1)
+      assert.equal(path.normalize(detected.cemu.exePath), path.normalize(cemuExe))
+      assert.equal(detected.cemu.romFolders.length, 1)
+
+      assert.equal(cleanRomTitle('Metal Gear Solid (USA) (Disc 1).chd'), 'Metal Gear Solid')
+      assert.equal(cleanRomTitle('The Legend of Zelda - A Link Between Worlds (USA).3ds'), 'The Legend of Zelda - A Link Between Worlds')
+      assert.equal(cleanRomTitle('Mario Kart 8 (USA).wua'), 'Mario Kart 8')
+
+      assert.match(buildEmulatorLaunchArgs('duckstation', 'C:\\ROMs\\PS1\\MGS.chd'), /^-fullscreen -batch "C:\\ROMs\\PS1\\MGS\.chd"$/)
+      assert.match(buildEmulatorLaunchArgs('lime3ds', 'C:\\ROMs\\3DS\\ALBW.3ds'), /^-f "C:\\ROMs\\3DS\\ALBW\.3ds"$/)
+      assert.match(buildEmulatorLaunchArgs('cemu', 'C:\\ROMs\\Wii U\\MK8.wua'), /^-f -g "C:\\ROMs\\Wii U\\MK8\.wua"$/)
+
+      if (fs.existsSync('K:\\Emulators')) {
+        const liveDet = detectEmulatorsInRoot('K:\\Emulators')
+        assert.ok(liveDet.detected.duckstation?.exePath)
+        assert.ok(liveDet.detected.lime3ds?.exePath)
+        assert.ok(liveDet.detected.cemu?.exePath)
       }
     } finally {
       try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}

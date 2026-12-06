@@ -10,12 +10,12 @@
 [![AlternativeTo](https://img.shields.io/badge/AlternativeTo-Listed-267ecb?style=for-the-badge)](https://alternativeto.net/software/logpile-desktop/about/)
 
 <p align="center">
-  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.2/Logpile.Setup.1.4.2.exe">
-    <img src="https://img.shields.io/badge/Download-Installer%20(.exe)%20--%20v1.4.2-2ea44f?style=for-the-badge&logo=windows" alt="Download Installer" />
+  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.3/Logpile.Setup.1.4.3.exe">
+    <img src="https://img.shields.io/badge/Download-Installer%20(.exe)%20--%20v1.4.3-2ea44f?style=for-the-badge&logo=windows" alt="Download Installer" />
   </a>
   &nbsp;&nbsp;
-  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.2/Logpile-1.4.2-win.zip">
-    <img src="https://img.shields.io/badge/Download-Portable%20(.zip)%20--%20v1.4.2-0969da?style=for-the-badge&logo=zip" alt="Download Portable" />
+  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.3/Logpile-1.4.3-win.zip">
+    <img src="https://img.shields.io/badge/Download-Portable%20(.zip)%20--%20v1.4.3-0969da?style=for-the-badge&logo=zip" alt="Download Portable" />
   </a>
 </p>
 
@@ -52,7 +52,7 @@ Logpile is built for gamers who want the best offline PC game launcher, library 
 <details>
 <summary><strong>View comparison table as text</strong></summary>
 
-| Feature | Logpile v1.4.2 | Steam | Playnite | GOG Galaxy | LaunchBox |
+| Feature | Logpile v1.4.3 | Steam | Playnite | GOG Galaxy | LaunchBox |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Local Game Detection** | **Zero logins:** Scans drives & folders directly | Store account login required | Account logins required for library sync | GOG account login required | Account logins or store tokens required |
 | **PC Store & Launcher Coverage** | **22+ Stores & Custom Folders:** Steam, Epic, GOG, Xbox, EA, Ubisoft, Amazon, Itch.io, Battle.net, Riot, Rockstar, CDPR, Humble, HoYoPlay, Legacy, Wargaming & more | Steam only | Via store plugins | Via community integrations | Via store imports |

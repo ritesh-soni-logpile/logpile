@@ -13,6 +13,9 @@ import { Stella2600View } from './emulators/Stella2600View'
 import { A7800View } from './emulators/A7800View'
 import { HandyLynxView } from './emulators/HandyLynxView'
 import { AltirraView } from './emulators/AltirraView'
+import { DuckStationPs1View } from './emulators/DuckStationPs1View'
+import { Lime3dsView } from './emulators/Lime3dsView'
+import { CemuWiiUView } from './emulators/CemuWiiUView'
 
 export function EmulatorHubView({
   games = [],
@@ -340,6 +343,66 @@ export function EmulatorHubView({
     )
   }
 
+  if (activeEmulatorId === 'duckstation') {
+    return (
+      <DuckStationPs1View
+        games={activeGames}
+        selectedIndex={selectedGameIndex}
+        onSelectIndex={setSelectedGameIndex}
+        onLaunch={onLaunchGame}
+        onBackupSaves={onBackupSaves}
+        onOpenGuide={onOpenGuide}
+        onOpenDossier={onOpenDossier}
+        onRefetchArtwork={onRefetchArtwork}
+        onOpenSettings={onOpenEmulatorSettings}
+        onBackToHub={() => setActiveEmulatorId(null)}
+        backupBusyId={backupBusyId}
+        filterQuery={filterQuery}
+        onFilterChange={setFilterQuery}
+      />
+    )
+  }
+
+  if (activeEmulatorId === 'lime3ds') {
+    return (
+      <Lime3dsView
+        games={activeGames}
+        selectedIndex={selectedGameIndex}
+        onSelectIndex={setSelectedGameIndex}
+        onLaunch={onLaunchGame}
+        onBackupSaves={onBackupSaves}
+        onOpenGuide={onOpenGuide}
+        onOpenDossier={onOpenDossier}
+        onRefetchArtwork={onRefetchArtwork}
+        onOpenSettings={onOpenEmulatorSettings}
+        onBackToHub={() => setActiveEmulatorId(null)}
+        backupBusyId={backupBusyId}
+        filterQuery={filterQuery}
+        onFilterChange={setFilterQuery}
+      />
+    )
+  }
+
+  if (activeEmulatorId === 'cemu') {
+    return (
+      <CemuWiiUView
+        games={activeGames}
+        selectedIndex={selectedGameIndex}
+        onSelectIndex={setSelectedGameIndex}
+        onLaunch={onLaunchGame}
+        onBackupSaves={onBackupSaves}
+        onOpenGuide={onOpenGuide}
+        onOpenDossier={onOpenDossier}
+        onRefetchArtwork={onRefetchArtwork}
+        onOpenSettings={onOpenEmulatorSettings}
+        onBackToHub={() => setActiveEmulatorId(null)}
+        backupBusyId={backupBusyId}
+        filterQuery={filterQuery}
+        onFilterChange={setFilterQuery}
+      />
+    )
+  }
+
   const totalRoms = games.length
 
   return (
@@ -347,7 +410,7 @@ export function EmulatorHubView({
       <div className="emu-hub-inner">
         <header className="emu-hub-header">
           <div>
-            <span className="emu-hub-eyebrow">CONSOLE SHELF · V1.4.2</span>
+            <span className="emu-hub-eyebrow">CONSOLE SHELF · V1.4.3</span>
             <h1 className="emu-hub-title">Select an Emulator</h1>
             <p className="emu-hub-subtitle">
               Each console launches in its own authentic system interface, isolated from your PC library.

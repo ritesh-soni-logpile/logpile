@@ -20,7 +20,7 @@ function isDrivePresentSync(drive) {
   }
 }
 
-const ROM_EXT_REGEX = /\.(iso|chd|gz|cso|bin|rvz|gcz|wbfs|ciso|wad|dol|pbp|elf|prx|m3u|gba|gbc|gb|nds|dsi|nes|fds|sfc|smc|pce|z64|n64|v64|a26|a78|lnx|atr|xex|a52|car|zip)$/i
+const ROM_EXT_REGEX = /\.(iso|chd|gz|cso|bin|rvz|gcz|wbfs|ciso|wad|dol|pbp|elf|prx|m3u|gba|gbc|gb|nds|dsi|nes|fds|sfc|smc|pce|z64|n64|v64|a26|a78|lnx|atr|xex|a52|car|cue|3ds|cci|cia|cxi|wua|wux|wud|rpx|zip)$/i
 const GENERIC_ROM_FILENAMES = new Set(['eboot.pbp', 'boot.dol'])
 const GENERIC_CONSOLE_FOLDERS = new Set([
   'roms', 'rom', 'games', 'ps2', 'playstation 2', 'playstation2', 'pcsx2',
@@ -32,6 +32,9 @@ const GENERIC_CONSOLE_FOLDERS = new Set([
   'n64', 'nintendo 64', 'rmg', 'atari 2600', '2600', 'atari2600', 'stella',
   'atari 7800', '7800', 'atari7800', 'a7800', 'lynx', 'atari lynx', 'handy',
   'atari 800', 'atari 5200', '5200', '800', 'atari8bit', 'altirra',
+  'ps1', 'psx', 'playstation', 'playstation 1', 'duckstation',
+  '3ds', 'nintendo 3ds', 'lime3ds', 'lime 3ds',
+  'wii u', 'wiiu', 'cemu',
 ])
 
 /**

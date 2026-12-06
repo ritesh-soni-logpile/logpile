@@ -4,6 +4,18 @@ All notable changes to [Logpile](https://github.com/ritesh-soni-logpile/logpile)
 
 ---
 
+## [v1.4.3] — 2026-12-06
+
+### Major Console Emulators (DuckStation, Lime 3DS, Cemu)
+- **3 New Emulators with Console-Native UIs:**
+  - **DuckStation** (PlayStation 1) — Classic 1994 PlayStation grey deck with multi-disc `.m3u` and memory card backups (`.chd`, `.cue`, `.pbp`, `.m3u`, `.iso`, `.bin`).
+  - **Lime 3DS** (Nintendo 3DS) — Crisp ice-blue 3DS Home Menu with SDMC save backups (`.3ds`, `.cci`, `.cia`, `.cxi`).
+  - **Cemu** (Wii U) — Glossy Wii U GamePad deck with `mlc01` save path mapping (`.wua`, `.wux`, `.wud`, `.rpx`).
+- **ROM Extension & Subfolder Support:** Added `.cue`, `.3ds`, `.cci`, `.cia`, `.cxi`, `.wua`, `.wux`, `.wud`, and `.rpx` to `cleanRomTitle` and auto-mapped `\PS1`, `\3DS`, and `\Wii U` subfolders.
+- **Note on Emulator Mode:** Tested with mocked ROMs and automated unit tests (`tests/emulators.test.cjs`), not full commercial game backups. If you hit any issues with your own ROMs or setups, open an issue on GitHub.
+
+---
+
 ## [v1.4.2] — 2026-12-06
 
 ### N64 & Atari Classic Emulators (RMG, Stella, a7800, Handy, Altirra)
