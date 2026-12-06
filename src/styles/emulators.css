@@ -1707,3 +1707,1322 @@
 .app-shell.emu-chrome-ppsspp .statusbar-item svg {
   color: #e6ebf2 !important;
 }
+
+/* ==========================================================================
+   6. mGBA (GB / GBC / GBA) — Handheld GBA SP Dark-Slate Bezel UI + Chrome
+   ========================================================================== */
+.emu-gba-bezel {
+  background: #141820;
+}
+
+.emu-gba-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(18, 22, 30, 0.86) 0%, rgba(18, 22, 30, 0.72) 55%, rgba(14, 18, 24, 0.92) 100%);
+}
+
+.emu-gba-shell {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 20px 30px;
+  gap: 16px;
+}
+
+.emu-gba-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.emu-gba-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.emu-gba-tag {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #93b065;
+}
+
+.emu-gba-heading {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #f0f4fa;
+}
+
+.emu-gba-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.emu-gba-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(34, 40, 52, 0.88);
+  border: 1px solid rgba(147, 176, 101, 0.28);
+  color: #e4ebf2;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.emu-gba-btn:hover:not(:disabled) {
+  border-color: #93b065;
+  background: rgba(44, 52, 68, 0.95);
+}
+
+.emu-gba-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.emu-gba-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 8px;
+  background: #789843;
+  border: 1px solid #a0c462;
+  color: #0e1309;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.emu-gba-primary-btn:hover:not(:disabled) {
+  background: #8bae50;
+}
+
+.emu-gba-primary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.emu-gba-frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: rgba(24, 29, 39, 0.84);
+  border: 4px solid #2d3544;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 36px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.emu-gba-lens-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 18px;
+  background: #101319;
+  border-bottom: 2px solid #2a313f;
+}
+
+.emu-gba-led {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #84cc16;
+  box-shadow: 0 0 8px rgba(132, 204, 22, 0.7);
+}
+
+.emu-gba-lens-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: #9aa4b5;
+}
+
+.emu-gba-speaker {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: #5c6576;
+}
+
+.emu-gba-empty {
+  margin: auto;
+  max-width: 460px;
+  text-align: center;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: #d6dee8;
+}
+
+.emu-gba-empty p {
+  font-size: 13px;
+  color: #96a2b5;
+}
+
+.emu-gba-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 24px;
+  padding: 20px;
+}
+
+.emu-gba-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.emu-gba-cart-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(18, 22, 30, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #c5ceda;
+  text-align: left;
+  cursor: pointer;
+}
+
+.emu-gba-cart-item.is-selected {
+  background: rgba(120, 152, 67, 0.18);
+  border-color: #93b065;
+  color: #ffffff;
+}
+
+.emu-gba-cart-notch {
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #272e3d;
+  font-size: 10px;
+  font-weight: 700;
+  color: #b8d38a;
+  flex-shrink: 0;
+}
+
+.emu-gba-cart-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.emu-gba-cart-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.emu-gba-cart-meta {
+  font-size: 11px;
+  color: #8793a6;
+}
+
+.emu-gba-stage {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding: 12px 10px;
+}
+
+.emu-gba-cover-card {
+  width: 192px;
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #10141c;
+  border: 2px solid #394254;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.emu-gba-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.emu-gba-cover-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #93b065;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.emu-gba-detail {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.emu-gba-pak-badge {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: rgba(147, 176, 101, 0.16);
+  border: 1px solid rgba(147, 176, 101, 0.36);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #c2de95;
+}
+
+.emu-gba-game-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: #f4f7fb;
+}
+
+.emu-gba-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 13px;
+  color: #b0bccd;
+}
+
+.emu-gba-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.emu-gba-save-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #9aa7b9;
+  word-break: break-all;
+}
+
+.emu-gba-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-mgba .titlebar,
+.app-shell.emu-chrome-mgba .titlebar {
+  background: #131720 !important;
+  background-color: #131720 !important;
+  border-bottom: 1px solid #2b3342 !important;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-mgba .statusbar,
+.app-shell.emu-chrome-mgba .statusbar {
+  background: #131720 !important;
+  border-top: 1px solid #2b3342 !important;
+}
+
+/* ==========================================================================
+   7. melonDS (Nintendo DS / DSi) — Dual-Panel Ceramic / Charcoal UI + Chrome
+   ========================================================================== */
+.emu-ds-dual {
+  background: #1b1e25;
+}
+
+.emu-ds-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(24, 27, 34, 0.82) 0%, rgba(24, 27, 34, 0.72) 55%, rgba(20, 22, 28, 0.92) 100%);
+}
+
+.emu-ds-shell {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 16px 28px;
+  gap: 10px;
+}
+
+.emu-ds-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.emu-ds-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.emu-ds-tag {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #82b1e3;
+}
+
+.emu-ds-heading {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #f3f6fa;
+}
+
+.emu-ds-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.emu-ds-search {
+  width: 210px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: #12151b;
+  border: 1px solid #3a4150;
+  color: #f0f4fa;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.emu-ds-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border-radius: 8px;
+  background: #2b313d;
+  border: 1px solid #495264;
+  color: #eef2f8;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.emu-ds-btn:hover:not(:disabled) {
+  border-color: #6b9fd6;
+}
+
+.emu-ds-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.emu-ds-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 8px;
+  background: #4880be;
+  border: 1px solid #76aae3;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.emu-ds-primary-btn:hover:not(:disabled) {
+  background: #558fcc;
+}
+
+.emu-ds-primary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.emu-ds-top-screen {
+  flex: 0.95;
+  min-height: 0;
+  border-radius: 12px;
+  background: rgba(18, 21, 28, 0.84);
+  border: 3px solid #d2d8e2;
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+}
+
+.emu-ds-top-content {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.emu-ds-cover-box {
+  width: 138px;
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #11141a;
+  border: 2px solid #495264;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.emu-ds-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.emu-ds-cover-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: #82b1e3;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.emu-ds-top-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.emu-ds-card-pill {
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: rgba(72, 128, 190, 0.22);
+  border: 1px solid rgba(118, 170, 227, 0.4);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #b7d6f5;
+}
+
+.emu-ds-game-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  color: #f6f8fb;
+}
+
+.emu-ds-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 12.5px;
+  color: #b3bece;
+}
+
+.emu-ds-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.emu-ds-save-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #97a4b7;
+  word-break: break-all;
+}
+
+.emu-ds-top-empty {
+  margin: auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #d6dde8;
+}
+
+.emu-ds-top-empty p {
+  font-size: 12.5px;
+  color: #99a5b8;
+}
+
+.emu-ds-hinge {
+  height: 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #323743 0%, #20232b 100%);
+  border: 1px solid #4b5262;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.emu-ds-hinge-mic {
+  width: 28px;
+  height: 4px;
+  border-radius: 999px;
+  background: #14171c;
+}
+
+.emu-ds-bottom-screen {
+  flex: 1.05;
+  min-height: 0;
+  border-radius: 12px;
+  background: rgba(235, 239, 246, 0.94);
+  border: 3px solid #9aa4b5;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  color: #18202c;
+}
+
+.emu-ds-touch-empty {
+  margin: auto;
+}
+
+.emu-ds-card-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  align-content: start;
+  gap: 10px;
+}
+
+.emu-ds-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 2px solid #c2cad6;
+  color: #1a2230;
+  text-align: left;
+  cursor: pointer;
+}
+
+.emu-ds-tile.is-selected {
+  border-color: #3f7ec2;
+  box-shadow: 0 0 0 2px rgba(63, 126, 194, 0.25);
+}
+
+.emu-ds-tile-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #e5eaf1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.emu-ds-tile-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.emu-ds-tile-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.emu-ds-tile-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.emu-ds-tile-meta {
+  font-size: 10.5px;
+  color: #5b687c;
+}
+
+.emu-ds-touch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #c7d0dd;
+}
+
+.emu-ds-touch-bar .emu-ds-btn {
+  background: #ffffff;
+  border-color: #b4bece;
+  color: #1a2230;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-melonds .titlebar,
+.app-shell.emu-chrome-melonds .titlebar {
+  background: #1b1e25 !important;
+  background-color: #1b1e25 !important;
+  border-bottom: 1px solid #353b48 !important;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-melonds .statusbar,
+.app-shell.emu-chrome-melonds .statusbar {
+  background: #1b1e25 !important;
+  border-top: 1px solid #353b48 !important;
+}
+
+/* ==========================================================================
+   8. Mesen (NES / Famicom / PCE) — Classic Dark-Grey & Crimson UI + Chrome
+   ========================================================================== */
+.emu-nes-crimson {
+  background: #17181c;
+}
+
+.emu-nes-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(22, 23, 27, 0.86) 0%, rgba(22, 23, 27, 0.72) 55%, rgba(16, 17, 20, 0.94) 100%);
+}
+
+.emu-nes-stripe {
+  position: relative;
+  z-index: 2;
+  height: 4px;
+  width: 100%;
+  background: #c92a2a;
+}
+
+.emu-nes-shell {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 20px 30px;
+  gap: 18px;
+}
+
+.emu-nes-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.emu-nes-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.emu-nes-tag {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #e05a5a;
+}
+
+.emu-nes-heading {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #f3f4f6;
+}
+
+.emu-nes-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.emu-nes-search {
+  width: 210px;
+  padding: 7px 12px;
+  border-radius: 6px;
+  background: #101114;
+  border: 1px solid #3e414a;
+  color: #f3f4f6;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.emu-nes-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: #25272d;
+  border: 1px solid #484c57;
+  color: #eceef2;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.emu-nes-btn:hover:not(:disabled) {
+  border-color: #d64545;
+}
+
+.emu-nes-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.emu-nes-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 6px;
+  background: #c92a2a;
+  border: 1px solid #e85959;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.emu-nes-primary-btn:hover:not(:disabled) {
+  background: #db3434;
+}
+
+.emu-nes-primary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.emu-nes-empty {
+  margin: auto;
+  max-width: 470px;
+  text-align: center;
+  padding: 30px;
+  border-radius: 10px;
+  background: rgba(24, 25, 30, 0.88);
+  border: 2px solid #3c3f48;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.emu-nes-empty p {
+  font-size: 13px;
+  color: #a3a8b4;
+}
+
+.emu-nes-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 330px 1fr;
+  gap: 28px;
+  align-items: center;
+}
+
+.emu-nes-rail {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.emu-nes-cart {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 6px;
+  background: rgba(34, 36, 42, 0.85);
+  border: 1px solid #3c3f49;
+  color: #c8ccd6;
+  text-align: left;
+  cursor: pointer;
+}
+
+.emu-nes-cart.is-selected {
+  background: rgba(201, 42, 42, 0.18);
+  border-color: #e04848;
+  color: #ffffff;
+}
+
+.emu-nes-cart-grip {
+  width: 6px;
+  height: 26px;
+  border-radius: 2px;
+  background: #c92a2a;
+  flex-shrink: 0;
+}
+
+.emu-nes-cart-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.emu-nes-cart-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.emu-nes-cart-meta {
+  font-size: 11px;
+  color: #8f95a3;
+}
+
+.emu-nes-stage {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.emu-nes-cover-card {
+  width: 196px;
+  aspect-ratio: 3 / 4;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #23252c;
+  border: 3px solid #9fa4b0;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.emu-nes-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.emu-nes-cover-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #e05a5a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.emu-nes-detail {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.emu-nes-badge {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: rgba(201, 42, 42, 0.22);
+  border: 1px solid rgba(224, 90, 90, 0.45);
+  font-size: 11px;
+  font-weight: 700;
+  color: #f3a6a6;
+}
+
+.emu-nes-game-title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  color: #f7f8fa;
+}
+
+.emu-nes-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 13px;
+  color: #c2c6d1;
+}
+
+.emu-nes-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.emu-nes-save-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #a0a6b3;
+  word-break: break-all;
+}
+
+.emu-nes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-mesen .titlebar,
+.app-shell.emu-chrome-mesen .titlebar {
+  background: #17181c !important;
+  background-color: #17181c !important;
+  border-bottom: 1px solid #353842 !important;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-mesen .statusbar,
+.app-shell.emu-chrome-mesen .statusbar {
+  background: #17181c !important;
+  border-top: 1px solid #353842 !important;
+}
+
+/* ==========================================================================
+   9. bsnes (SNES / Super Famicom) — Matte-Grey & Lavender Deck UI + Chrome
+   ========================================================================== */
+.emu-snes-deck {
+  background: #212029;
+}
+
+.emu-snes-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(30, 29, 38, 0.84) 0%, rgba(30, 29, 38, 0.72) 55%, rgba(22, 21, 28, 0.94) 100%);
+}
+
+.emu-snes-shell {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 20px 30px;
+  gap: 18px;
+}
+
+.emu-snes-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.emu-snes-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.emu-snes-tag {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #b5a9dc;
+}
+
+.emu-snes-heading {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #f3f2f8;
+}
+
+.emu-snes-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.emu-snes-search {
+  width: 210px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: #15141b;
+  border: 1px solid #4d4a60;
+  color: #f3f2f8;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.emu-snes-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #302e3d;
+  border: 1px solid #5c5773;
+  color: #eceaf5;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.emu-snes-btn:hover:not(:disabled) {
+  border-color: #a99bd4;
+}
+
+.emu-snes-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.emu-snes-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: #67559e;
+  border: 1px solid #9d8ed1;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.emu-snes-primary-btn:hover:not(:disabled) {
+  background: #7764b0;
+}
+
+.emu-snes-primary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.emu-snes-empty {
+  margin: auto;
+  max-width: 470px;
+  text-align: center;
+  padding: 30px;
+  border-radius: 14px;
+  background: rgba(34, 33, 44, 0.88);
+  border: 2px solid #55516a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.emu-snes-empty p {
+  font-size: 13px;
+  color: #b4b0c7;
+}
+
+.emu-snes-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 330px 1fr;
+  gap: 28px;
+  align-items: center;
+}
+
+.emu-snes-rail {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.emu-snes-cart {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: rgba(44, 42, 56, 0.85);
+  border: 1px solid #514d66;
+  color: #d4d1e2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.emu-snes-cart.is-selected {
+  background: rgba(103, 85, 158, 0.28);
+  border-color: #a99bd4;
+  color: #ffffff;
+}
+
+.emu-snes-cart-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #383549;
+  font-size: 10px;
+  font-weight: 700;
+  color: #cbc0eb;
+  flex-shrink: 0;
+}
+
+.emu-snes-cart-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.emu-snes-cart-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.emu-snes-cart-meta {
+  font-size: 11px;
+  color: #9e9ab5;
+}
+
+.emu-snes-stage {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.emu-snes-cover-card {
+  width: 210px;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #2b2a36;
+  border: 3px solid #9d99b3;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.emu-snes-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.emu-snes-cover-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #b5a9dc;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.emu-snes-detail {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.emu-snes-badge {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(103, 85, 158, 0.28);
+  border: 1px solid rgba(169, 155, 212, 0.45);
+  font-size: 11px;
+  font-weight: 700;
+  color: #d9d0f2;
+}
+
+.emu-snes-game-title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  color: #f7f6fb;
+}
+
+.emu-snes-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 13px;
+  color: #c8c5d9;
+}
+
+.emu-snes-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.emu-snes-save-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #aca8c2;
+  word-break: break-all;
+}
+
+.emu-snes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-bsnes .titlebar,
+.app-shell.emu-chrome-bsnes .titlebar {
+  background: #212029 !important;
+  background-color: #212029 !important;
+  border-bottom: 1px solid #48455c !important;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-bsnes .statusbar,
+.app-shell.emu-chrome-bsnes .statusbar {
+  background: #212029 !important;
+  border-top: 1px solid #48455c !important;
+}
+
+@media (max-width: 900px) {
+  .emu-gba-body,
+  .emu-nes-body,
+  .emu-snes-body {
+    grid-template-columns: 1fr;
+  }
+  .emu-gba-stage,
+  .emu-nes-stage,
+  .emu-snes-stage,
+  .emu-ds-top-content {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

@@ -20,11 +20,15 @@ function isDrivePresentSync(drive) {
   }
 }
 
-const ROM_EXT_REGEX = /\.(iso|chd|gz|cso|bin|rvz|gcz|wbfs|ciso|wad|dol|pbp|elf|prx|m3u)$/i
+const ROM_EXT_REGEX = /\.(iso|chd|gz|cso|bin|rvz|gcz|wbfs|ciso|wad|dol|pbp|elf|prx|m3u|gba|gbc|gb|nds|dsi|nes|fds|sfc|smc|pce|zip)$/i
 const GENERIC_ROM_FILENAMES = new Set(['eboot.pbp', 'boot.dol'])
 const GENERIC_CONSOLE_FOLDERS = new Set([
   'roms', 'rom', 'games', 'ps2', 'playstation 2', 'playstation2', 'pcsx2',
   'psp', 'playstation portable', 'ppsspp', 'wii', 'gamecube', 'gc', 'ngc', 'dolphin',
+  'gba', 'game boy advance', 'gameboy advance', 'gbc', 'game boy color', 'gb', 'game boy', 'mgba',
+  'nds', 'ds', 'dsi', 'nintendo ds', 'melonds',
+  'nes', 'famicom', 'fds', 'pce', 'pc engine', 'turbografx', 'turbografx-16', 'mesen',
+  'snes', 'super nintendo', 'sfc', 'super famicom', 'bsnes',
 ])
 
 /**
@@ -211,11 +215,18 @@ function scanEmulatorRoms(emulatorConfig, onProgress = null) {
         continue
       }
 
-      // If the ROM sits inside a console-specific subfolder (e.g. \PS2\, \PSP\, \Wii\),
-      // only claim it for the matching emulator so parent ROM folder scans never cross-assign.
+      // If the ROM sits inside a console-specific subfolder (e.g. \PS2\, \PSP\, \Wii\, \GBA\, \NDS\, \NES\, \SNES\),
+      // only claim it for the matching emulator when scanning a broader parent folder.
+      // (If the user explicitly mapped that exact subfolder to this emulator, allow it.)
       const pathHintEmuId = detectConsoleHintFromPath(filePath)
       if (pathHintEmuId && pathHintEmuId !== emuDef.id) {
-        continue
+        const explicitlyMappedSubfolder = romFolders.some((rf) => {
+          const resolvedRf = resolvePortablePath(rf)
+          return resolvedRf && detectConsoleHintFromPath(path.join(resolvedRf, 'dummy.rom')) === pathHintEmuId
+        })
+        if (!explicitlyMappedSubfolder) {
+          continue
+        }
       }
 
       const canonicalTitle = cleanRomTitle(filePath) || path.basename(filePath, ext)

@@ -32,11 +32,57 @@ export const EMULATOR_CONSOLES = [
     extensions: ['.iso', '.cso', '.chd', '.pbp', '.prx', '.m3u'],
     description: 'XrossMediaBar horizontal categories, vertical game rail, and SAVEDATA backups.',
   },
+  {
+    id: 'mgba',
+    name: 'mGBA',
+    consoleName: 'Game Boy / GBC / GBA',
+    shortConsole: 'GB / GBC / GBA',
+    uiTheme: 'gba-bezel',
+    uiLabel: 'GBA Handheld Bezel',
+    releaseYear: '1989 / 2001',
+    extensions: ['.gba', '.gbc', '.gb', '.zip'],
+    description: 'Handheld GBA SP dark-slate bezel, cartridge slot list, and .sav backups.',
+  },
+  {
+    id: 'melonds',
+    name: 'melonDS',
+    consoleName: 'Nintendo DS / DSi',
+    shortConsole: 'NDS / DSi',
+    uiTheme: 'ds-dual',
+    uiLabel: 'DS Dual-Screen UI',
+    releaseYear: '2004',
+    extensions: ['.nds', '.dsi', '.zip'],
+    description: 'Dual-panel ceramic & charcoal DS screens with touch-grid cartridge selection.',
+  },
+  {
+    id: 'mesen',
+    name: 'Mesen',
+    consoleName: 'NES / SNES / GB / PC Engine',
+    shortConsole: 'NES / PCE',
+    uiTheme: 'nes-crimson',
+    uiLabel: 'NES Crimson Deck',
+    releaseYear: '1985',
+    extensions: ['.nes', '.fds', '.sfc', '.smc', '.gb', '.gbc', '.pce', '.zip'],
+    description: 'Classic dark-grey & crimson cartridge deck with SRAM save backups.',
+  },
+  {
+    id: 'bsnes',
+    name: 'bsnes',
+    consoleName: 'SNES / Super Famicom',
+    shortConsole: 'SNES',
+    uiTheme: 'snes-deck',
+    uiLabel: 'SNES Matte Deck',
+    releaseYear: '1990',
+    extensions: ['.sfc', '.smc', '.zip'],
+    description: 'Classic SNES matte-grey & lavender cartridge deck with .srm backups.',
+  },
 ]
 
 export const EMULATOR_CONSOLE_BY_ID = Object.fromEntries(
   EMULATOR_CONSOLES.map((c) => [c.id, c])
 )
+
+const KNOWN_EMULATOR_IDS = new Set(EMULATOR_CONSOLES.map((c) => c.id))
 
 export function getEmulatorIdForGame(game) {
   if (!game) return null
@@ -47,7 +93,7 @@ export function getEmulatorIdForGame(game) {
       return idSource.slice('emulator:'.length)
     }
     const storeName = String(src?.sourceName || src?.source_name || '').toLowerCase()
-    if (storeName === 'pcsx2' || storeName === 'dolphin' || storeName === 'ppsspp') {
+    if (KNOWN_EMULATOR_IDS.has(storeName)) {
       return storeName
     }
   }

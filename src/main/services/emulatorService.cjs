@@ -4,7 +4,9 @@ const os = require('node:os')
 const { toPortablePath, resolvePortablePath } = require('../../../electron/pathUtils.cjs')
 
 /**
- * v1.4.0 Emulator Registry: PCSX2 (PS2), Dolphin (Wii & GameCube), PPSSPP (PSP).
+ * Emulator Registry:
+ * v1.4.0: PCSX2 (PS2), Dolphin (Wii & GameCube), PPSSPP (PSP)
+ * v1.4.1: mGBA (GB/GBC/GBA), melonDS (DS/DSi), Mesen (NES/SNES/GB/PCE), bsnes (SNES)
  */
 const EMULATOR_REGISTRY = [
   {
@@ -53,6 +55,70 @@ const EMULATOR_REGISTRY = [
     extensions: ['.iso', '.cso', '.chd', '.pbp', '.prx', '.m3u'],
     saveSubpaths: ['memstick/PSP/SAVEDATA', 'PSP/SAVEDATA'],
     documentsFallback: ['PPSSPP/PSP/SAVEDATA'],
+    defaultLaunchFlags: ['--fullscreen'],
+  },
+  {
+    id: 'mgba',
+    name: 'mGBA',
+    shortName: 'mGBA',
+    consoleId: 'gba',
+    consoleName: 'Game Boy / GBC / GBA',
+    consoleShort: 'GB / GBC / GBA',
+    uiTheme: 'gba-bezel',
+    folderHints: ['mgba'],
+    romSubfolderHints: ['gba', 'game boy advance', 'gameboy advance', 'gbc', 'game boy color', 'gb', 'game boy', 'mgba'],
+    exeNames: ['mgba.exe', 'mgba-sdl.exe'],
+    extensions: ['.gba', '.gbc', '.gb', '.zip'],
+    saveSubpaths: ['saves', 'Save'],
+    documentsFallback: ['mGBA/saves'],
+    defaultLaunchFlags: ['-f'],
+  },
+  {
+    id: 'melonds',
+    name: 'melonDS',
+    shortName: 'melonDS',
+    consoleId: 'nds',
+    consoleName: 'Nintendo DS / DSi',
+    consoleShort: 'NDS / DSi',
+    uiTheme: 'ds-dual',
+    folderHints: ['melonds'],
+    romSubfolderHints: ['nds', 'ds', 'dsi', 'nintendo ds', 'melonds'],
+    exeNames: ['melonds.exe'],
+    extensions: ['.nds', '.dsi', '.zip'],
+    saveSubpaths: ['saves', 'Save'],
+    documentsFallback: ['melonDS/saves'],
+    defaultLaunchFlags: ['-f'],
+  },
+  {
+    id: 'mesen',
+    name: 'Mesen',
+    shortName: 'Mesen',
+    consoleId: 'nes-pce',
+    consoleName: 'NES / SNES / GB / PC Engine',
+    consoleShort: 'NES / PCE',
+    uiTheme: 'nes-crimson',
+    folderHints: ['mesen'],
+    romSubfolderHints: ['nes', 'famicom', 'fds', 'pce', 'pc engine', 'turbografx', 'turbografx-16', 'mesen'],
+    exeNames: ['mesen.exe'],
+    extensions: ['.nes', '.fds', '.sfc', '.smc', '.gb', '.gbc', '.pce', '.zip'],
+    saveSubpaths: ['Saves', 'saves'],
+    documentsFallback: ['Mesen/Saves'],
+    defaultLaunchFlags: ['--fullscreen'],
+  },
+  {
+    id: 'bsnes',
+    name: 'bsnes',
+    shortName: 'bsnes',
+    consoleId: 'snes',
+    consoleName: 'SNES / Super Famicom',
+    consoleShort: 'SNES',
+    uiTheme: 'snes-deck',
+    folderHints: ['bsnes'],
+    romSubfolderHints: ['snes', 'super nintendo', 'sfc', 'super famicom', 'bsnes'],
+    exeNames: ['bsnes.exe'],
+    extensions: ['.sfc', '.smc', '.zip'],
+    saveSubpaths: ['Saves', 'saves'],
+    documentsFallback: ['bsnes/Saves'],
     defaultLaunchFlags: ['--fullscreen'],
   },
 ]

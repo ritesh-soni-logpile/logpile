@@ -4,6 +4,19 @@ All notable changes to [Logpile](https://github.com/ritesh-soni-logpile/logpile)
 
 ---
 
+## [v1.4.1] — 2026-12-06
+
+### Classic Nintendo & Handheld Emulators (mGBA, melonDS, Mesen, bsnes)
+- **4 New Emulators with Console-Native UIs:**
+  - **mGBA** (Game Boy / Game Boy Color / Game Boy Advance) — GBA SP dark-slate bezel UI with cartridge slot list and `.sav` backups.
+  - **melonDS** (Nintendo DS / DSi) — Dual-panel ceramic/charcoal DS screens with touch-grid cartridge selection.
+  - **Mesen** (NES / SNES / GB / PC Engine) — Classic dark-grey and crimson cartridge deck with SRAM save backups.
+  - **bsnes** (SNES / Super Famicom) — Matte-grey and lavender cartridge deck with `.srm` save backups.
+- **Better Auto-Detection & ROM Routing:** Automatically finds nested executables (`mGBA-0.10.5-win32\mGBA.exe`, `bsnes-nightly\bsnes.exe`), routes ROM subfolders (`\GBA`, `\GB`, `\GBC`, `\NDS`, `\DS`, `\NES`, `\SNES`, `\PCE`), and applies full-window console chrome + 16:9 hero backdrops.
+- **Note on Emulator Mode:** Tested with free homebrew ROMs and automated unit tests (`tests/emulators.test.cjs`), not full commercial game backups. If you hit any issues with your own ROMs, save folders, or custom setups, open an issue on GitHub.
+
+---
+
 ## [v1.4.0] — 2026-12-06
 
 ### Emulator Mode (PCSX2, Dolphin, and PPSSPP)

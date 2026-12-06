@@ -4,6 +4,10 @@ import { EMULATOR_CONSOLES, getEmulatorIdForGame } from '../utils/emulatorMeta'
 import { Pcsx2MonolithView } from './emulators/Pcsx2MonolithView'
 import { DolphinWiiGridView } from './emulators/DolphinWiiGridView'
 import { PpssppXmbView } from './emulators/PpssppXmbView'
+import { MgbaGbaView } from './emulators/MgbaGbaView'
+import { MelonDsView } from './emulators/MelonDsView'
+import { MesenNesView } from './emulators/MesenNesView'
+import { BsnesSnesView } from './emulators/BsnesSnesView'
 
 export function EmulatorHubView({
   games = [],
@@ -31,7 +35,7 @@ export function EmulatorHubView({
   const [filterQuery, setFilterQuery] = useState('')
 
   const gamesByEmulator = useMemo(() => {
-    const grouped = { pcsx2: [], dolphin: [], ppsspp: [] }
+    const grouped = Object.fromEntries(EMULATOR_CONSOLES.map((c) => [c.id, []]))
     for (const game of games) {
       const emuId = getEmulatorIdForGame(game)
       if (emuId && grouped[emuId]) {
@@ -146,6 +150,90 @@ export function EmulatorHubView({
     )
   }
 
+  if (activeEmulatorId === 'mgba') {
+    return (
+      <MgbaGbaView
+        games={activeGames}
+        selectedIndex={selectedGameIndex}
+        onSelectIndex={setSelectedGameIndex}
+        onLaunch={onLaunchGame}
+        onBackupSaves={onBackupSaves}
+        onOpenGuide={onOpenGuide}
+        onOpenDossier={onOpenDossier}
+        onRefetchArtwork={onRefetchArtwork}
+        onOpenSettings={onOpenEmulatorSettings}
+        onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.mgba}
+        backupBusyId={backupBusyId}
+        filterQuery={filterQuery}
+        onFilterChange={setFilterQuery}
+      />
+    )
+  }
+
+  if (activeEmulatorId === 'melonds') {
+    return (
+      <MelonDsView
+        games={activeGames}
+        selectedIndex={selectedGameIndex}
+        onSelectIndex={setSelectedGameIndex}
+        onLaunch={onLaunchGame}
+        onBackupSaves={onBackupSaves}
+        onOpenGuide={onOpenGuide}
+        onOpenDossier={onOpenDossier}
+        onRefetchArtwork={onRefetchArtwork}
+        onOpenSettings={onOpenEmulatorSettings}
+        onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.melonds}
+        backupBusyId={backupBusyId}
+        filterQuery={filterQuery}
+        onFilterChange={setFilterQuery}
+      />
+    )
+  }
+
+  if (activeEmulatorId === 'mesen') {
+    return (
+      <MesenNesView
+        games={activeGames}
+        selectedIndex={selectedGameIndex}
+        onSelectIndex={setSelectedGameIndex}
+        onLaunch={onLaunchGame}
+        onBackupSaves={onBackupSaves}
+        onOpenGuide={onOpenGuide}
+        onOpenDossier={onOpenDossier}
+        onRefetchArtwork={onRefetchArtwork}
+        onOpenSettings={onOpenEmulatorSettings}
+        onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.mesen}
+        backupBusyId={backupBusyId}
+        filterQuery={filterQuery}
+        onFilterChange={setFilterQuery}
+      />
+    )
+  }
+
+  if (activeEmulatorId === 'bsnes') {
+    return (
+      <BsnesSnesView
+        games={activeGames}
+        selectedIndex={selectedGameIndex}
+        onSelectIndex={setSelectedGameIndex}
+        onLaunch={onLaunchGame}
+        onBackupSaves={onBackupSaves}
+        onOpenGuide={onOpenGuide}
+        onOpenDossier={onOpenDossier}
+        onRefetchArtwork={onRefetchArtwork}
+        onOpenSettings={onOpenEmulatorSettings}
+        onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.bsnes}
+        backupBusyId={backupBusyId}
+        filterQuery={filterQuery}
+        onFilterChange={setFilterQuery}
+      />
+    )
+  }
+
   const totalRoms = games.length
 
   return (
@@ -153,7 +241,7 @@ export function EmulatorHubView({
       <div className="emu-hub-inner">
         <header className="emu-hub-header">
           <div>
-            <span className="emu-hub-eyebrow">CONSOLE SHELF · V1.4.0</span>
+            <span className="emu-hub-eyebrow">CONSOLE SHELF · V1.4.1</span>
             <h1 className="emu-hub-title">Select an Emulator</h1>
             <p className="emu-hub-subtitle">
               Each console launches in its own authentic system interface, isolated from your PC library.

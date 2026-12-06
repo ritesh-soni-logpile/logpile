@@ -316,8 +316,132 @@ test('v1.4.0 Emulator Engine (PCSX2, Dolphin, PPSSPP)', async (t) => {
     }
   })
 
-  await t.test('registry exposes only the 3 v1.4.0 emulators (PCSX2, Dolphin, PPSSPP)', () => {
+  await t.test('registry exposes all 7 v1.4.0 + v1.4.1 emulators cleanly', () => {
     const defs = getEmulatorDefinitions()
-    assert.deepEqual(defs.map((d) => d.id), ['pcsx2', 'dolphin', 'ppsspp'])
+    assert.deepEqual(defs.map((d) => d.id), ['pcsx2', 'dolphin', 'ppsspp', 'mgba', 'melonds', 'mesen', 'bsnes'])
+  })
+
+  await t.test('v1.4.1 Classic Nintendo & Handheld batch: detects mGBA, melonDS, Mesen, bsnes, maps ROM subfolders, cleans titles, builds CLI flags, and links saves', async () => {
+    const tmp = makeTempDir('logpile-emu-v141-')
+    const userData = path.join(tmp, 'userData')
+    fs.mkdirSync(userData, { recursive: true })
+    let db = null
+
+    try {
+      db = createDatabase(path.join(userData, 'logpile.db'))
+
+      // Mock real folder structures matching K:\Emulators
+      const mgbaExe = path.join(tmp, 'mGBA-0.10.5-win32', 'mGBA-0.10.5-win32', 'mGBA.exe')
+      const mgbaSdl = path.join(tmp, 'mGBA-0.10.5-win32', 'mGBA-0.10.5-win32', 'mgba-sdl.exe')
+      const mgbaSaves = path.join(tmp, 'mGBA-0.10.5-win32', 'mGBA-0.10.5-win32', 'saves')
+      const melondsExe = path.join(tmp, 'melonDS-1.1-windows-x86_64', 'melonDS.exe')
+      const melondsSaves = path.join(tmp, 'melonDS-1.1-windows-x86_64', 'saves')
+      const mesenExe = path.join(tmp, 'Mesen_2.2.1_Windows', 'Mesen.exe')
+      const mesenSaves = path.join(tmp, 'Mesen_2.2.1_Windows', 'Saves')
+      const bsnesExe = path.join(tmp, 'bsnes-windows', 'bsnes-nightly', 'bsnes.exe')
+      const bsnesSaves = path.join(tmp, 'bsnes-windows', 'bsnes-nightly', 'Saves')
+
+      writeFile(mgbaExe)
+      writeFile(mgbaSdl)
+      writeFile(path.join(mgbaSaves, 'Metroid Fusion.sav'), 'gba-sram')
+      writeFile(melondsExe)
+      writeFile(path.join(melondsSaves, 'Mario Kart DS.sav'), 'nds-sav')
+      writeFile(mesenExe)
+      writeFile(path.join(mesenSaves, 'Super Mario Bros 3.sav'), 'nes-sav')
+      writeFile(bsnesExe)
+      writeFile(path.join(bsnesSaves, 'Chrono Trigger.srm'), 'snes-srm')
+
+      // Mock ROM subfolders (GBA, GB, GBC, NDS, DS, NES, SNES, PCE) including .zip ROMs
+      const romsRoot = path.join(tmp, 'ROMs')
+      writeFile(path.join(romsRoot, 'GBA', 'Metroid Fusion (USA).gba'), 'gba')
+      writeFile(path.join(romsRoot, 'GB', 'Tetris (World) (Rev 1).gb'), 'gb')
+      writeFile(path.join(romsRoot, 'GBC', 'Pokemon Crystal Version (USA).zip'), 'gbc-zip')
+      writeFile(path.join(romsRoot, 'NDS', 'Mario Kart DS (USA).nds'), 'nds')
+      writeFile(path.join(romsRoot, 'DS', 'Castlevania - Dawn of Sorrow (USA).zip'), 'ds-zip')
+      writeFile(path.join(romsRoot, 'NES', 'Super Mario Bros. 3 (USA).nes'), 'nes')
+      writeFile(path.join(romsRoot, 'PCE', 'Bonks Adventure (USA).pce'), 'pce')
+      writeFile(path.join(romsRoot, 'SNES', 'Chrono Trigger (USA).sfc'), 'sfc')
+
+      const { detected } = detectEmulatorsInRoot(tmp, { documentsDir: path.join(tmp, 'NoDocs') })
+
+      assert.equal(path.normalize(detected.mgba.exePath), path.normalize(mgbaExe))
+      assert.equal(path.normalize(detected.mgba.saveDir), path.normalize(mgbaSaves))
+      assert.equal(detected.mgba.romFolders.length, 3)
+
+      assert.equal(path.normalize(detected.melonds.exePath), path.normalize(melondsExe))
+      assert.equal(path.normalize(detected.melonds.saveDir), path.normalize(melondsSaves))
+      assert.equal(detected.melonds.romFolders.length, 2)
+
+      assert.equal(path.normalize(detected.mesen.exePath), path.normalize(mesenExe))
+      assert.equal(path.normalize(detected.mesen.saveDir), path.normalize(mesenSaves))
+      assert.equal(detected.mesen.romFolders.length, 2)
+
+      assert.equal(path.normalize(detected.bsnes.exePath), path.normalize(bsnesExe))
+      assert.equal(path.normalize(detected.bsnes.saveDir), path.normalize(bsnesSaves))
+      assert.equal(detected.bsnes.romFolders.length, 1)
+
+      // Title cleanup check
+      assert.equal(cleanRomTitle('Metroid Fusion (USA).gba'), 'Metroid Fusion')
+      assert.equal(cleanRomTitle('Mario Kart DS (USA).nds'), 'Mario Kart DS')
+      assert.equal(cleanRomTitle('Super Mario Bros. 3 (USA).nes'), 'Super Mario Bros. 3')
+      assert.equal(cleanRomTitle('Chrono Trigger (USA).sfc'), 'Chrono Trigger')
+      assert.equal(cleanRomTitle('Pokemon Crystal Version (USA).zip'), 'Pokemon Crystal Version')
+
+      // CLI fullscreen launch flags check
+      assert.equal(buildEmulatorLaunchArgs('mgba', 'K:\\ROMs\\GBA\\Metroid.gba'), '-f "K:\\ROMs\\GBA\\Metroid.gba"')
+      assert.equal(buildEmulatorLaunchArgs('melonds', 'K:\\ROMs\\NDS\\Mario.nds'), '-f "K:\\ROMs\\NDS\\Mario.nds"')
+      assert.equal(buildEmulatorLaunchArgs('mesen', 'K:\\ROMs\\NES\\SMB3.nes'), '--fullscreen "K:\\ROMs\\NES\\SMB3.nes"')
+      assert.equal(buildEmulatorLaunchArgs('bsnes', 'K:\\ROMs\\SNES\\CT.sfc'), '--fullscreen "K:\\ROMs\\SNES\\CT.sfc"')
+
+      // Scan from shared parent ROMs/ folder and ensure zero cross-assignment of .zip / shared extensions
+      const cfg = saveEmulatorConfig(db, {
+        rootDir: tmp,
+        emulators: {
+          mgba: { exePath: mgbaExe, romFolders: [romsRoot], saveDir: mgbaSaves, enabled: true },
+          melonds: { exePath: melondsExe, romFolders: [romsRoot], saveDir: melondsSaves, enabled: true },
+          mesen: { exePath: mesenExe, romFolders: [romsRoot], saveDir: mesenSaves, enabled: true },
+          bsnes: { exePath: bsnesExe, romFolders: [romsRoot], saveDir: bsnesSaves, enabled: true },
+        },
+      })
+
+      const syncRes = syncEmulatorLibrary(db, cfg, { userDataPath: userData })
+      assert.equal(syncRes.scanned, 8)
+      assert.equal(syncRes.created, 8)
+
+      const allGames = getGames(db)
+      const byEmu = { mgba: [], melonds: [], mesen: [], bsnes: [] }
+      for (const g of allGames) {
+        const emuId = g.sources[0].idSource.replace('emulator:', '')
+        if (byEmu[emuId]) byEmu[emuId].push(g.canonical_title)
+      }
+
+      assert.deepEqual(byEmu.mgba.sort(), ['Metroid Fusion', 'Pokemon Crystal Version', 'Tetris'])
+      assert.deepEqual(byEmu.melonds.sort(), ['Castlevania - Dawn of Sorrow', 'Mario Kart DS'])
+      assert.deepEqual(byEmu.mesen.sort(), ['Bonks Adventure', 'Super Mario Bros. 3'])
+      assert.deepEqual(byEmu.bsnes.sort(), ['Chrono Trigger'])
+
+      // Verify ZIP save backup works for bsnes .srm folder
+      const chrono = allGames.find((g) => g.canonical_title === 'Chrono Trigger')
+      assert.ok(chrono.save_dir_path)
+      const backupRes = await createSaveBackup(db, chrono.id, userData, { isManual: true })
+      assert.equal(backupRes.success, true)
+      const zip = new AdmZip(backupRes.archivePath)
+      assert.ok(zip.getEntries().some((e) => e.entryName.includes('Chrono Trigger.srm')))
+
+      // Verify live K:\Emulators detection if drive K: is mounted
+      if (fs.existsSync('K:\\Emulators')) {
+        const liveDet = detectEmulatorsInRoot('K:\\Emulators')
+        assert.ok(liveDet.detected.mgba?.exePath)
+        assert.ok(liveDet.detected.melonds?.exePath)
+        assert.ok(liveDet.detected.mesen?.exePath)
+        assert.ok(liveDet.detected.bsnes?.exePath)
+      }
+
+      db.close()
+      db = null
+    } finally {
+      try { db?.close?.() } catch {}
+      try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
+    }
   })
 })
