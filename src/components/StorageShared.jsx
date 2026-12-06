@@ -191,6 +191,18 @@ export function MoveGamesModal({
     return () => unsub?.()
   }, [isOpen])
 
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !moving) {
+        e.stopPropagation()
+        onClose?.()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isOpen, moving, onClose])
+
   if (!isOpen) return null
 
   const srcDriveObj = drives.find((d) => d.drive === sourceDrive)
@@ -245,18 +257,6 @@ export function MoveGamesModal({
       setMoving(false)
     }
   }
-
-  useEffect(() => {
-    if (!isOpen) return undefined
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape' && !moving) {
-        e.stopPropagation()
-        onClose?.()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isOpen, moving, onClose])
 
   return (
     <div
