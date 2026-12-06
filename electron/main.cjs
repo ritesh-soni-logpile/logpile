@@ -2543,6 +2543,51 @@ function registerIpc() {
     })
     return result.canceled ? null : result.filePaths[0]
   })
+
+  // Emulator Engine (v1.4.0: PCSX2, Dolphin, PPSSPP)
+  ipcMain.handle('emulators:getDefinitions', () => {
+    const { getEmulatorDefinitions } = require('../src/main/services/emulatorService.cjs')
+    return getEmulatorDefinitions()
+  })
+  ipcMain.handle('emulators:getConfig', () => {
+    const { getEmulatorConfig } = require('../src/main/services/emulatorService.cjs')
+    return getEmulatorConfig(db)
+  })
+  ipcMain.handle('emulators:saveConfig', (_event, config) => {
+    const { saveEmulatorConfig } = require('../src/main/services/emulatorService.cjs')
+    const { linkEmulatorSaveFolder } = require('../src/main/services/scanners/emulatorScanner.cjs')
+    const saved = saveEmulatorConfig(db, config)
+    for (const [emuId, emuCfg] of Object.entries(saved.emulators || {})) {
+      if (emuCfg?.saveDir) {
+        linkEmulatorSaveFolder(db, emuId, emuCfg.saveDir)
+      }
+    }
+    mainWindow?.webContents.send('library:updated', { type: 'emulator-config-updated' })
+    return saved
+  })
+  ipcMain.handle('emulators:detectInRoot', (_event, rootDir) => {
+    const { detectEmulatorsInRoot } = require('../src/main/services/emulatorService.cjs')
+    return detectEmulatorsInRoot(rootDir)
+  })
+  ipcMain.handle('emulators:scanRoms', (_event, overrideConfig) => {
+    const { getEmulatorConfig } = require('../src/main/services/emulatorService.cjs')
+    const { syncEmulatorLibrary } = require('../src/main/services/scanners/emulatorScanner.cjs')
+    const cfg = overrideConfig || getEmulatorConfig(db)
+    const result = syncEmulatorLibrary(db, cfg, { userDataPath: app.getPath('userData') })
+    mainWindow?.webContents.send('library:updated', { type: 'emulators-scanned', ...result })
+    return {
+      scanned: result.scanned,
+      created: result.created,
+      updated: result.updated,
+      removed: result.removed,
+    }
+  })
+  ipcMain.handle('emulators:linkSaveFolder', (_event, emuId, saveDirPath) => {
+    const { linkEmulatorSaveFolder } = require('../src/main/services/scanners/emulatorScanner.cjs')
+    const res = linkEmulatorSaveFolder(db, emuId, saveDirPath)
+    mainWindow?.webContents.send('library:updated', { type: 'emulator-saves-linked', emuId })
+    return res
+  })
   ipcMain.handle('scanner:chooseImportFile', async () => {
     const result = await dialog.showOpenDialog(mainWindow, {
       title: 'Import game catalog',

@@ -1,0 +1,402 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const os = require('node:os')
+const { toPortablePath, resolvePortablePath } = require('../../../electron/pathUtils.cjs')
+
+/**
+ * v1.4.0 Emulator Registry: PCSX2 (PS2), Dolphin (Wii & GameCube), PPSSPP (PSP).
+ */
+const EMULATOR_REGISTRY = [
+  {
+    id: 'pcsx2',
+    name: 'PCSX2',
+    shortName: 'PCSX2',
+    consoleId: 'ps2',
+    consoleName: 'PlayStation 2',
+    consoleShort: 'PS2',
+    uiTheme: 'monolith',
+    folderHints: ['pcsx2'],
+    romSubfolderHints: ['ps2', 'playstation 2', 'playstation2', 'pcsx2'],
+    exeNames: ['pcsx2-qt.exe', 'pcsx2-avx2.exe', 'pcsx2.exe'],
+    extensions: ['.iso', '.chd', '.gz', '.cso', '.bin', '.elf', '.m3u'],
+    saveSubpaths: ['memcards', 'sstates'],
+    documentsFallback: ['PCSX2/memcards'],
+    defaultLaunchFlags: ['-batch', '-fullscreen', '--'],
+  },
+  {
+    id: 'dolphin',
+    name: 'Dolphin',
+    shortName: 'Dolphin',
+    consoleId: 'wii-gc',
+    consoleName: 'Wii & GameCube',
+    consoleShort: 'Wii / GC',
+    uiTheme: 'wii-grid',
+    folderHints: ['dolphin'],
+    romSubfolderHints: ['wii', 'gamecube', 'gc', 'ngc', 'dolphin'],
+    exeNames: ['dolphin.exe'],
+    extensions: ['.iso', '.rvz', '.gcz', '.wbfs', '.ciso', '.wad', '.dol', '.m3u'],
+    saveSubpaths: ['User/Wii', 'User/GC', 'Wii', 'GC'],
+    documentsFallback: ['Dolphin Emulator/Wii', 'Dolphin Emulator/GC'],
+    defaultLaunchFlags: ['-b', '-e'],
+  },
+  {
+    id: 'ppsspp',
+    name: 'PPSSPP',
+    shortName: 'PPSSPP',
+    consoleId: 'psp',
+    consoleName: 'PlayStation Portable',
+    consoleShort: 'PSP',
+    uiTheme: 'xmb',
+    folderHints: ['ppsspp'],
+    romSubfolderHints: ['psp', 'playstation portable', 'ppsspp'],
+    exeNames: ['ppssppwindows64.exe', 'ppssppwindows.exe', 'ppsspp.exe'],
+    extensions: ['.iso', '.cso', '.chd', '.pbp', '.prx', '.m3u'],
+    saveSubpaths: ['memstick/PSP/SAVEDATA', 'PSP/SAVEDATA'],
+    documentsFallback: ['PPSSPP/PSP/SAVEDATA'],
+    defaultLaunchFlags: ['--fullscreen'],
+  },
+]
+
+const EMULATOR_BY_ID = new Map(EMULATOR_REGISTRY.map((e) => [e.id, e]))
+
+function getEmulatorDefinitions() {
+  return EMULATOR_REGISTRY.map((e) => ({ ...e }))
+}
+
+function getEmulatorDefinition(emuId) {
+  return EMULATOR_BY_ID.get(String(emuId || '').toLowerCase()) || null
+}
+
+function fileExistsSync(targetPath) {
+  try {
+    return Boolean(targetPath && fs.existsSync(targetPath) && fs.statSync(targetPath).isFile())
+  } catch {
+    return false
+  }
+}
+
+function dirExistsSync(targetPath) {
+  try {
+    return Boolean(targetPath && fs.existsSync(targetPath) && fs.statSync(targetPath).isDirectory())
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Searches up to maxDepth inside folderPath for one of exeNames (case-insensitive).
+ */
+function findExeInFolder(folderPath, exeNames, maxDepth = 2) {
+  if (!dirExistsSync(folderPath) || !Array.isArray(exeNames) || !exeNames.length) return null
+  const lowerOrder = exeNames.map((n) => n.toLowerCase())
+  const queue = [{ dir: folderPath, depth: 0 }]
+  const foundByPriority = new Array(lowerOrder.length).fill(null)
+
+  while (queue.length > 0) {
+    const { dir, depth } = queue.shift()
+    let entries = []
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true })
+    } catch {
+      continue
+    }
+
+    for (const entry of entries) {
+      if (entry.isFile()) {
+        const idx = lowerOrder.indexOf(entry.name.toLowerCase())
+        if (idx !== -1 && !foundByPriority[idx]) {
+          foundByPriority[idx] = path.join(dir, entry.name)
+        }
+      } else if (entry.isDirectory() && depth < maxDepth) {
+        const lowerDir = entry.name.toLowerCase()
+        if (lowerDir === 'saves' || lowerDir === 'memcards' || lowerDir === 'memstick' || lowerDir === 'cache') continue
+        queue.push({ dir: path.join(dir, entry.name), depth: depth + 1 })
+      }
+    }
+  }
+
+  return foundByPriority.find(Boolean) || null
+}
+
+/**
+ * Resolves the best save folder for an emulator given its exe or install directory.
+ */
+function resolveEmulatorSaveDir(emuDefOrId, exeOrDirPath, options = {}) {
+  const emuDef = typeof emuDefOrId === 'string' ? getEmulatorDefinition(emuDefOrId) : emuDefOrId
+  if (!emuDef) return null
+
+  const resolvedBase = exeOrDirPath ? resolvePortablePath(String(exeOrDirPath)) : null
+  const baseDir = resolvedBase
+    ? (fileExistsSync(resolvedBase) ? path.dirname(resolvedBase) : resolvedBase)
+    : null
+
+  if (baseDir && dirExistsSync(baseDir)) {
+    for (const rel of emuDef.saveSubpaths || []) {
+      const candidate = path.join(baseDir, rel)
+      if (dirExistsSync(candidate)) {
+        return path.normalize(candidate)
+      }
+    }
+    // Check parent directory in case exe is inside a bin/ subfolder
+    const parentDir = path.dirname(baseDir)
+    if (parentDir && parentDir !== baseDir && dirExistsSync(parentDir)) {
+      for (const rel of emuDef.saveSubpaths || []) {
+        const candidate = path.join(parentDir, rel)
+        if (dirExistsSync(candidate)) {
+          return path.normalize(candidate)
+        }
+      }
+    }
+  }
+
+  const docsRoot = options.documentsDir || path.join(os.homedir(), 'Documents')
+  if (dirExistsSync(docsRoot)) {
+    for (const rel of emuDef.documentsFallback || []) {
+      const candidate = path.join(docsRoot, rel)
+      if (dirExistsSync(candidate)) {
+        return path.normalize(candidate)
+      }
+    }
+  }
+
+  // Fallback: return first portable subpath path under baseDir if baseDir exists, even if not yet created
+  if (baseDir && dirExistsSync(baseDir) && emuDef.saveSubpaths?.length) {
+    return path.normalize(path.join(baseDir, emuDef.saveSubpaths[0]))
+  }
+
+  return null
+}
+
+function detectRomSubfoldersForEmulator(rootDir, emuDef) {
+  const matched = []
+  const hints = emuDef.romSubfolderHints || emuDef.folderHints || []
+  if (!hints.length) return matched
+
+  const candidateParents = [
+    path.join(rootDir, 'ROMs'),
+    path.join(rootDir, 'roms'),
+    path.join(rootDir, 'Games'),
+  ]
+  const seen = new Set()
+
+  for (const parent of candidateParents) {
+    if (!dirExistsSync(parent)) continue
+    let entries = []
+    try {
+      entries = fs.readdirSync(parent, { withFileTypes: true })
+    } catch {
+      continue
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue
+      const lower = entry.name.trim().toLowerCase()
+      if (hints.some((h) => lower === h || lower.startsWith(`${h} `) || lower.endsWith(` ${h}`))) {
+        const full = path.normalize(path.join(parent, entry.name))
+        const key = full.toLowerCase()
+        if (!seen.has(key)) {
+          seen.add(key)
+          matched.push(full)
+        }
+      }
+    }
+  }
+  return matched
+}
+
+/**
+ * Auto-detects supported v1.4.0 emulators inside a root folder (e.g. D:\Emulators).
+ */
+function detectEmulatorsInRoot(rootDir, options = {}) {
+  const resolvedRoot = resolvePortablePath(String(rootDir || '').trim())
+  if (!resolvedRoot || !dirExistsSync(resolvedRoot)) {
+    return { rootDir: resolvedRoot || '', detected: {} }
+  }
+
+  let subdirs = []
+  try {
+    subdirs = fs.readdirSync(resolvedRoot, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => ({ name: d.name, lower: d.name.toLowerCase(), fullPath: path.join(resolvedRoot, d.name) }))
+  } catch {
+    subdirs = []
+  }
+
+  const detected = {}
+  for (const emuDef of EMULATOR_REGISTRY) {
+    // Match folder by hint (e.g. "PCSX2", "dolphin-2609a-x64", "PPSSPP")
+    const matchingDir = subdirs.find((d) => emuDef.folderHints.some((hint) => d.lower.includes(hint)))
+    let exePath = null
+    let installDir = matchingDir?.fullPath || null
+
+    if (matchingDir) {
+      exePath = findExeInFolder(matchingDir.fullPath, emuDef.exeNames, 2)
+    } else {
+      // Also check if rootDir itself is the emulator folder
+      exePath = findExeInFolder(resolvedRoot, emuDef.exeNames, 1)
+      if (exePath) installDir = resolvedRoot
+    }
+
+    const romFolders = detectRomSubfoldersForEmulator(resolvedRoot, emuDef)
+
+    if (exePath) {
+      const saveDir = resolveEmulatorSaveDir(emuDef, exePath, options)
+      detected[emuDef.id] = {
+        id: emuDef.id,
+        exePath: path.normalize(exePath),
+        installDir: installDir ? path.normalize(installDir) : path.dirname(exePath),
+        saveDir: saveDir ? path.normalize(saveDir) : '',
+        romFolders,
+      }
+    }
+  }
+
+  return {
+    rootDir: path.normalize(resolvedRoot),
+    detected,
+  }
+}
+
+/**
+ * Formats CLI launch arguments for a given emulator and ROM path.
+ */
+function buildEmulatorLaunchArgs(emuId, romPath, extraArgs = '') {
+  const emuDef = getEmulatorDefinition(emuId)
+  const cleanRom = String(romPath || '').trim()
+  if (!emuDef || !cleanRom) return ''
+
+  const quotedRom = `"${cleanRom.replace(/"/g, '\\"')}"`
+  const parts = [...(emuDef.defaultLaunchFlags || []), quotedRom]
+  const trimmedExtra = String(extraArgs || '').trim()
+  if (trimmedExtra) {
+    // Insert extra args right before the ROM argument (or before '--' for PCSX2)
+    const dashDashIdx = parts.indexOf('--')
+    if (dashDashIdx !== -1) {
+      parts.splice(dashDashIdx, 0, trimmedExtra)
+    } else {
+      parts.splice(parts.length - 1, 0, trimmedExtra)
+    }
+  }
+  return parts.join(' ')
+}
+
+function createDefaultEmulatorConfig() {
+  const emulators = {}
+  for (const emuDef of EMULATOR_REGISTRY) {
+    emulators[emuDef.id] = {
+      id: emuDef.id,
+      exePath: '',
+      romFolders: [],
+      saveDir: '',
+      extraArgs: '',
+      enabled: true,
+    }
+  }
+  return {
+    rootDir: '',
+    emulators,
+  }
+}
+
+function normalizeStringArray(arr) {
+  if (!Array.isArray(arr)) return []
+  const seen = new Set()
+  const out = []
+  for (const item of arr) {
+    if (typeof item !== 'string') continue
+    const trimmed = item.trim()
+    if (!trimmed) continue
+    const norm = path.normalize(trimmed)
+    const lower = norm.toLowerCase()
+    if (!seen.has(lower)) {
+      seen.add(lower)
+      out.push(norm)
+    }
+  }
+  return out
+}
+
+function getEmulatorConfig(db) {
+  const defaults = createDefaultEmulatorConfig()
+  if (!db || typeof db.prepare !== 'function') return defaults
+
+  try {
+    const row = db.prepare("SELECT value FROM app_settings WHERE key = 'emulator_config'").get()
+    if (!row?.value) return defaults
+    const parsed = JSON.parse(row.value)
+    if (!parsed || typeof parsed !== 'object') return defaults
+
+    const rootDir = typeof parsed.rootDir === 'string' && parsed.rootDir.trim()
+      ? resolvePortablePath(parsed.rootDir.trim())
+      : ''
+
+    const emulators = { ...defaults.emulators }
+    for (const emuDef of EMULATOR_REGISTRY) {
+      const incoming = parsed.emulators?.[emuDef.id]
+      if (incoming && typeof incoming === 'object') {
+        emulators[emuDef.id] = {
+          id: emuDef.id,
+          exePath: typeof incoming.exePath === 'string' && incoming.exePath.trim()
+            ? resolvePortablePath(incoming.exePath.trim())
+            : '',
+          romFolders: normalizeStringArray(
+            Array.isArray(incoming.romFolders) ? incoming.romFolders.map((f) => resolvePortablePath(f)) : []
+          ),
+          saveDir: typeof incoming.saveDir === 'string' && incoming.saveDir.trim()
+            ? resolvePortablePath(incoming.saveDir.trim())
+            : '',
+          extraArgs: typeof incoming.extraArgs === 'string' ? incoming.extraArgs.trim() : '',
+          enabled: incoming.enabled !== false,
+        }
+      }
+    }
+
+    return { rootDir, emulators }
+  } catch {
+    return defaults
+  }
+}
+
+function saveEmulatorConfig(db, config) {
+  if (!db || typeof db.prepare !== 'function') throw new Error('Database not ready.')
+  const current = getEmulatorConfig(db)
+  const next = {
+    rootDir: typeof config?.rootDir === 'string' ? toPortablePath(config.rootDir.trim()) : toPortablePath(current.rootDir),
+    emulators: {},
+  }
+
+  for (const emuDef of EMULATOR_REGISTRY) {
+    const prev = current.emulators[emuDef.id]
+    const inc = config?.emulators?.[emuDef.id] || {}
+    const exePathRaw = inc.exePath !== undefined ? String(inc.exePath || '').trim() : prev.exePath
+    const saveDirRaw = inc.saveDir !== undefined ? String(inc.saveDir || '').trim() : prev.saveDir
+    const romFoldersRaw = inc.romFolders !== undefined ? normalizeStringArray(inc.romFolders) : prev.romFolders
+
+    next.emulators[emuDef.id] = {
+      id: emuDef.id,
+      exePath: exePathRaw ? toPortablePath(exePathRaw) : '',
+      romFolders: romFoldersRaw.map((f) => toPortablePath(f)),
+      saveDir: saveDirRaw ? toPortablePath(saveDirRaw) : '',
+      extraArgs: inc.extraArgs !== undefined ? String(inc.extraArgs || '').trim() : prev.extraArgs,
+      enabled: inc.enabled !== undefined ? Boolean(inc.enabled) : prev.enabled,
+    }
+  }
+
+  db.prepare(
+    "INSERT INTO app_settings (key, value) VALUES ('emulator_config', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+  ).run(JSON.stringify(next))
+
+  return getEmulatorConfig(db)
+}
+
+module.exports = {
+  EMULATOR_REGISTRY,
+  getEmulatorDefinitions,
+  getEmulatorDefinition,
+  findExeInFolder,
+  resolveEmulatorSaveDir,
+  detectEmulatorsInRoot,
+  buildEmulatorLaunchArgs,
+  createDefaultEmulatorConfig,
+  getEmulatorConfig,
+  saveEmulatorConfig,
+}

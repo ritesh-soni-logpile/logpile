@@ -255,11 +255,12 @@ function consolidateDuplicateGames(db) {
       if (ids.length > 1) mergeGroup(ids)
     }
 
-    // Pass 2: Merge installed base games sharing the exact same normalized install_path (never merge DLCs)
+    // Pass 2: Merge installed base games sharing the exact same normalized install_path (never merge DLCs or emulator ROMs sharing a ROM folder)
     const pathGroups = new Map()
     const installedGames = db.prepare(`
-      SELECT id, install_path FROM games
-      WHERE is_installed = 1 AND install_path IS NOT NULL AND TRIM(install_path) != '' AND (is_dlc = 0 OR is_dlc IS NULL)
+      SELECT g.id, g.install_path FROM games g
+      WHERE g.is_installed = 1 AND g.install_path IS NOT NULL AND TRIM(g.install_path) != '' AND (g.is_dlc = 0 OR g.is_dlc IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM game_sources gs WHERE gs.game_id = g.id AND gs.id_source LIKE 'emulator:%')
     `).all()
     for (const g of installedGames) {
       const norm = String(g.install_path).trim().replace(/[\\/]+$/, '').toLowerCase()

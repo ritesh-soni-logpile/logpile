@@ -93,7 +93,10 @@ function createBatchContext(db) {
     },
   }
 
-  for (const row of db.prepare('SELECT id, canonical_title, normalized_title, install_path, is_dlc FROM games').all()) {
+  for (const row of db.prepare(`
+    SELECT id, canonical_title, normalized_title, install_path, is_dlc FROM games
+    WHERE NOT EXISTS (SELECT 1 FROM game_sources gs WHERE gs.game_id = games.id AND gs.id_source LIKE 'emulator:%')
+  `).all()) {
     const idVal = row.id
     if (row.normalized_title && !ctx.byNormTitle.has(row.normalized_title)) {
       ctx.byNormTitle.set(row.normalized_title, idVal)

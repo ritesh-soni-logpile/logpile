@@ -132,6 +132,7 @@ import {
   Tv
 } from 'lucide-react'
 import { SettingsStorageTab } from './SettingsStorageTab'
+import { SettingsEmulatorsTab } from './SettingsEmulatorsTab'
 import {
   getCustomThemes,
   saveCustomThemes,
@@ -1864,6 +1865,7 @@ export function SettingsModal({
     { id: 'metadata', label: 'Metadata & Keys', icon: KeyRound, desc: 'SteamGridDB & IGDB credentials, plus library bulk enrichment' },
     { id: 'system', label: 'System & Specs', icon: Cpu, desc: 'Hardware specifications, disk storage capacity, and engine diagnostics' },
     { id: 'storage', label: 'Storage', icon: HardDrive, desc: 'Drive storage manager and safe game mover across all launchers' },
+    { id: 'emulators', label: 'Emulators', icon: Tv, desc: 'Auto-detect PCSX2, Dolphin, and PPSSPP, map ROM folders, and link save backups' },
     { id: 'gamepad', label: 'Controller', icon: Gamepad2, desc: 'Seamless controller navigation across your library, dossiers, and overlay' },
     { id: 'backups', label: 'Backups & Activity', icon: Database, desc: 'Point-in-time SQLite snapshots, CSV catalog export, and audit trail' },
     { id: 'hidden', label: 'Hidden Apps', icon: EyeOff, desc: 'Support packages, DLC, and manually hidden titles excluded from main view' },
@@ -1923,7 +1925,7 @@ export function SettingsModal({
 
           <div className="settings-sidebar-footer">
             <span>Logpile Desktop</span>
-            <span className="settings-card-badge">v1.3.99</span>
+            <span className="settings-card-badge">v1.4.0</span>
           </div>
         </aside>
 
@@ -5001,6 +5003,12 @@ export function SettingsModal({
               <SettingsStorageTab initialDrive={initialStorageDrive} onLibraryRefresh={onRefresh} />
             )}
 
+            {activeTab === 'emulators' && (
+              <div className="settings-tab-pane">
+                <SettingsEmulatorsTab onRefresh={onRefresh} />
+              </div>
+            )}
+
             {/* TAB 6: CONTROLLER & GAMEPAD (Image 2 Fix: Restored earlier 3-zone cards layout!) */}
             {activeTab === 'gamepad' && (
               <div className="settings-tab-pane">
@@ -5777,7 +5785,7 @@ export function SettingsModal({
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <h3 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Logpile Desktop</h3>
-                        <span className="settings-version-tag">v1.3.99</span>
+                        <span className="settings-version-tag">v1.4.0</span>
                       </div>
                       <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '4px 0 0' }}>
                         An offline-first, private personal game sanctuary &amp; library manager.

@@ -1,0 +1,323 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const AdmZip = require('adm-zip')
+
+const { createDatabase, getGames, consolidateDuplicateGames } = require('../electron/db.cjs')
+const { createSaveBackup } = require('../electron/saveWatcher.cjs')
+const {
+  getEmulatorDefinitions,
+  detectEmulatorsInRoot,
+  resolveEmulatorSaveDir,
+  buildEmulatorLaunchArgs,
+  saveEmulatorConfig,
+  getEmulatorConfig,
+} = require('../src/main/services/emulatorService.cjs')
+const {
+  cleanRomTitle,
+  detectConsoleHintFromPath,
+  parseM3uPlaylist,
+  scanEmulatorRoms,
+  syncEmulatorLibrary,
+  linkEmulatorSaveFolder,
+} = require('../src/main/services/scanners/emulatorScanner.cjs')
+const { mergeRecords } = require('../src/main/services/deduplicationService.cjs')
+const { reconcileAllScanners } = require('../src/main/services/reconcileService.cjs')
+
+function makeTempDir(prefix) {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix))
+}
+
+function writeFile(targetPath, contents = 'dummy') {
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true })
+  fs.writeFileSync(targetPath, contents)
+}
+
+test('v1.4.0 Emulator Engine (PCSX2, Dolphin, PPSSPP)', async (t) => {
+  await t.test('detects PCSX2, Dolphin, and PPSSPP executables and portable save folders in root', () => {
+    const tmp = makeTempDir('logpile-emu-detect-')
+    try {
+      const pcsx2Exe = path.join(tmp, 'PCSX2', 'pcsx2-qt.exe')
+      const pcsx2Memcards = path.join(tmp, 'PCSX2', 'memcards')
+      const dolphinExe = path.join(tmp, 'dolphin-2609a-x64', 'Dolphin.exe')
+      const dolphinSave = path.join(tmp, 'dolphin-2609a-x64', 'User', 'Wii')
+      const ppssppExe = path.join(tmp, 'PPSSPP', 'PPSSPPWindows64.exe')
+      const ppssppSave = path.join(tmp, 'PPSSPP', 'memstick', 'PSP', 'SAVEDATA')
+
+      writeFile(pcsx2Exe)
+      fs.mkdirSync(pcsx2Memcards, { recursive: true })
+      writeFile(dolphinExe)
+      fs.mkdirSync(dolphinSave, { recursive: true })
+      writeFile(ppssppExe)
+      fs.mkdirSync(ppssppSave, { recursive: true })
+
+      const { detected } = detectEmulatorsInRoot(tmp, { documentsDir: path.join(tmp, 'NoDocs') })
+
+      assert.equal(path.normalize(detected.pcsx2.exePath), path.normalize(pcsx2Exe))
+      assert.equal(path.normalize(detected.pcsx2.saveDir), path.normalize(pcsx2Memcards))
+
+      assert.equal(path.normalize(detected.dolphin.exePath), path.normalize(dolphinExe))
+      assert.equal(path.normalize(detected.dolphin.saveDir), path.normalize(dolphinSave))
+
+      assert.equal(path.normalize(detected.ppsspp.exePath), path.normalize(ppssppExe))
+      assert.equal(path.normalize(detected.ppsspp.saveDir), path.normalize(ppssppSave))
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
+  await t.test('cleans ROM titles by stripping region, revision, disc, and dump tags', () => {
+    assert.equal(cleanRomTitle('Shadow of the Colossus (USA) (En,Fr,Es).iso'), 'Shadow of the Colossus')
+    assert.equal(cleanRomTitle('Super Mario Galaxy (Europe) (Rev 1) [!].rvz'), 'Super Mario Galaxy')
+    assert.equal(cleanRomTitle('Final Fantasy X (USA) (v1.01).chd'), 'Final Fantasy X')
+    assert.equal(cleanRomTitle('Metal Gear Solid - Peace Walker (USA) (Disc 1).cso'), 'Metal Gear Solid - Peace Walker')
+    assert.equal(cleanRomTitle('Gran_Turismo_4_(USA).iso'), 'Gran Turismo 4')
+    assert.equal(cleanRomTitle('K:\\Emulators\\ROMs\\PSP\\Globble\\EBOOT.PBP'), 'Globble')
+    assert.equal(cleanRomTitle('K:\\Emulators\\ROMs\\Wii\\Ascii-Pong\\boot.dol'), 'Ascii-Pong')
+    assert.equal(cleanRomTitle('EBOOT.PBP', 'Patapon (USA)'), 'Patapon')
+  })
+
+  await t.test('routes .elf to PCSX2, .dol to Dolphin, and prioritizes console subfolder hints on parent ROM folder', () => {
+    const tmp = makeTempDir('logpile-emu-hints-')
+    try {
+      const romsRoot = path.join(tmp, 'ROMs')
+      const ps2Elf = path.join(romsRoot, 'PS2', 'soccer_ps2.elf')
+      const pspEboot = path.join(romsRoot, 'PSP', 'Globble', 'EBOOT.PBP')
+      const wiiDol = path.join(romsRoot, 'Wii', 'Ascii-Pong', 'boot.dol')
+
+      writeFile(ps2Elf, 'elf-data')
+      writeFile(pspEboot, 'pbp-data')
+      writeFile(wiiDol, 'dol-data')
+
+      assert.equal(detectConsoleHintFromPath(ps2Elf), 'pcsx2')
+      assert.equal(detectConsoleHintFromPath(pspEboot), 'ppsspp')
+      assert.equal(detectConsoleHintFromPath(wiiDol), 'dolphin')
+
+      const records = scanEmulatorRoms({
+        emulators: {
+          pcsx2: { exePath: 'C:\\pcsx2-qt.exe', romFolders: [romsRoot], enabled: true },
+          dolphin: { exePath: 'C:\\Dolphin.exe', romFolders: [romsRoot], enabled: true },
+          ppsspp: { exePath: 'C:\\PPSSPPWindows64.exe', romFolders: [romsRoot], enabled: true },
+        },
+      })
+
+      assert.equal(records.length, 3)
+
+      const ps2Rec = records.find((r) => r.emulatorId === 'pcsx2')
+      const dolphinRec = records.find((r) => r.emulatorId === 'dolphin')
+      const pspRec = records.find((r) => r.emulatorId === 'ppsspp')
+
+      assert.equal(ps2Rec.canonicalTitle, 'soccer ps2')
+      assert.equal(ps2Rec.romExtension, 'ELF')
+
+      assert.equal(dolphinRec.canonicalTitle, 'Ascii-Pong')
+      assert.equal(dolphinRec.romExtension, 'DOL')
+
+      assert.equal(pspRec.canonicalTitle, 'Globble')
+      assert.equal(pspRec.romExtension, 'PBP')
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
+  await t.test('auto-maps ROM subfolders in detectEmulatorsInRoot and reassigns stale DB entries on rescan', () => {
+    const tmp = makeTempDir('logpile-emu-reassign-')
+    const userData = path.join(tmp, 'userData')
+    fs.mkdirSync(userData, { recursive: true })
+    let db = null
+
+    try {
+      db = createDatabase(path.join(userData, 'logpile.db'))
+
+      const pcsx2Exe = path.join(tmp, 'PCSX2', 'pcsx2-qt.exe')
+      const dolphinExe = path.join(tmp, 'Dolphin', 'Dolphin.exe')
+      const ppssppExe = path.join(tmp, 'PPSSPP', 'PPSSPPWindows64.exe')
+      writeFile(pcsx2Exe)
+      writeFile(dolphinExe)
+      writeFile(ppssppExe)
+
+      const ps2Elf = path.join(tmp, 'ROMs', 'PS2', 'soccer_ps2.elf')
+      const wiiDol = path.join(tmp, 'ROMs', 'Wii', 'Ascii-Pong', 'boot.dol')
+      const pspPbp = path.join(tmp, 'ROMs', 'PSP', 'Globble', 'EBOOT.PBP')
+      writeFile(ps2Elf, 'elf')
+      writeFile(wiiDol, 'dol')
+      writeFile(pspPbp, 'pbp')
+
+      // Simulate stale DB entry where soccer_ps2.elf was previously indexed under PPSSPP
+      db.prepare(`
+        INSERT INTO games (id, canonical_title, normalized_title, store_name, is_installed, install_path)
+        VALUES ('stale-elf', 'soccer_ps2', 'soccerps2', 'PPSSPP', 1, ?)
+      `).run(path.dirname(ps2Elf))
+      db.prepare(`
+        INSERT INTO game_sources (id, game_id, platform, platform_game_id, id_source, source_name, install_path, is_installed)
+        VALUES ('stale-src', 'stale-elf', 'custom', ?, 'emulator:ppsspp', 'PPSSPP', ?, 1)
+      `).run(`ppsspp::${ps2Elf.toLowerCase()}`, path.dirname(ps2Elf))
+
+      const { detected } = detectEmulatorsInRoot(tmp, { documentsDir: path.join(tmp, 'NoDocs') })
+      assert.deepEqual(detected.pcsx2.romFolders, [path.normalize(path.join(tmp, 'ROMs', 'PS2'))])
+      assert.deepEqual(detected.dolphin.romFolders, [path.normalize(path.join(tmp, 'ROMs', 'Wii'))])
+      assert.deepEqual(detected.ppsspp.romFolders, [path.normalize(path.join(tmp, 'ROMs', 'PSP'))])
+
+      const cfg = saveEmulatorConfig(db, {
+        rootDir: tmp,
+        emulators: {
+          pcsx2: { exePath: pcsx2Exe, romFolders: detected.pcsx2.romFolders, saveDir: detected.pcsx2.saveDir, enabled: true },
+          dolphin: { exePath: dolphinExe, romFolders: detected.dolphin.romFolders, saveDir: detected.dolphin.saveDir, enabled: true },
+          ppsspp: { exePath: ppssppExe, romFolders: detected.ppsspp.romFolders, saveDir: detected.ppsspp.saveDir, enabled: true },
+        },
+      })
+
+      const res = syncEmulatorLibrary(db, cfg, { userDataPath: userData })
+      assert.equal(res.scanned, 3)
+      assert.equal(res.removed, 1)
+
+      const games = getGames(db)
+      const byEmu = Object.fromEntries(games.map((g) => [g.sources[0].idSource, g.canonical_title]))
+      assert.equal(byEmu['emulator:pcsx2'], 'soccer ps2')
+      assert.equal(byEmu['emulator:dolphin'], 'Ascii-Pong')
+      assert.equal(byEmu['emulator:ppsspp'], 'Globble')
+
+      db.close()
+      db = null
+    } finally {
+      try { db?.close?.() } catch {}
+      try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
+    }
+  })
+
+  await t.test('builds accurate silent/fullscreen CLI launch flags for PCSX2, Dolphin, and PPSSPP', () => {
+    const ps2Args = buildEmulatorLaunchArgs('pcsx2', 'D:\\ROMs\\PS2\\Okami (USA).iso')
+    assert.equal(ps2Args, '-batch -fullscreen -- "D:\\ROMs\\PS2\\Okami (USA).iso"')
+
+    const wiiArgs = buildEmulatorLaunchArgs('dolphin', 'D:\\ROMs\\Wii\\Metroid Prime Trilogy.rvz')
+    assert.equal(wiiArgs, '-b -e "D:\\ROMs\\Wii\\Metroid Prime Trilogy.rvz"')
+
+    const pspArgs = buildEmulatorLaunchArgs('ppsspp', 'D:\\ROMs\\PSP\\Crisis Core.cso')
+    assert.equal(pspArgs, '--fullscreen "D:\\ROMs\\PSP\\Crisis Core.cso"')
+  })
+
+  await t.test('resolves save folders with portable and Documents fallbacks', () => {
+    const tmp = makeTempDir('logpile-emu-save-')
+    try {
+      const docsDir = path.join(tmp, 'Documents')
+      const dolphinDocsWii = path.join(docsDir, 'Dolphin Emulator', 'Wii')
+      fs.mkdirSync(dolphinDocsWii, { recursive: true })
+
+      const dolphinExeNoUser = path.join(tmp, 'Dolphin', 'Dolphin.exe')
+      writeFile(dolphinExeNoUser)
+
+      const resolved = resolveEmulatorSaveDir('dolphin', dolphinExeNoUser, { documentsDir: docsDir })
+      assert.equal(path.normalize(resolved), path.normalize(dolphinDocsWii))
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
+  await t.test('groups .m3u multi-disc playlists, syncs to SQLite, links save folders, and creates ZIP backups', async () => {
+    const tmp = makeTempDir('logpile-emu-sync-')
+    const userData = path.join(tmp, 'userData')
+    fs.mkdirSync(userData, { recursive: true })
+    let db = null
+
+    try {
+      db = createDatabase(path.join(userData, 'logpile.db'))
+      const pcsx2Exe = path.join(tmp, 'Emulators', 'PCSX2', 'pcsx2-qt.exe')
+      const pcsx2Saves = path.join(tmp, 'Emulators', 'PCSX2', 'memcards')
+      const ps2Roms = path.join(tmp, 'ROMs', 'PS2')
+
+      writeFile(pcsx2Exe)
+      writeFile(path.join(pcsx2Saves, 'Mcd001.ps2'), 'memory-card-data')
+
+      // Multi-disc .m3u + standalone ROM
+      writeFile(path.join(ps2Roms, 'Shadow Hearts (USA) (Disc 1).chd'), 'disc1-bytes')
+      writeFile(path.join(ps2Roms, 'Shadow Hearts (USA) (Disc 2).chd'), 'disc2-bytes')
+      writeFile(
+        path.join(ps2Roms, 'Shadow Hearts (USA).m3u'),
+        'Shadow Hearts (USA) (Disc 1).chd\nShadow Hearts (USA) (Disc 2).chd\n'
+      )
+      writeFile(path.join(ps2Roms, 'God of War (USA).iso'), 'gow-ps2-iso')
+
+      const savedCfg = saveEmulatorConfig(db, {
+        rootDir: path.join(tmp, 'Emulators'),
+        emulators: {
+          pcsx2: {
+            exePath: pcsx2Exe,
+            romFolders: [ps2Roms],
+            saveDir: pcsx2Saves,
+            enabled: true,
+          },
+        },
+      })
+
+      const loadedCfg = getEmulatorConfig(db)
+      assert.equal(loadedCfg.emulators.pcsx2.romFolders.length, 1)
+
+      const m3uDiscs = parseM3uPlaylist(path.join(ps2Roms, 'Shadow Hearts (USA).m3u'))
+      assert.equal(m3uDiscs.length, 2)
+
+      const scanned = scanEmulatorRoms(savedCfg)
+      // 1 multi-disc .m3u + 1 standalone .iso = 2 titles (Disc 1 and Disc 2 are grouped)
+      assert.equal(scanned.length, 2)
+      assert.ok(scanned.some((r) => r.canonicalTitle === 'Shadow Hearts' && r.romExtension === 'M3U'))
+      assert.ok(scanned.some((r) => r.canonicalTitle === 'God of War' && r.romExtension === 'ISO'))
+
+      const syncRes = syncEmulatorLibrary(db, savedCfg, { userDataPath: userData })
+      assert.equal(syncRes.created, 2)
+
+      // Link save folder explicitly and verify save backup ZIP worker works
+      const linkRes = linkEmulatorSaveFolder(db, 'pcsx2', pcsx2Saves)
+      assert.equal(linkRes.updated, 2)
+
+      // Verify PC game with the same title ("God of War") stays completely separate from PS2 ROM
+      await mergeRecords(db, [
+        {
+          canonicalTitle: 'God of War',
+          platform: 'steam',
+          platformGameId: '1593500',
+          idSource: 'steam-acf:appid',
+          installPath: path.join(tmp, 'Steam', 'GodOfWar'),
+          executablePath: path.join(tmp, 'Steam', 'GodOfWar', 'GoW.exe'),
+          isInstalled: true,
+        },
+      ])
+
+      // Verify consolidateDuplicateGames does NOT merge PS2 ROMs sharing the same ROM folder
+      consolidateDuplicateGames(db)
+
+      // Verify reconcileAllScanners does NOT delete emulator ROMs
+      await reconcileAllScanners(db, { scannerResults: [], userDataPath: userData })
+
+      const allGames = getGames(db)
+      const emuGames = allGames.filter((g) => g.sources?.some((s) => String(s.idSource || '').startsWith('emulator:')))
+      const pcGames = allGames.filter((g) => !g.sources?.some((s) => String(s.idSource || '').startsWith('emulator:')))
+
+      assert.equal(emuGames.length, 2)
+      assert.equal(pcGames.length, 1)
+      assert.equal(pcGames[0].canonical_title, 'God of War')
+
+      // Trigger real ZIP save backup via saveWatcher + saveBackupWorker
+      const gowPs2 = emuGames.find((g) => g.canonical_title === 'God of War')
+      assert.ok(gowPs2.save_dir_path)
+      const backupRes = await createSaveBackup(db, gowPs2.id, userData, { isManual: true })
+      assert.equal(backupRes.success, true)
+      assert.ok(fs.existsSync(backupRes.archivePath))
+
+      const zip = new AdmZip(backupRes.archivePath)
+      const entryNames = zip.getEntries().map((e) => e.entryName)
+      assert.ok(entryNames.some((n) => n.includes('Mcd001.ps2')))
+
+      db.close()
+      db = null
+    } finally {
+      try { db?.close?.() } catch {}
+      try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
+    }
+  })
+
+  await t.test('registry exposes only the 3 v1.4.0 emulators (PCSX2, Dolphin, PPSSPP)', () => {
+    const defs = getEmulatorDefinitions()
+    assert.deepEqual(defs.map((d) => d.id), ['pcsx2', 'dolphin', 'ppsspp'])
+  })
+})

@@ -305,4 +305,12 @@ contextBridge.exposeInMainWorld('api', {
       return () => ipcRenderer.removeListener('storage:moveProgress', handler)
     },
   },
+  emulators: {
+    getDefinitions: () => ipcRenderer.invoke('emulators:getDefinitions'),
+    getConfig: () => ipcRenderer.invoke('emulators:getConfig'),
+    saveConfig: (config) => ipcRenderer.invoke('emulators:saveConfig', config),
+    detectInRoot: (rootDir) => ipcRenderer.invoke('emulators:detectInRoot', rootDir),
+    scanRoms: (overrideConfig) => ipcRenderer.invoke('emulators:scanRoms', overrideConfig),
+    linkSaveFolder: (emuId, saveDirPath) => ipcRenderer.invoke('emulators:linkSaveFolder', emuId, saveDirPath),
+  },
 })

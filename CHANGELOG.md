@@ -4,6 +4,17 @@ All notable changes to [Logpile](https://github.com/ritesh-soni-logpile/logpile)
 
 ---
 
+## [v1.4.0] — 2026-12-06
+
+### Emulator Mode (PCSX2, Dolphin, and PPSSPP)
+- **Dedicated Emulators Sidebar Tab & Hub:** Added an **Emulators** button in the left sidebar next to **Installed**, **All games**, and **Today's Pick**, with a **Return to Desktop** button in the titlebar. Console ROMs stay completely separate from PC games.
+- **Settings → Emulators:** Added auto-detection for PCSX2, Dolphin, and PPSSPP executables, console ROM subfolders (`\PS2`, `\Wii`, `\GameCube`, `\PSP`), custom `.exe` / ROM folder mapping, and save-folder linking to the background ZIP Save Backup worker.
+- **Console-Authentic UIs + 16:9 Hero Art:** Built dedicated layouts for **PCSX2** (PS2 Monolith Browser), **Dolphin** (bright ceramic/silver Wii Channel Grid), and **PPSSPP** (PSP CrossMediaBar / XMB) with full-window console chrome and 16:9 hero artwork backdrops.
+- **ROM Cleanup & Multi-Disc Grouping:** Strips region/revision/dump tags, groups `.m3u` multi-disc playlists, routes `.elf` to PCSX2 and `.dol` to Dolphin, and derives clean titles from parent folders for `EBOOT.PBP` and `boot.dol`.
+- **Note on Emulator Mode:** This is the first pass at emulator support (PCSX2, Dolphin, and PPSSPP). I'm not an emulator expert and tested this mostly with free homebrew files (and PCSX2 without a PS2 BIOS). If you run into any bugs with your own ISOs, save folders, or custom setups, please open an issue on GitHub so we can fix it in v1.4.1+.
+
+---
+
 ## [v1.3.99] — 2026-12-05
 
 ### Universal Safe Game Mover, Non-Blocking Background Engine & 24-Point Stability Overhaul

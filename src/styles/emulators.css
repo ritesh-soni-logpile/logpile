@@ -1,0 +1,1709 @@
+/* ==========================================================================
+   Logpile v1.4.0 — Dedicated Emulator Hub & Authentic Console UIs
+   Strictly isolated from desktop themes; no generic cyan/purple gradients.
+   ========================================================================== */
+
+.emu-hub-root,
+.emu-console-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+  color: #e6ebf2;
+}
+
+/* Shared 16:9 Landscape Hero Artwork Backdrop */
+.emu-hero-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.emu-hero-backdrop-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0.38;
+  filter: saturate(0.92) contrast(1.06);
+  transform: scale(1.02);
+  transition: opacity 260ms ease;
+}
+
+.emu-console-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #e6ebf2;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.emu-console-back-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.emu-console-search {
+  width: 220px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: rgba(10, 13, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #eef2f7;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.emu-console-search:focus {
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+.emu-console-empty {
+  position: relative;
+  z-index: 2;
+  margin: auto;
+  max-width: 480px;
+  text-align: center;
+  padding: 36px 28px;
+  border-radius: 14px;
+  background: rgba(12, 15, 20, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.emu-console-empty h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: #f3f6fa;
+}
+
+.emu-console-empty p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #9aa6b8;
+}
+
+/* --------------------------------------------------------------------------
+   1. Emulator Hub ("Select an Emulator") — Uses Active Sanctuary Theme Tokens
+   -------------------------------------------------------------------------- */
+.emu-hub-root {
+  background: var(--bg-app, #0c0e12);
+  color: var(--text-primary, #f5f7fa);
+  overflow-y: auto;
+}
+
+.emu-hub-inner {
+  width: 100%;
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: 32px 36px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.emu-hub-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.emu-hub-eyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--accent, #c6a56b);
+  margin-bottom: 6px;
+}
+
+.emu-hub-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text-primary, #f5f7fa);
+  letter-spacing: -0.02em;
+}
+
+.emu-hub-subtitle {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.emu-hub-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.emu-hub-total-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--bg-surface, #12151c);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.emu-hub-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--bg-surface-elevated, #1a1e27);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16));
+  color: var(--text-primary, #ffffff);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.emu-hub-tool-btn:hover {
+  border-color: var(--accent, #c6a56b);
+}
+
+.emu-hub-tool-primary {
+  background: var(--accent, #c6a56b);
+  color: var(--accent-contrast, #0b0b0a);
+  border-color: var(--accent, #c6a56b);
+}
+
+.emu-hub-tool-primary:hover {
+  filter: brightness(1.06);
+  border-color: var(--accent, #c6a56b);
+}
+
+.emu-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+}
+
+.emu-hub-card {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 22px;
+  border-radius: 14px;
+  background: var(--bg-card, rgba(18, 21, 28, 0.8));
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  color: var(--text-primary, #ffffff);
+  cursor: pointer;
+  transition: transform 150ms ease, border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+
+.emu-hub-card:hover,
+.emu-hub-card.is-focused {
+  transform: translateY(-2px);
+  background: var(--bg-surface-elevated, #1a1e27);
+  border-color: var(--accent, #c6a56b);
+  box-shadow: 0 0 0 1px var(--accent-glow, rgba(198, 165, 107, 0.25));
+}
+
+.emu-hub-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.emu-hub-console-chip {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--bg-surface, #12151c);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16));
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--accent, #c6a56b);
+}
+
+.emu-hub-ui-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted, #64748b);
+}
+
+.emu-hub-card-body {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.emu-hub-card-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--bg-surface, #12151c);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent, #c6a56b);
+  margin-bottom: 6px;
+}
+
+.emu-hub-card-name {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--text-primary, #ffffff);
+}
+
+.emu-hub-card-console {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.emu-hub-card-desc {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-muted, #64748b);
+}
+
+.emu-hub-card-status {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.emu-hub-card-status .status-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #93c47d;
+}
+
+.emu-hub-card-status .status-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #d9a05b;
+}
+
+.emu-hub-card-status .status-muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted, #64748b);
+}
+
+.emu-hub-card-footer {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.emu-hub-rom-count {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.emu-hub-enter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent, #c6a56b);
+}
+
+/* --------------------------------------------------------------------------
+   2. PCSX2 (PS2) — Real PS2 Monolith Browser UI (Borderless Floating Space)
+   -------------------------------------------------------------------------- */
+.emu-ps2-monolith {
+  background: radial-gradient(circle at 50% 45%, #0b1324 0%, #04060b 75%);
+}
+
+.emu-ps2-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 68% 40%, rgba(10, 18, 36, 0.35), rgba(4, 6, 11, 0.9) 76%),
+    linear-gradient(180deg, rgba(4, 6, 11, 0.82) 0%, rgba(4, 6, 11, 0.52) 48%, rgba(4, 6, 11, 0.92) 100%);
+}
+
+.emu-ps2-pillars {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.emu-ps2-pillar {
+  position: absolute;
+  bottom: -8%;
+  width: 64px;
+  background: linear-gradient(180deg, rgba(56, 92, 160, 0.16) 0%, rgba(12, 20, 38, 0.55) 100%);
+  border: 1px solid rgba(132, 170, 232, 0.18);
+  box-shadow: inset 0 1px 0 rgba(205, 224, 255, 0.2), 0 0 32px rgba(46, 84, 158, 0.12);
+  backdrop-filter: blur(4px);
+}
+
+.emu-ps2-pillar.p1 { left: 4%; height: 38%; }
+.emu-ps2-pillar.p2 { left: 10%; height: 64%; }
+.emu-ps2-pillar.p3 { left: 16%; height: 48%; }
+.emu-ps2-pillar.p4 { right: 16%; height: 44%; }
+.emu-ps2-pillar.p5 { right: 10%; height: 68%; }
+.emu-ps2-pillar.p6 { right: 4%; height: 32%; }
+
+.emu-ps2-orb {
+  position: absolute;
+  top: 24%;
+  right: 18%;
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(96, 148, 236, 0.18) 0%, rgba(40, 74, 142, 0.06) 45%, transparent 72%);
+  filter: blur(18px);
+}
+
+.emu-ps2-shell {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 22px 34px;
+  gap: 20px;
+}
+
+.emu-ps2-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.emu-ps2-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.emu-ps2-system-tag {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #84a8e0;
+}
+
+.emu-ps2-heading {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #f0f5fc;
+}
+
+.emu-ps2-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.emu-ps2-cfg-btn,
+.emu-ps2-monolith .emu-console-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 8px;
+  background: rgba(18, 28, 48, 0.72);
+  border: 1px solid rgba(132, 168, 224, 0.28);
+  color: #d7e4f6;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.emu-ps2-cfg-btn:hover,
+.emu-ps2-monolith .emu-console-back-btn:hover {
+  background: rgba(28, 42, 72, 0.85);
+  border-color: rgba(164, 196, 244, 0.55);
+}
+
+.emu-ps2-monolith .emu-console-search {
+  background: rgba(10, 16, 28, 0.78);
+  border-color: rgba(132, 168, 224, 0.28);
+  color: #e6effc;
+}
+
+.emu-ps2-monolith .emu-console-search:focus {
+  border-color: rgba(164, 196, 244, 0.65);
+}
+
+.emu-ps2-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 330px 1fr;
+  gap: 36px;
+  align-items: center;
+}
+
+.emu-ps2-rail {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  overflow-y: auto;
+  padding-right: 8px;
+}
+
+.emu-ps2-rail-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 14px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #9eb1cf;
+  text-align: left;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.emu-ps2-rail-item:hover {
+  background: rgba(74, 118, 196, 0.12);
+  color: #e6effc;
+}
+
+.emu-ps2-rail-item.is-selected {
+  background: linear-gradient(90deg, rgba(88, 138, 224, 0.24) 0%, rgba(88, 138, 224, 0.04) 100%);
+  color: #ffffff;
+  transform: translateX(4px);
+}
+
+.emu-ps2-disc-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(130, 174, 242, 0.25) 0%, rgba(62, 102, 176, 0.12) 100%);
+  box-shadow: 0 0 14px rgba(100, 152, 236, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #adc8f5;
+}
+
+.emu-ps2-rail-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.emu-ps2-rail-title {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.emu-ps2-rail-meta {
+  font-size: 11px;
+  color: #7990b5;
+}
+
+.emu-ps2-inspector {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12px 8px;
+  background: transparent;
+  border: none;
+}
+
+.emu-ps2-inspector-top {
+  display: flex;
+  gap: 32px;
+  align-items: center;
+}
+
+.emu-ps2-cover-stage {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.emu-ps2-disc-glow {
+  position: absolute;
+  inset: -14px;
+  border-radius: 16px;
+  background: radial-gradient(circle, rgba(96, 148, 236, 0.28) 0%, transparent 70%);
+  filter: blur(12px);
+  pointer-events: none;
+}
+
+.emu-ps2-cover-frame {
+  position: relative;
+  width: 204px;
+  aspect-ratio: 2 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  background: rgba(12, 18, 32, 0.85);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(164, 196, 244, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.emu-ps2-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.emu-ps2-cover-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #84a8e0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.emu-ps2-meta-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.emu-ps2-browser-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.emu-ps2-format-pill {
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: rgba(100, 150, 232, 0.18);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #bfd6f7;
+}
+
+.emu-ps2-memcard-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #8fb0e3;
+}
+
+.emu-ps2-game-title {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.12;
+  color: #f6f9ff;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.75);
+}
+
+.emu-ps2-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 13px;
+  color: #b5c6e0;
+}
+
+.emu-ps2-stats-row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.emu-ps2-save-status {
+  font-size: 12px;
+  color: #8da2c4;
+  word-break: break-all;
+}
+
+.emu-ps2-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.emu-ps2-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 22px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #5e8cd6 0%, #3d68b0 100%);
+  border: 1px solid rgba(173, 204, 250, 0.45);
+  box-shadow: 0 6px 20px rgba(61, 104, 176, 0.35);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.emu-ps2-primary-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.emu-ps2-primary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.emu-ps2-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 15px;
+  border-radius: 8px;
+  background: rgba(18, 28, 48, 0.72);
+  border: 1px solid rgba(132, 168, 224, 0.24);
+  color: #dce7f7;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.emu-ps2-secondary-btn:hover:not(:disabled) {
+  background: rgba(30, 44, 72, 0.85);
+  border-color: rgba(164, 196, 244, 0.45);
+}
+
+.emu-ps2-secondary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* --------------------------------------------------------------------------
+   3. Dolphin (Wii & GameCube) — Authentic Wii Ceramic / Silver Channel Grid UI
+   -------------------------------------------------------------------------- */
+.emu-wii-grid {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.45) 0px,
+      rgba(255, 255, 255, 0.45) 2px,
+      rgba(216, 223, 233, 0.25) 2px,
+      rgba(216, 223, 233, 0.25) 4px
+    ),
+    #e6ebf2;
+  color: #1d2532;
+}
+
+.emu-wii-grid .emu-hero-backdrop-img {
+  opacity: 0.34;
+  filter: saturate(0.95) contrast(1.03);
+}
+
+.emu-wii-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(235, 240, 247, 0.78) 0%, rgba(230, 236, 244, 0.66) 55%, rgba(220, 227, 237, 0.86) 100%);
+}
+
+.emu-wii-shell {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 20px 28px 18px;
+  gap: 16px;
+}
+
+.emu-wii-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.emu-wii-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.emu-wii-tag {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #5b6b82;
+}
+
+.emu-wii-heading {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #18202c;
+}
+
+.emu-wii-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.emu-wii-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffffff 0%, #e5ebf3 100%);
+  border: 2px solid #b5c0d0;
+  box-shadow: 0 2px 6px rgba(24, 34, 50, 0.08);
+  color: #1f2836;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.emu-wii-pill-btn:hover {
+  border-color: #4b89dc;
+  background: #ffffff;
+}
+
+.emu-wii-search {
+  width: 220px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 2px solid #b8c3d3;
+  color: #18202c;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.emu-wii-search::placeholder {
+  color: #748399;
+}
+
+.emu-wii-search:focus {
+  border-color: #4b89dc;
+}
+
+.emu-wii-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.emu-wii-channel-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  gap: 16px;
+  padding: 6px 6px 12px;
+}
+
+@media (max-width: 960px) {
+  .emu-wii-channel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.emu-wii-channel {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #f7f9fc;
+  border: 3px solid #bcc6d6;
+  box-shadow: 0 4px 12px rgba(22, 32, 48, 0.1), inset 0 1px 0 #ffffff;
+  cursor: pointer;
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.emu-wii-channel:hover {
+  transform: translateY(-2px);
+  border-color: #6ea2e8;
+  box-shadow: 0 8px 18px rgba(34, 58, 92, 0.16);
+}
+
+.emu-wii-channel.is-selected {
+  border-color: #4b89dc;
+  box-shadow: 0 0 0 3px rgba(75, 137, 220, 0.28), 0 8px 20px rgba(34, 58, 92, 0.18);
+}
+
+.emu-wii-channel-screen {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: linear-gradient(180deg, #eef2f7 0%, #dce3ee 100%);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.emu-wii-channel-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.emu-wii-channel-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  color: #5d6c82;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.emu-wii-channel-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #b5c0d0;
+  font-size: 10px;
+  font-weight: 700;
+  color: #253142;
+}
+
+.emu-wii-channel-label {
+  padding: 10px 12px;
+  background: linear-gradient(180deg, #ffffff 0%, #eef2f7 100%);
+  border-top: 1px solid #d2dae6;
+  text-align: center;
+}
+
+.emu-wii-empty-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.emu-wii-channel-blank {
+  cursor: default;
+  opacity: 0.72;
+  background: #e1e6ee;
+  border-color: #c5cedb;
+  box-shadow: inset 0 2px 6px rgba(24, 34, 50, 0.06);
+}
+
+.emu-wii-channel-blank:hover {
+  transform: none;
+  border-color: #c5cedb;
+  box-shadow: inset 0 2px 6px rgba(24, 34, 50, 0.06);
+}
+
+.emu-wii-blank-mark {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #8b98ab;
+}
+
+.emu-wii-channel-title {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1b2432;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.emu-wii-dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 22px;
+  border-radius: 26px;
+  background: linear-gradient(180deg, rgba(249, 251, 253, 0.95) 0%, rgba(224, 230, 239, 0.96) 100%);
+  border: 2px solid #b5c0d0;
+  box-shadow: 0 6px 20px rgba(22, 32, 48, 0.12);
+}
+
+.emu-wii-dock-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.emu-wii-dock-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #18202c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.emu-wii-dock-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  color: #546378;
+}
+
+.emu-wii-dock-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.emu-wii-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.emu-wii-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffffff 0%, #e5ebf3 100%);
+  border: 2px solid #b5c0d0;
+  color: #1f2836;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.emu-wii-dock-btn:hover:not(:disabled) {
+  border-color: #4b89dc;
+}
+
+.emu-wii-dock-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.emu-wii-start-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 24px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #629ce8 0%, #3d79cc 100%);
+  border: 2px solid #2e65b3;
+  box-shadow: 0 3px 10px rgba(61, 121, 204, 0.28);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.emu-wii-start-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #70a7ef 0%, #4885d9 100%);
+}
+
+.emu-wii-start-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* --------------------------------------------------------------------------
+   4. PPSSPP (PSP) — Real CrossMediaBar (XMB) Layout
+   -------------------------------------------------------------------------- */
+.emu-psp-xmb {
+  background: linear-gradient(135deg, #101319 0%, #090b0f 100%);
+}
+
+.emu-psp-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(10, 12, 16, 0.88) 0%, rgba(10, 12, 16, 0.65) 55%, rgba(10, 12, 16, 0.84) 100%);
+}
+
+.emu-psp-wave {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.emu-psp-shell {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 22px 36px;
+  gap: 18px;
+}
+
+.emu-psp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.emu-psp-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.emu-psp-tag {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #a6adb8;
+}
+
+.emu-psp-heading {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #f5f7fa;
+}
+
+.emu-psp-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.emu-psp-cfg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #eef1f6;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.emu-psp-cfg-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.emu-psp-xmb-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding-top: 10px;
+}
+
+.emu-psp-crossbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 44px;
+  padding: 8px 0 14px;
+}
+
+.emu-psp-cat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: transparent;
+  border: none;
+  color: rgba(235, 240, 248, 0.45);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 150ms ease, transform 150ms ease;
+}
+
+.emu-psp-cat:hover {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.emu-psp-cat.is-active {
+  color: #ffffff;
+  transform: scale(1.08);
+  text-shadow: 0 0 14px rgba(255, 255, 255, 0.45);
+}
+
+.emu-psp-cat-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+}
+
+.emu-psp-cat-label {
+  letter-spacing: 0.04em;
+}
+
+.emu-psp-empty-float {
+  margin: auto;
+  text-align: center;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: #dbe2ec;
+}
+
+.emu-psp-empty-float h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.emu-psp-empty-float p {
+  margin: 0;
+  font-size: 13px;
+  color: #9aa3b2;
+}
+
+.emu-psp-xmb-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 40px;
+  align-items: center;
+}
+
+.emu-psp-vrail {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  overflow-y: auto;
+  padding-right: 8px;
+}
+
+.emu-psp-vitem {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: transparent;
+  border: none;
+  color: rgba(235, 240, 248, 0.58);
+  text-align: left;
+  cursor: pointer;
+  transition: color 130ms ease, transform 130ms ease, background 130ms ease;
+}
+
+.emu-psp-vitem:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.emu-psp-vitem.is-selected {
+  color: #ffffff;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 100%);
+  transform: translateX(6px);
+}
+
+.emu-psp-vbanner {
+  width: 64px;
+  height: 38px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.emu-psp-vbanner-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.emu-psp-vtext {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.emu-psp-vtitle {
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.emu-psp-vsub {
+  font-size: 11px;
+  color: rgba(220, 226, 236, 0.58);
+}
+
+.emu-psp-focus-panel {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  padding: 8px 0;
+  background: transparent;
+  border: none;
+}
+
+.emu-psp-cover-card {
+  width: 196px;
+  aspect-ratio: 2 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  background: rgba(20, 24, 30, 0.8);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.emu-psp-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.emu-psp-cover-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: #9aa3b2;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.emu-psp-detail {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.emu-psp-format-badge {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #ffffff;
+}
+
+.emu-psp-game-title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.14;
+  color: #ffffff;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.75);
+}
+
+.emu-psp-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 13px;
+  color: #cbd2de;
+}
+
+.emu-psp-meta-row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.emu-psp-save-line {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #b5becb;
+  word-break: break-all;
+}
+
+.emu-psp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.emu-psp-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 22px;
+  border-radius: 8px;
+  background: #f5f7fa;
+  border: 1px solid #ffffff;
+  color: #0e1015;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.emu-psp-primary-btn:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.emu-psp-primary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.emu-psp-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 15px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f0f3f8;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.emu-psp-secondary-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.emu-psp-secondary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 900px) {
+  .emu-ps2-body,
+  .emu-psp-xmb-grid {
+    grid-template-columns: 1fr;
+  }
+  .emu-ps2-inspector-top,
+  .emu-psp-focus-panel {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* ==========================================================================
+   5. Full-Window Emulator Hub & Console Chrome (Titlebar + Body + Statusbar)
+   ========================================================================== */
+
+.app-shell.emu-mode-active .main-scroll,
+.app-shell.emu-mode-active .main-scroll-fullbleed {
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+}
+
+.app-shell.emu-mode-active .titlebar::after {
+  display: none !important;
+}
+
+/* Seamless Sanctuary Theme Chrome on "Select an Emulator" Hub */
+.app-shell.emu-mode-active:not([class*="emu-chrome-"]),
+.app-shell.emu-mode-active:not([class*="emu-chrome-"]) .main-content,
+.app-shell.emu-mode-active:not([class*="emu-chrome-"]) .main-scroll,
+.app-shell.emu-mode-active:not([class*="emu-chrome-"]) .main-scroll-fullbleed,
+.app-shell.emu-mode-active:not([class*="emu-chrome-"]) .titlebar,
+.app-shell.emu-mode-active:not([class*="emu-chrome-"]) .statusbar {
+  background: var(--bg-app) !important;
+  background-image: none !important;
+}
+
+.app-shell.emu-mode-active:not([class*="emu-chrome-"]) .titlebar {
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+}
+
+.app-shell.emu-mode-active:not([class*="emu-chrome-"]) .statusbar {
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+}
+
+/* Dolphin (Wii & GameCube) — Bright Ceramic & Brushed Silver Chrome */
+[data-mode='dark'] .app-shell.emu-chrome-dolphin,
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .main-stage,
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .main-scroll,
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .main-scroll-fullbleed,
+.app-shell.emu-chrome-dolphin,
+.app-shell.emu-chrome-dolphin .main-stage,
+.app-shell.emu-chrome-dolphin .main-scroll {
+  background: #e6ebf2 !important;
+  background-color: #e6ebf2 !important;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .titlebar,
+[data-mode='dark'] .app-shell.emu-chrome-dolphin:not(.is-detail-view) .titlebar,
+.app-shell.emu-chrome-dolphin .titlebar {
+  background: linear-gradient(180deg, #f7f9fc 0%, #e1e7f0 100%) !important;
+  background-color: #e9eef5 !important;
+  border-bottom: 1px solid #b8c3d3 !important;
+  color: #141c28 !important;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .titlebar::after,
+.app-shell.emu-chrome-dolphin .titlebar::after {
+  display: none !important;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .titlebar-back-btn,
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .titlebar-console-btn,
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .brag-screenshot-btn,
+.app-shell.emu-chrome-dolphin .titlebar-back-btn,
+.app-shell.emu-chrome-dolphin .titlebar-console-btn,
+.app-shell.emu-chrome-dolphin .brag-screenshot-btn {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  border-color: #9aa7ba !important;
+  color: #141c28 !important;
+  opacity: 1 !important;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .titlebar-back-btn span,
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .titlebar-back-btn svg,
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .titlebar-console-btn span,
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .titlebar-console-btn svg,
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .brag-screenshot-btn span,
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .brag-screenshot-btn svg {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: #141c28 !important;
+  opacity: 1 !important;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .titlebar-back-btn:hover,
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .titlebar-console-btn:hover,
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .brag-screenshot-btn:hover {
+  border-color: #3b76c9 !important;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .titlebar-brand-capsule,
+.app-shell.emu-chrome-dolphin .titlebar-brand-capsule {
+  background: rgba(255, 255, 255, 0.82) !important;
+  border: 1px solid #b5c0d0 !important;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .titlebar-brand-label,
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .window-controls button,
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .window-controls button svg,
+.app-shell.emu-chrome-dolphin .titlebar-brand-label,
+.app-shell.emu-chrome-dolphin .window-controls button,
+.app-shell.emu-chrome-dolphin .window-controls button svg {
+  color: #141c28 !important;
+  opacity: 1 !important;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .window-controls button:hover {
+  background: rgba(20, 28, 40, 0.08) !important;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .window-controls button.close-control:hover {
+  background: #e11d48 !important;
+  color: #ffffff !important;
+}
+
+[data-mode='dark'] .app-shell.emu-chrome-dolphin .window-controls button.close-control:hover svg {
+  color: #ffffff !important;
+}
+
+.app-shell.emu-chrome-dolphin .statusbar {
+  background: linear-gradient(180deg, #e5ebf3 0%, #d4dce8 100%) !important;
+  border-top: 1px solid #b5c0d0 !important;
+  color: #18202c !important;
+}
+
+.app-shell.emu-chrome-dolphin .statusbar-item {
+  background: rgba(255, 255, 255, 0.85) !important;
+  border-color: #a9b5c7 !important;
+  color: #141c28 !important;
+}
+
+.app-shell.emu-chrome-dolphin .statusbar-shortcut-item,
+.app-shell.emu-chrome-dolphin .statusbar-shortcut-item span,
+.app-shell.emu-chrome-dolphin .statusbar kbd,
+.app-shell.emu-chrome-dolphin .statusbar .gamepad-glyph {
+  color: #141c28 !important;
+}
+
+.app-shell.emu-chrome-dolphin .statusbar kbd,
+.app-shell.emu-chrome-dolphin .statusbar .gamepad-glyph {
+  background: #dbe3ee !important;
+  border: 1px solid #9aa7ba !important;
+}
+
+.app-shell.emu-chrome-dolphin .statusbar-item svg {
+  color: #2c67ba !important;
+}
+
+/* PCSX2 (PS2) — Obsidian Monolith Chrome */
+.app-shell.emu-chrome-pcsx2,
+.app-shell.emu-chrome-pcsx2 .main-stage,
+.app-shell.emu-chrome-pcsx2 .main-scroll {
+  background: #05070c !important;
+}
+
+.app-shell.emu-chrome-pcsx2 .titlebar {
+  background: #060911 !important;
+  border-bottom: 1px solid rgba(124, 152, 196, 0.22) !important;
+  color: #e6eef9 !important;
+}
+
+.app-shell.emu-chrome-pcsx2 .titlebar::after {
+  display: none !important;
+}
+
+.app-shell.emu-chrome-pcsx2 .titlebar-back-btn,
+.app-shell.emu-chrome-pcsx2 .titlebar-console-btn,
+.app-shell.emu-chrome-pcsx2 .brag-screenshot-btn {
+  background: rgba(16, 24, 39, 0.9) !important;
+  border-color: rgba(124, 152, 196, 0.3) !important;
+  color: #d5e0f0 !important;
+}
+
+.app-shell.emu-chrome-pcsx2 .statusbar {
+  background: #060911 !important;
+  border-top: 1px solid rgba(124, 152, 196, 0.22) !important;
+  color: #9cb0cc !important;
+}
+
+.app-shell.emu-chrome-pcsx2 .statusbar-item {
+  background: rgba(16, 24, 39, 0.72) !important;
+  border-color: rgba(124, 152, 196, 0.2) !important;
+  color: #b4cbe8 !important;
+}
+
+.app-shell.emu-chrome-pcsx2 .statusbar-item svg {
+  color: #6b93d1 !important;
+}
+
+/* PPSSPP (PSP) — Graphite XMB Chrome */
+.app-shell.emu-chrome-ppsspp,
+.app-shell.emu-chrome-ppsspp .main-stage,
+.app-shell.emu-chrome-ppsspp .main-scroll {
+  background: #0c0e12 !important;
+}
+
+.app-shell.emu-chrome-ppsspp .titlebar {
+  background: #0d1015 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+  color: #f0f3f8 !important;
+}
+
+.app-shell.emu-chrome-ppsspp .titlebar::after {
+  display: none !important;
+}
+
+.app-shell.emu-chrome-ppsspp .titlebar-back-btn,
+.app-shell.emu-chrome-ppsspp .titlebar-console-btn,
+.app-shell.emu-chrome-ppsspp .brag-screenshot-btn {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  color: #eef1f6 !important;
+}
+
+.app-shell.emu-chrome-ppsspp .statusbar {
+  background: #0d1015 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
+  color: #c2c8d2 !important;
+}
+
+.app-shell.emu-chrome-ppsspp .statusbar-item {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: #e6ebf2 !important;
+}
+
+.app-shell.emu-chrome-ppsspp .statusbar-item svg {
+  color: #e6ebf2 !important;
+}

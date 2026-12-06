@@ -10,12 +10,12 @@
 [![AlternativeTo](https://img.shields.io/badge/AlternativeTo-Listed-267ecb?style=for-the-badge)](https://alternativeto.net/software/logpile-desktop/about/)
 
 <p align="center">
-  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.3.99/Logpile.Setup.1.3.99.exe">
-    <img src="https://img.shields.io/badge/Download-Installer%20(.exe)%20--%20v1.3.99-2ea44f?style=for-the-badge&logo=windows" alt="Download Installer" />
+  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.0/Logpile.Setup.1.4.0.exe">
+    <img src="https://img.shields.io/badge/Download-Installer%20(.exe)%20--%20v1.4.0-2ea44f?style=for-the-badge&logo=windows" alt="Download Installer" />
   </a>
   &nbsp;&nbsp;
-  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.3.99/Logpile-1.3.99-win.zip">
-    <img src="https://img.shields.io/badge/Download-Portable%20(.zip)%20--%20v1.3.99-0969da?style=for-the-badge&logo=zip" alt="Download Portable" />
+  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.0/Logpile-1.4.0-win.zip">
+    <img src="https://img.shields.io/badge/Download-Portable%20(.zip)%20--%20v1.4.0-0969da?style=for-the-badge&logo=zip" alt="Download Portable" />
   </a>
 </p>
 
@@ -52,7 +52,7 @@ Logpile is built for gamers who want the best offline PC game launcher, library 
 <details>
 <summary><strong>View comparison table as text</strong></summary>
 
-| Feature | Logpile v1.3.99 | Steam | Playnite | GOG Galaxy | LaunchBox |
+| Feature | Logpile v1.4.0 | Steam | Playnite | GOG Galaxy | LaunchBox |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Local Game Detection** | **Zero logins:** Scans drives & folders directly | Store account login required | Account logins required for library sync | GOG account login required | Account logins or store tokens required |
 | **PC Store & Launcher Coverage** | **22+ Stores & Custom Folders:** Steam, Epic, GOG, Xbox, EA, Ubisoft, Amazon, Itch.io, Battle.net, Riot, Rockstar, CDPR, Humble, HoYoPlay, Legacy, Wargaming & more | Steam only | Via store plugins | Via community integrations | Via store imports |
@@ -66,6 +66,7 @@ Logpile is built for gamers who want the best offline PC game launcher, library 
 | **Theme Studio & Custom CSS** | **Built-in:** Live CSS injector, natural language synthesis, 8 community themes | No | Third-party skin plugins | No | Themes via community themes |
 | **Full Page & 4K Brag Snaps** | **Built-in:** Continuous vertical dossier, dashboard & settings capture + 4K UHD gallery posters | Basic desktop screenshot | Screenshot plugins | Basic screenshot | Basic screenshot |
 | **Big Picture Console Mode** | **5 Theme Worlds:** Distinct 10-foot UIs, Couch OSK, Adaptive Glyphs & Voice AI | One fixed layout | Fullscreen mode (theme-dependent) | No | Paid Big Box mode |
+| **Emulator Support** | **Built-in (v1.4.0):** PCSX2, Dolphin & PPSSPP with console UIs & save backups | Manual non-Steam shortcuts only | Manual emulator setup | No | Built-in emulator importer |
 | **Controller Auto-Detect** | **Yes:** Instant Windows plug-and-play detection | Big Picture mode or manual setup | Wake-up button press required | Manual setup / limited | Wake-up button press required |
 | **Privacy & Offline First** | **100% Offline:** MIT open source, zero logins, zero tracking | Closed source, store accounts & tracking | Open source, relies on store logins | Closed source, accounts & telemetry | Closed source, logins for metadata |
 
@@ -149,14 +150,17 @@ Export your game sanctuary into balanced high-resolution gallery posters across 
 
 ---
 
-## What's New in v1.3.99
+## What's New in v1.4.0
 
-### Universal Safe Game Mover, Non-Blocking Background Engine & 24-Point Stability Overhaul
-- **Storage Aggregator & Universal Safe Game Mover:** Inspect per-drive storage across internal and USB drives by launcher, and safely move games between drives across Steam, Epic (v1 + v2), GOG, Amazon, itch.io, and Riot with consent-first launcher checks, destination verification, automatic rollback on error, and SQLite WAL/SHM sidecar backups.
-- **Non-Blocking Save Backups & Faster Library Scans:** Save folder scanning and ZIP compression now run in a dedicated background worker without freezing the app, paired with database indexes, debounced scan refreshes, and async file/image checks.
-- **Console Mode, Overlay & 24-Point Polish:** Fixed Game Dossier hook ordering, z-index layering above Console Mode chrome, responsive `1024px–1280px` Console Mode ribbon, Dark Mode lock with improved community theme contrast, transparent Gaming Assistant (`#overlay`) window with dedicated `#hud` rendering, persisted Console Mode / FPS HUD settings, SteamGridDB **Test Key**, and inline confirmations replacing native dialogs.
+### Emulator Mode (PCSX2, Dolphin, and PPSSPP)
+- **Separate Emulators Tab:** Added an **Emulators** button in the left sidebar next to **Installed**, **All games**, and **Today's Pick**. Console ROMs stay completely separate from your PC library, with a **Return to Desktop** button in the titlebar.
+- **Settings → Emulators:** Pick your main Emulators folder to auto-detect **PCSX2**, **Dolphin**, and **PPSSPP** executables, console ROM subfolders (`\PS2`, `\Wii`, `\GameCube`, `\PSP`), and portable/Documents save folders. You can also browse paths manually and link each emulator's save folder to Logpile's background ZIP Save Backup worker.
+- **Console-Authentic UIs + 16:9 Hero Art:** Each emulator renders in its own system layout instead of reusing desktop cards—**PCSX2** uses a PS2 Monolith Browser, **Dolphin** uses a bright ceramic/silver Wii Channel Grid, and **PPSSPP** uses a PSP CrossMediaBar (XMB), with your focused game's 16:9 hero artwork in the background.
+- **Clean ROM Title & Multi-Disc Parsing:** Strips region/revision/dump tags (`(USA)`, `(Rev 1)`, `[!]`), groups `.m3u` multi-disc playlists, routes `.elf` to PCSX2 and `.dol` to Dolphin, and derives clean titles from parent folders for `EBOOT.PBP` and `boot.dol` files.
 
-👉 **[View Full Version History & Changelog (v1.3.5 - v1.3.99)](CHANGELOG.md)**
+> **Note on Emulator Mode:** This is the first pass at emulator support (PCSX2, Dolphin, and PPSSPP). I'm not an emulator expert and tested this mostly with free homebrew files (and PCSX2 without a PS2 BIOS). If you run into any bugs with your own ISOs, save folders, or custom setups, please open an issue on GitHub so we can fix it in v1.4.1+.
+
+👉 **[View Full Version History & Changelog (v1.3.5 - v1.4.0)](CHANGELOG.md)**
 
 ---
 
@@ -173,8 +177,8 @@ Export your game sanctuary into balanced high-resolution gallery posters across 
 
 ### For Gamers
 1. Grab the latest installer or portable archive from [Releases](https://github.com/ritesh-soni-logpile/logpile/releases/latest):
-   - **Installer:** [`Logpile.Setup.1.3.99.exe`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.3.99/Logpile.Setup.1.3.99.exe)
-   - **Portable (.zip):** [`Logpile-1.3.99-win.zip`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.3.99/Logpile-1.3.99-win.zip)
+   - **Installer:** [`Logpile.Setup.1.4.0.exe`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.0/Logpile.Setup.1.4.0.exe)
+   - **Portable (.zip):** [`Logpile-1.4.0-win.zip`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.0/Logpile-1.4.0-win.zip)
 2. Extract or install to any internal drive or portable SSD (`logpile_data/` stores all assets self-contained).
 3. *(Optional)* Drop any quantized `.gguf` model into the `/models` directory to enable offline conversational backlog guidance.
 
