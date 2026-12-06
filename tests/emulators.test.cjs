@@ -318,7 +318,7 @@ test('v1.4.0 Emulator Engine (PCSX2, Dolphin, PPSSPP)', async (t) => {
 
   await t.test('registry exposes all 7 v1.4.0 + v1.4.1 emulators cleanly', () => {
     const defs = getEmulatorDefinitions()
-    assert.deepEqual(defs.map((d) => d.id), ['pcsx2', 'dolphin', 'ppsspp', 'mgba', 'melonds', 'mesen', 'bsnes'])
+    assert.deepEqual(defs.map((d) => d.id), ['pcsx2', 'dolphin', 'ppsspp', 'mgba', 'melonds', 'mesen', 'bsnes', 'rmg', 'stella', 'a7800', 'handy', 'altirra'])
   })
 
   await t.test('v1.4.1 Classic Nintendo & Handheld batch: detects mGBA, melonDS, Mesen, bsnes, maps ROM subfolders, cleans titles, builds CLI flags, and links saves', async () => {
@@ -441,6 +441,64 @@ test('v1.4.0 Emulator Engine (PCSX2, Dolphin, PPSSPP)', async (t) => {
       db = null
     } finally {
       try { db?.close?.() } catch {}
+      try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
+    }
+  })
+
+  await t.test('v1.4.2 N64 & Atari Classic batch: detects RMG, Stella, a7800, Handy, Altirra, maps ROM subfolders, cleans titles, and builds CLI flags', async () => {
+    const tmp = makeTempDir('logpile-emu-v142-')
+    try {
+      const rmgExe = path.join(tmp, 'RMG-Portable-Windows64-v0.9.0', 'RMG.exe')
+      const stellaExe = path.join(tmp, 'Stella-7.0c-windows', 'Stella-7.0c', 'Stella.exe')
+      const a7800Exe = path.join(tmp, 'a7800-win-v5.2', 'a7800.exe')
+      const handyExe = path.join(tmp, 'Handy', 'handy.exe')
+      const altirraExe = path.join(tmp, 'Altirra-4.40', 'Altirra64.exe')
+
+      writeFile(rmgExe)
+      writeFile(stellaExe)
+      writeFile(a7800Exe)
+      writeFile(handyExe)
+      writeFile(altirraExe)
+
+      const romsRoot = path.join(tmp, 'ROMs')
+      writeFile(path.join(romsRoot, 'N64', 'Super Mario 64 (USA).z64'), 'n64')
+      writeFile(path.join(romsRoot, '2600', 'Pitfall! (USA).a26'), '2600')
+      writeFile(path.join(romsRoot, '7800', 'Food Fight (USA).a78'), '7800')
+      writeFile(path.join(romsRoot, 'Lynx', 'Chips Challenge (USA).lnx'), 'lynx')
+      writeFile(path.join(romsRoot, 'Atari 800', 'Star Raiders (USA).atr'), 'atr')
+
+      const { detected } = detectEmulatorsInRoot(tmp, { documentsDir: path.join(tmp, 'NoDocs') })
+
+      assert.equal(path.normalize(detected.rmg.exePath), path.normalize(rmgExe))
+      assert.equal(detected.rmg.romFolders.length, 1)
+      assert.equal(path.normalize(detected.stella.exePath), path.normalize(stellaExe))
+      assert.equal(detected.stella.romFolders.length, 1)
+      assert.equal(path.normalize(detected.a7800.exePath), path.normalize(a7800Exe))
+      assert.equal(detected.a7800.romFolders.length, 1)
+      assert.equal(path.normalize(detected.handy.exePath), path.normalize(handyExe))
+      assert.equal(detected.handy.romFolders.length, 1)
+      assert.equal(path.normalize(detected.altirra.exePath), path.normalize(altirraExe))
+      assert.equal(detected.altirra.romFolders.length, 1)
+
+      assert.equal(cleanRomTitle('Super Mario 64 (USA).z64'), 'Super Mario 64')
+      assert.equal(cleanRomTitle('Pitfall! (USA).a26'), 'Pitfall!')
+      assert.equal(cleanRomTitle('Food Fight (USA).a78'), 'Food Fight')
+      assert.equal(cleanRomTitle('Chips Challenge (USA).lnx'), 'Chips Challenge')
+      assert.equal(cleanRomTitle('Star Raiders (USA).atr'), 'Star Raiders')
+
+      assert.match(buildEmulatorLaunchArgs('rmg', 'C:\\ROMs\\N64\\SM64.z64'), /^--fullscreen "C:\\ROMs\\N64\\SM64\.z64"$/)
+      assert.match(buildEmulatorLaunchArgs('stella', 'C:\\ROMs\\2600\\Pitfall.a26'), /^-fullscreen 1 "C:\\ROMs\\2600\\Pitfall\.a26"$/)
+      assert.match(buildEmulatorLaunchArgs('altirra', 'C:\\ROMs\\800\\Star.atr'), /^\/f "C:\\ROMs\\800\\Star\.atr"$/)
+
+      if (fs.existsSync('K:\\Emulators')) {
+        const liveDet = detectEmulatorsInRoot('K:\\Emulators')
+        assert.ok(liveDet.detected.rmg?.exePath)
+        assert.ok(liveDet.detected.stella?.exePath)
+        assert.ok(liveDet.detected.a7800?.exePath)
+        assert.ok(liveDet.detected.handy?.exePath)
+        assert.ok(liveDet.detected.altirra?.exePath)
+      }
+    } finally {
       try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
     }
   })

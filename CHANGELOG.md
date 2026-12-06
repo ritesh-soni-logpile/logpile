@@ -4,6 +4,20 @@ All notable changes to [Logpile](https://github.com/ritesh-soni-logpile/logpile)
 
 ---
 
+## [v1.4.2] — 2026-12-06
+
+### N64 & Atari Classic Emulators (RMG, Stella, a7800, Handy, Altirra)
+- **5 New Emulators with Console-Native UIs:**
+  - **RMG** (Nintendo 64) — Charcoal N64 cartridge deck with primary-color controller accents (`.z64`, `.n64`, `.v64`).
+  - **Stella** (Atari 2600) — Walnut woodgrain & brushed metal VCS deck (`.a26`, `.bin`).
+  - **a7800** (Atari 7800) — Black & brushed silver ProSystem deck (`.a78`, `.bin`).
+  - **Handy** (Atari Lynx) — Dark-slate handheld bezel with amber LED accents (`.lnx`).
+  - **Altirra** (Atari 8-bit / 5200) — Classic 800XL cream & brown computer deck (`.atr`, `.xex`, `.a52`, `.car`).
+- **ROM Extension & Subfolder Support:** Added `.z64`, `.n64`, `.v64`, `.a26`, `.a78`, `.lnx`, `.atr`, `.xex`, `.a52`, and `.car` to `cleanRomTitle` and auto-mapped `\N64`, `\2600`, `\7800`, `\Lynx`, and `\Atari 800` subfolders.
+- **Note on Emulator Mode:** Tested with mocked ROMs and automated unit tests (`tests/emulators.test.cjs`), not full commercial game backups. If you hit any issues with your own ROMs or setups, open an issue on GitHub.
+
+---
+
 ## [v1.4.1] — 2026-12-06
 
 ### Classic Nintendo & Handheld Emulators (mGBA, melonDS, Mesen, bsnes)
