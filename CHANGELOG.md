@@ -4,6 +4,18 @@ All notable changes to [Logpile](https://github.com/ritesh-soni-logpile/logpile)
 
 ---
 
+## [v1.4.4] — 2026-12-06
+
+### Multi-Core Frontends & Jaguar (RetroArch, ares, BigPEmu)
+- **3 New Emulators with Console-Native UIs:**
+  - **RetroArch** (Multi-Core) — Ozone dark-slate & teal UI with `.lpl` playlist & ROM support.
+  - **ares** (Multi-System: Genesis / Saturn / Neo Geo / Master System / 32X) — Obsidian & cobalt-blue deck (`.md`, `.gen`, `.smd`, `.sms`, `.gg`, `.32x`, `.chd`, `.cue`, `.ngp`, `.ngc`).
+  - **BigPEmu** (Atari Jaguar) — Matte-black & crimson 64-bit Jaguar cartridge deck (`.j64`, `.jag`, `.abs`, `.cof`).
+- **ROM Extension & Subfolder Support:** Added `.lpl`, `.7z`, `.md`, `.gen`, `.smd`, `.sms`, `.gg`, `.32x`, `.ngp`, `.ngc`, `.j64`, `.jag`, `.abs`, `.cof`, and `.rom` to `cleanRomTitle` and auto-mapped `\RetroArch`, `\Genesis`, `\Saturn`, `\Neo Geo`, and `\Jaguar` subfolders.
+- **Note on Emulator Mode:** Tested with mocked ROMs and automated unit tests (`tests/emulators.test.cjs`), not full commercial game backups. If you hit any issues with your own ROMs or setups, open an issue on GitHub.
+
+---
+
 ## [v1.4.3] — 2026-12-06
 
 ### Major Console Emulators (DuckStation, Lime 3DS, Cemu)

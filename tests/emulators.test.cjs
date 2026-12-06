@@ -318,7 +318,7 @@ test('v1.4.0 Emulator Engine (PCSX2, Dolphin, PPSSPP)', async (t) => {
 
   await t.test('registry exposes all 7 v1.4.0 + v1.4.1 emulators cleanly', () => {
     const defs = getEmulatorDefinitions()
-    assert.deepEqual(defs.map((d) => d.id), ['pcsx2', 'dolphin', 'ppsspp', 'mgba', 'melonds', 'mesen', 'bsnes', 'rmg', 'stella', 'a7800', 'handy', 'altirra', 'duckstation', 'lime3ds', 'cemu'])
+    assert.deepEqual(defs.map((d) => d.id), ['pcsx2', 'dolphin', 'ppsspp', 'mgba', 'melonds', 'mesen', 'bsnes', 'rmg', 'stella', 'a7800', 'handy', 'altirra', 'duckstation', 'lime3ds', 'cemu', 'retroarch', 'ares', 'bigpemu'])
   })
 
   await t.test('v1.4.1 Classic Nintendo & Handheld batch: detects mGBA, melonDS, Mesen, bsnes, maps ROM subfolders, cleans titles, builds CLI flags, and links saves', async () => {
@@ -541,6 +541,49 @@ test('v1.4.0 Emulator Engine (PCSX2, Dolphin, PPSSPP)', async (t) => {
         assert.ok(liveDet.detected.duckstation?.exePath)
         assert.ok(liveDet.detected.lime3ds?.exePath)
         assert.ok(liveDet.detected.cemu?.exePath)
+      }
+    } finally {
+      try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
+    }
+  })
+
+  await t.test('v1.4.4 Multi-Core & Jaguar batch: detects RetroArch, ares, BigPEmu, maps ROM subfolders, cleans titles, and builds CLI flags', async () => {
+    const tmp = makeTempDir('logpile-emu-v144-')
+    try {
+      const raExe = path.join(tmp, 'Retro Arch', 'retroarch.exe')
+      const aresExe = path.join(tmp, 'ares-windows-x64', 'ares-v148', 'ares.exe')
+      const jagExe = path.join(tmp, 'BigPEmu_v1221', 'BigPEmu.exe')
+
+      writeFile(raExe)
+      writeFile(aresExe)
+      writeFile(jagExe)
+
+      const romsRoot = path.join(tmp, 'ROMs')
+      writeFile(path.join(romsRoot, 'RetroArch', 'Arcade Classics.lpl'), 'lpl')
+      writeFile(path.join(romsRoot, 'Genesis', 'Sonic the Hedgehog 2 (World).md'), 'md')
+      writeFile(path.join(romsRoot, 'Jaguar', 'Tempest 2000 (USA).j64'), 'j64')
+
+      const { detected } = detectEmulatorsInRoot(tmp, { documentsDir: path.join(tmp, 'NoDocs') })
+
+      assert.equal(path.normalize(detected.retroarch.exePath), path.normalize(raExe))
+      assert.ok(detected.retroarch.romFolders.length >= 1)
+      assert.equal(path.normalize(detected.ares.exePath), path.normalize(aresExe))
+      assert.equal(detected.ares.romFolders.length, 1)
+      assert.equal(path.normalize(detected.bigpemu.exePath), path.normalize(jagExe))
+      assert.equal(detected.bigpemu.romFolders.length, 1)
+
+      assert.equal(cleanRomTitle('Sonic the Hedgehog 2 (World).md'), 'Sonic the Hedgehog 2')
+      assert.equal(cleanRomTitle('Tempest 2000 (USA).j64'), 'Tempest 2000')
+
+      assert.match(buildEmulatorLaunchArgs('retroarch', 'C:\\ROMs\\RetroArch\\Arcade.lpl'), /^-f "C:\\ROMs\\RetroArch\\Arcade\.lpl"$/)
+      assert.match(buildEmulatorLaunchArgs('ares', 'C:\\ROMs\\Genesis\\Sonic2.md'), /^--fullscreen "C:\\ROMs\\Genesis\\Sonic2\.md"$/)
+      assert.match(buildEmulatorLaunchArgs('bigpemu', 'C:\\ROMs\\Jaguar\\Tempest2000.j64'), /^-fullscreen "C:\\ROMs\\Jaguar\\Tempest2000\.j64"$/)
+
+      if (fs.existsSync('K:\\Emulators')) {
+        const liveDet = detectEmulatorsInRoot('K:\\Emulators')
+        assert.ok(liveDet.detected.retroarch?.exePath)
+        assert.ok(liveDet.detected.ares?.exePath)
+        assert.ok(liveDet.detected.bigpemu?.exePath)
       }
     } finally {
       try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
