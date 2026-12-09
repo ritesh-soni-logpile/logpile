@@ -30,11 +30,14 @@ export function HandyLynxView({
   onRefetchArtwork,
   onOpenSettings,
   onBackToHub,
+  emuConfig,
   backupBusyId,
   filterQuery,
   onFilterChange,
 }) {
   const selectedGame = games[selectedIndex] || games[0] || null
+  const title = selectedGame ? (selectedGame.canonical_title || selectedGame.title || 'Untitled Lynx Card') : ''
+  const sizeBytes = selectedGame ? (selectedGame.install_size_bytes ?? selectedGame.size_bytes ?? 0) : 0
   const heroSrc = selectedGame ? normalizeArtworkUrl(selectedGame.hero_url || selectedGame.cover_url) : null
   const coverSrc = selectedGame ? normalizeArtworkUrl(selectedGame.cover_url || selectedGame.hero_url) : null
 
@@ -45,15 +48,15 @@ export function HandyLynxView({
         if (e.key === 'Escape') onBackToHub?.()
         return
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault()
         onSelectIndex((selectedIndex + 1) % games.length)
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault()
         onSelectIndex((selectedIndex - 1 + games.length) % games.length)
       } else if (e.key === 'Enter' && selectedGame) {
         e.preventDefault()
-        onLaunch(selectedGame)
+        onLaunch?.(selectedGame)
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onBackToHub?.()
@@ -64,105 +67,119 @@ export function HandyLynxView({
   }, [games, selectedIndex, selectedGame, onSelectIndex, onLaunch, onBackToHub])
 
   return (
-    <div className="emu-console-root emu-lynx-root">
-      <div className="emu-hero-backdrop">
-        {heroSrc && <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />}
-        <div className="emu-lynx-vignette" />
-      </div>
-
-      <header className="emu-lynx-topbar">
-        <div className="emu-lynx-brand">
-          <button type="button" className="emu-lynx-btn" onClick={onBackToHub}>
-            <ArrowLeft size={16} /> Emulators
-          </button>
-          <span className="emu-lynx-badge">HANDY · ATARI LYNX</span>
+    <div className="emu-console-root emu-lynx-shell-root">
+      {heroSrc && (
+        <div className="emu-hero-backdrop" aria-hidden="true">
+          <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />
+          <div className="emu-lynx-scrim" />
         </div>
-        <div className="emu-lynx-controls">
-          <input
-            type="text"
-            className="emu-lynx-search"
-            value={filterQuery}
-            onChange={(e) => onFilterChange(e.target.value)}
-            placeholder="Filter Lynx cards..."
-          />
-          <button type="button" className="emu-lynx-btn" onClick={onOpenSettings}>
-            <FolderOpen size={14} /> Paths
-          </button>
-        </div>
-      </header>
+      )}
 
-      <div className="emu-lynx-body">
-        <aside className="emu-lynx-list">
-          <div className="emu-lynx-list-head">
-            <span>LYNX CARDS</span>
-            <span>{games.length}</span>
+      <div className="emu-lynx-wrapper">
+        <header className="emu-lynx-header">
+          <div className="emu-lynx-brand">
+            <button type="button" className="emu-lynx-btn" onClick={onBackToHub}>
+              <ArrowLeft size={15} /> Emulators
+            </button>
+            <span className="emu-lynx-led" />
+            <div>
+              <span className="emu-lynx-kicker">ATARI LYNX HANDHELD · 1989</span>
+              <h1 className="emu-lynx-heading">Handy Portable Deck</h1>
+            </div>
           </div>
-          <div className="emu-lynx-list-scroll">
+          <div className="emu-lynx-header-actions">
+            <input
+              type="text"
+              className="emu-lynx-search"
+              value={filterQuery}
+              onChange={(e) => onFilterChange(e.target.value)}
+              placeholder="Filter Lynx cards..."
+            />
+            <button type="button" className="emu-lynx-btn" onClick={onOpenSettings}>
+              <FolderOpen size={14} /> Paths
+            </button>
+          </div>
+        </header>
+
+        {/* Horizontal Lynx Handheld Console Housing */}
+        <section className="emu-lynx-handheld-frame">
+          <div className="emu-lynx-left-controls" aria-hidden="true">
+            <div className="emu-lynx-dpad">+</div>
+            <div className="emu-lynx-opt-col">
+              <span>OPT 1</span>
+              <span>PAUSE</span>
+              <span>OPT 2</span>
+            </div>
+          </div>
+
+          <div className="emu-lynx-lcd-bezel">
             {games.length === 0 ? (
-              <div className="emu-lynx-empty">
-                <p>No Atari Lynx ROMs found.</p>
-                <button type="button" className="emu-lynx-btn" onClick={onOpenSettings}>Map Lynx Folder</button>
+              <div className="emu-lynx-lcd-empty">
+                <Disc size={38} />
+                <h2>No Lynx Game Cards Found</h2>
+                <p>{emuConfig?.exePath ? 'Handy detected. Map your Lynx ROM folder (.lnx).' : 'Configure Handy in Settings → Emulators.'}</p>
+                <button type="button" className="emu-lynx-amber-btn" onClick={onOpenSettings}>Configure Paths</button>
               </div>
-            ) : (
-              games.map((g, idx) => (
+            ) : selectedGame && (
+              <div className="emu-lynx-lcd-content">
+                <div className="emu-lynx-lcd-art">
+                  {coverSrc ? <img src={coverSrc} alt={title} /> : <Disc size={44} />}
+                </div>
+                <div className="emu-lynx-lcd-info">
+                  <span className="emu-lynx-card-pill">LYNX CARD · {getRomExtensionLabel(selectedGame)}</span>
+                  <h2 className="emu-lynx-lcd-title">{title}</h2>
+                  <div className="emu-lynx-lcd-meta">
+                    <span><Clock size={13} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
+                    <span><HardDrive size={13} /> {formatSize(sizeBytes)}</span>
+                  </div>
+                  <div className="emu-lynx-lcd-actions">
+                    <button type="button" className="emu-lynx-amber-btn" onClick={() => onLaunch?.(selectedGame)}>
+                      <Play size={15} fill="currentColor" /> Play Card
+                    </button>
+                    <button type="button" className="emu-lynx-btn" onClick={() => onBackupSaves?.(selectedGame)} disabled={backupBusyId === selectedGame.id}>
+                      <Archive size={13} /> {backupBusyId === selectedGame.id ? 'Saving...' : 'EEPROM'}
+                    </button>
+                    <button type="button" className="emu-lynx-btn" onClick={() => onOpenGuide?.(selectedGame)}>
+                      <BookOpen size={13} /> Guide
+                    </button>
+                    <button type="button" className="emu-lynx-btn" onClick={() => onRefetchArtwork?.(selectedGame)}>
+                      <ImageIcon size={13} /> Art
+                    </button>
+                    <button type="button" className="emu-lynx-btn" onClick={() => onOpenDossier?.(selectedGame)}>
+                      Dossier
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="emu-lynx-right-controls" aria-hidden="true">
+            <span className="emu-lynx-ab-btn">A</span>
+            <span className="emu-lynx-ab-btn">B</span>
+          </div>
+        </section>
+
+        {/* Bottom Slim Card Tray */}
+        {games.length > 0 && (
+          <div className="emu-lynx-card-tray">
+            {games.map((g, idx) => {
+              const gTitle = g.canonical_title || g.title || 'Untitled'
+              return (
                 <button
                   key={g.id}
                   type="button"
-                  className={`emu-lynx-item ${idx === selectedIndex ? 'is-active' : ''}`}
+                  className={`emu-lynx-tray-item ${idx === selectedIndex ? 'is-selected' : ''}`}
                   onClick={() => onSelectIndex(idx)}
-                  onDoubleClick={() => onLaunch(g)}
+                  onDoubleClick={() => onLaunch?.(g)}
                 >
-                  <span className="emu-lynx-item-title">{g.title}</span>
-                  <span className="emu-lynx-item-ext">{getRomExtensionLabel(g)}</span>
+                  <span className="emu-lynx-tray-title">{gTitle}</span>
+                  <span className="emu-lynx-tray-ext">{getRomExtensionLabel(g)}</span>
                 </button>
-              ))
-            )}
+              )
+            })}
           </div>
-        </aside>
-
-        <main className="emu-lynx-stage">
-          {selectedGame ? (
-            <div className="emu-lynx-card">
-              <div className="emu-lynx-cover-wrap">
-                {coverSrc ? (
-                  <img src={coverSrc} alt={selectedGame.title} className="emu-lynx-cover" />
-                ) : (
-                  <div className="emu-lynx-cover-fallback">
-                    <Disc size={44} />
-                    <span>{getRomExtensionLabel(selectedGame)}</span>
-                  </div>
-                )}
-              </div>
-              <div className="emu-lynx-info">
-                <span className="emu-lynx-kicker">ATARI LYNX · {getRomExtensionLabel(selectedGame)}</span>
-                <h1 className="emu-lynx-title">{selectedGame.title}</h1>
-                <div className="emu-lynx-meta">
-                  <span><Clock size={14} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
-                  <span><HardDrive size={14} /> {formatSize(selectedGame.size_bytes)}</span>
-                </div>
-                <div className="emu-lynx-actions">
-                  <button type="button" className="emu-lynx-play" onClick={() => onLaunch(selectedGame)}>
-                    <Play size={16} fill="currentColor" /> Play Card
-                  </button>
-                  <button type="button" className="emu-lynx-btn" onClick={() => onBackupSaves(selectedGame)} disabled={backupBusyId === selectedGame.id}>
-                    <Archive size={14} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Backup Saves'}
-                  </button>
-                  <button type="button" className="emu-lynx-btn" onClick={() => onOpenGuide(selectedGame)}>
-                    <BookOpen size={14} /> Guide
-                  </button>
-                  <button type="button" className="emu-lynx-btn" onClick={() => onRefetchArtwork(selectedGame)}>
-                    <ImageIcon size={14} /> Art
-                  </button>
-                  <button type="button" className="emu-lynx-btn" onClick={() => onOpenDossier(selectedGame)}>
-                    Dossier
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="emu-lynx-empty-stage">Select an Atari Lynx card to play.</div>
-          )}
-        </main>
+        )}
       </div>
     </div>
   )

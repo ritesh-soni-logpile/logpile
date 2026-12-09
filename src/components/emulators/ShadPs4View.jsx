@@ -30,13 +30,15 @@ export function ShadPs4View({
   onRefetchArtwork,
   onOpenSettings,
   onBackToHub,
+  emuConfig,
   backupBusyId,
   filterQuery,
   onFilterChange,
 }) {
   const selectedGame = games[selectedIndex] || games[0] || null
+  const title = selectedGame ? (selectedGame.canonical_title || selectedGame.title || 'Untitled PS4 App') : ''
+  const sizeBytes = selectedGame ? (selectedGame.install_size_bytes ?? selectedGame.size_bytes ?? 0) : 0
   const heroSrc = selectedGame ? normalizeArtworkUrl(selectedGame.hero_url || selectedGame.cover_url) : null
-  const coverSrc = selectedGame ? normalizeArtworkUrl(selectedGame.cover_url || selectedGame.hero_url) : null
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -45,15 +47,15 @@ export function ShadPs4View({
         if (e.key === 'Escape') onBackToHub?.()
         return
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault()
         onSelectIndex((selectedIndex + 1) % games.length)
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault()
         onSelectIndex((selectedIndex - 1 + games.length) % games.length)
       } else if (e.key === 'Enter' && selectedGame) {
         e.preventDefault()
-        onLaunch(selectedGame)
+        onLaunch?.(selectedGame)
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onBackToHub?.()
@@ -64,105 +66,99 @@ export function ShadPs4View({
   }, [games, selectedIndex, selectedGame, onSelectIndex, onLaunch, onBackToHub])
 
   return (
-    <div className="emu-console-root emu-ps4-root">
-      <div className="emu-hero-backdrop">
-        {heroSrc && <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />}
-        <div className="emu-ps4-vignette" />
-      </div>
-
-      <header className="emu-ps4-topbar">
-        <div className="emu-ps4-brand">
-          <button type="button" className="emu-ps4-btn" onClick={onBackToHub}>
-            <ArrowLeft size={16} /> Emulators
-          </button>
-          <span className="emu-ps4-badge">SHADPS4 · PLAYSTATION 4</span>
+    <div className="emu-console-root emu-orbis-root">
+      {heroSrc && (
+        <div className="emu-hero-backdrop" aria-hidden="true">
+          <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />
+          <div className="emu-orbis-scrim" />
         </div>
-        <div className="emu-ps4-controls">
-          <input
-            type="text"
-            className="emu-ps4-search"
-            value={filterQuery}
-            onChange={(e) => onFilterChange(e.target.value)}
-            placeholder="Filter PS4 titles..."
-          />
-          <button type="button" className="emu-ps4-btn" onClick={onOpenSettings}>
-            <FolderOpen size={14} /> Paths
-          </button>
-        </div>
-      </header>
+      )}
 
-      <div className="emu-ps4-body">
-        <aside className="emu-ps4-list">
-          <div className="emu-ps4-list-head">
-            <span>ORBIS LIBRARY</span>
-            <span>{games.length}</span>
-          </div>
-          <div className="emu-ps4-list-scroll">
-            {games.length === 0 ? (
-              <div className="emu-ps4-empty">
-                <p>No PS4 titles found.</p>
-                <button type="button" className="emu-ps4-btn" onClick={onOpenSettings}>Map PS4 Folder</button>
-              </div>
-            ) : (
-              games.map((g, idx) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  className={`emu-ps4-item ${idx === selectedIndex ? 'is-active' : ''}`}
-                  onClick={() => onSelectIndex(idx)}
-                  onDoubleClick={() => onLaunch(g)}
-                >
-                  <span className="emu-ps4-item-title">{g.title}</span>
-                  <span className="emu-ps4-item-ext">{getRomExtensionLabel(g)}</span>
-                </button>
-              ))
-            )}
-          </div>
-        </aside>
+      {/* PS4 Royal Blue Flowing Wave */}
+      <svg className="emu-orbis-wave-svg" viewBox="0 0 1440 420" preserveAspectRatio="none" aria-hidden="true">
+        <path fill="rgba(59,130,246,0.08)" d="M0,190 C380,80 780,310 1440,140 L1440,420 L0,420 Z" />
+        <path fill="none" stroke="rgba(147,197,253,0.22)" strokeWidth="2" d="M0,190 C380,80 780,310 1440,140" />
+      </svg>
 
-        <main className="emu-ps4-stage">
-          {selectedGame ? (
-            <div className="emu-ps4-card">
-              <div className="emu-ps4-cover-wrap">
-                {coverSrc ? (
-                  <img src={coverSrc} alt={selectedGame.title} className="emu-ps4-cover" />
-                ) : (
-                  <div className="emu-ps4-cover-fallback">
-                    <Disc size={44} />
-                    <span>{getRomExtensionLabel(selectedGame)}</span>
-                  </div>
-                )}
-              </div>
-              <div className="emu-ps4-info">
-                <span className="emu-ps4-kicker">PLAYSTATION 4 · {getRomExtensionLabel(selectedGame)}</span>
-                <h1 className="emu-ps4-title">{selectedGame.title}</h1>
-                <div className="emu-ps4-meta">
-                  <span><Clock size={14} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
-                  <span><HardDrive size={14} /> {formatSize(selectedGame.size_bytes)}</span>
-                </div>
-                <div className="emu-ps4-actions">
-                  <button type="button" className="emu-ps4-play" onClick={() => onLaunch(selectedGame)}>
-                    <Play size={16} fill="currentColor" /> Start Application
+      <div className="emu-orbis-shell">
+        <header className="emu-orbis-topbar">
+          <div className="emu-orbis-brand">
+            <button type="button" className="emu-orbis-btn" onClick={onBackToHub}>
+              <ArrowLeft size={15} /> Emulators
+            </button>
+            <span className="emu-orbis-badge">PS4 ORBIS · SHADPS4</span>
+          </div>
+          <div className="emu-orbis-controls">
+            <input
+              type="text"
+              className="emu-orbis-search"
+              value={filterQuery}
+              onChange={(e) => onFilterChange(e.target.value)}
+              placeholder="Filter PS4 library..."
+            />
+            <button type="button" className="emu-orbis-btn" onClick={onOpenSettings}>
+              <FolderOpen size={14} /> Paths
+            </button>
+          </div>
+        </header>
+
+        {games.length === 0 ? (
+          <div className="emu-orbis-empty-center">
+            <Disc size={44} />
+            <h2>PS4 Content Area Empty</h2>
+            <p>{emuConfig?.exePath ? 'shadPS4 detected. Map your PS4 packages (.pkg, .bin, .elf).' : 'Configure shadPS4 in Settings → Emulators.'}</p>
+            <button type="button" className="emu-orbis-start-btn" onClick={onOpenSettings}>Open Settings → Emulators</button>
+          </div>
+        ) : (
+          <main className="emu-orbis-stage">
+            {/* Horizontal Square PS4 Content Ribbon */}
+            <div className="emu-orbis-ribbon">
+              {games.map((g, idx) => {
+                const gTitle = g.canonical_title || g.title || 'Untitled'
+                const thumb = normalizeArtworkUrl(g.cover_url || g.hero_url)
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={`emu-orbis-tile ${idx === selectedIndex ? 'is-selected' : ''}`}
+                    onClick={() => onSelectIndex(idx)}
+                    onDoubleClick={() => onLaunch?.(g)}
+                  >
+                    <div className="emu-orbis-tile-art">
+                      {thumb ? <img src={thumb} alt={gTitle} /> : <Disc size={38} />}
+                    </div>
+                    <span className="emu-orbis-tile-label">{gTitle}</span>
                   </button>
-                  <button type="button" className="emu-ps4-btn" onClick={() => onBackupSaves(selectedGame)} disabled={backupBusyId === selectedGame.id}>
-                    <Archive size={14} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Backup Savedata'}
-                  </button>
-                  <button type="button" className="emu-ps4-btn" onClick={() => onOpenGuide(selectedGame)}>
-                    <BookOpen size={14} /> Guide
-                  </button>
-                  <button type="button" className="emu-ps4-btn" onClick={() => onRefetchArtwork(selectedGame)}>
-                    <ImageIcon size={14} /> Art
-                  </button>
-                  <button type="button" className="emu-ps4-btn" onClick={() => onOpenDossier(selectedGame)}>
-                    Dossier
-                  </button>
-                </div>
-              </div>
+                )
+              })}
             </div>
-          ) : (
-            <div className="emu-ps4-empty-stage">Select a PlayStation 4 title to launch.</div>
-          )}
-        </main>
+
+            {/* Orbis Drop-Down Start Sheet */}
+            {selectedGame && (
+              <section className="emu-orbis-sheet">
+                <div className="emu-orbis-sheet-meta">
+                  <span className="emu-orbis-tag">PLAYSTATION 4 · {getRomExtensionLabel(selectedGame)}</span>
+                  <h2 className="emu-orbis-title">{title}</h2>
+                  <div className="emu-orbis-stats">
+                    <span><Clock size={13} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
+                    <span><HardDrive size={13} /> {formatSize(sizeBytes)}</span>
+                  </div>
+                </div>
+                <div className="emu-orbis-actions">
+                  <button type="button" className="emu-orbis-start-btn" onClick={() => onLaunch?.(selectedGame)}>
+                    <Play size={16} fill="currentColor" /> Start
+                  </button>
+                  <button type="button" className="emu-orbis-btn" onClick={() => onBackupSaves?.(selectedGame)} disabled={backupBusyId === selectedGame.id}>
+                    <Archive size={14} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Savedata'}
+                  </button>
+                  <button type="button" className="emu-orbis-btn" onClick={() => onOpenGuide?.(selectedGame)}><BookOpen size={14} /> Guide</button>
+                  <button type="button" className="emu-orbis-btn" onClick={() => onRefetchArtwork?.(selectedGame)}><ImageIcon size={14} /> Art</button>
+                  <button type="button" className="emu-orbis-btn" onClick={() => onOpenDossier?.(selectedGame)}>Overview</button>
+                </div>
+              </section>
+            )}
+          </main>
+        )}
       </div>
     </div>
   )

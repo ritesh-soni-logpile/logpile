@@ -6,83 +6,36 @@ All notable changes to [Logpile](https://github.com/ritesh-soni-logpile/logpile)
 
 ## [v1.4.8] — 2026-12-10
 
-### Linux Beta (Desktop, Steam Deck / SteamOS, Bazzite, ChimeraOS)
-- **Linux Build Targets & CI:** Added `AppImage`, `.deb`, and `.tar.gz` targets (`npm run dist:linux`) plus an `ubuntu-latest` GitHub Actions job in `.github/workflows/release.yml` so pushing a tag builds Linux alongside Windows.
-- **Cross-Platform Backend (`osPlatform.cjs`):** Replaced Windows-only `reg.exe`, PowerShell, `tasklist`, and `Win32_LogicalDisk` paths with Linux `ps`, `df -B1 -P` (including SteamOS `/run/media/` mounts), `/sys/class/hwmon` thermal sensors, `/sys/class/power_supply` battery reading, and `lspci` GPU detection. Safely gated Windows-only PresentMon, HWiNFO, UAC, and Speech Recognition on Linux.
-- **Native Linux Store Scanners (`linuxStoreScanner.cjs`):** Discovers Linux **Steam** (`.local/share/Steam` & Flatpak), **Heroic Games Launcher** (Epic / GOG / Amazon), **Lutris**, **Bottles**, and **Flatpak** games.
-- **Linux Emulator Detection:** Auto-detects `.AppImage` and native Linux binaries across all 25 supported emulators.
-- **Note on Linux Build:** Built and automated-tested (`tests/linuxPort.test.cjs`) on Windows ahead of live weekend USB/pendrive testing on SteamOS/Bazzite/Linux desktop before promoting to `v1.5.0`.
+### All 25 Emulators with Dedicated Console UIs, Master ROMs Root & Linux Beta
+This release rolls up all emulator platform additions, UI overhauls, scanner upgrades, and Linux support since `v1.4.1` into one release.
 
----
-
-## [v1.4.7] — 2026-12-09
-
-### Master Emulator & ROMs Root Selectors + Clean Per-Emulator Overrides
-- **Separate Master ROMs Root Selector (`Settings → Emulators`):** Added a dedicated **Master ROMs Root** (`romsRootDir`) alongside **Master Emulators Root** (`rootDir`), so you can keep your emulators on one drive and your ROMs on another while still auto-mapping all 25 consoles in one click.
-- **Clean Collapsible Per-Emulator Cards:** Added search filtering, `All / Configured / Missing Exe` filter pills, `Expand All / Collapse All` toggles, and collapsible per-emulator rows keeping every individual `.exe`, ROM folder, save folder, and extra launch-arg override easy to reach without a wall of inputs.
-
----
-
-## [v1.4.6] — 2026-12-09
-
-### Final 5 Emulators & Full 25-Emulator Milestone (RPCS3, Vita3K, Eden, shadPS4, ES-DE)
-- **5 New Emulators & Frontends with Console-Native UIs:**
-  - **RPCS3** (PlayStation 3) — Obsidian & brushed-silver XMB deck with `savedata` backups (`.iso`, `.bin`, `.pkg`, `.self`, `.edat`).
-  - **Vita3K** (PlayStation Vita) — LiveArea cobalt-blue deck for `.vpk` packages and `ux0/user/00/savedata` backups.
-  - **Eden** (Nintendo Switch) — Horizon dark-charcoal & neon red/blue deck (`.nsp`, `.xci`, `.nro`, `.nca`).
-  - **shadPS4** (PlayStation 4) — Orbis deep-blue & white deck with `savedata` backups (`.pkg`, `.bin`, `.elf`).
-  - **ES-DE** (EmulationStation Desktop Edition) — Slate frontend bridge for `gamelist.xml` and direct ES-DE launch.
-- **Full 25-Emulator Coverage:** All 25 emulators/frontends now auto-detect executables, map ROM subfolders, clean titles, and link save folders.
-- **Note on Emulator Mode:** Tested with free homebrew ROMs and automated unit tests (`tests/emulators.test.cjs`), not full commercial game backups. If you hit any issues with your own ROMs or setups, open an issue on GitHub.
-
----
-
-## [v1.4.5] — 2026-12-06
-
-### Xbox Family Emulators (xemu, Xenia Canary)
-- **2 New Emulators with Console-Native UIs:**
-  - **xemu** (Original Xbox) — Matte-black & neon-green OG Xbox dashboard (`.iso`, `.xiso`, `-full-screen -dvd_path`).
-  - **Xenia Canary** (Xbox 360) — Silver & lime-green Xbox 360 blades deck (`.iso`, `.xex`, `.zar`, `--fullscreen`).
-- **ROM Extension & Subfolder Support:** Added `.xiso` and `.zar` to `cleanRomTitle` and auto-mapped `\Xbox` and `\Xbox 360` subfolders.
-- **Note on Emulator Mode:** Tested with mocked ROMs and automated unit tests (`tests/emulators.test.cjs`), not full commercial game backups. If you hit any issues with your own ISOs or setups, open an issue on GitHub.
-
----
-
-## [v1.4.4] — 2026-12-06
-
-### Multi-Core Frontends & Jaguar (RetroArch, ares, BigPEmu)
-- **3 New Emulators with Console-Native UIs:**
-  - **RetroArch** (Multi-Core) — Ozone dark-slate & teal UI with `.lpl` playlist & ROM support.
-  - **ares** (Multi-System: Genesis / Saturn / Neo Geo / Master System / 32X) — Obsidian & cobalt-blue deck (`.md`, `.gen`, `.smd`, `.sms`, `.gg`, `.32x`, `.chd`, `.cue`, `.ngp`, `.ngc`).
-  - **BigPEmu** (Atari Jaguar) — Matte-black & crimson 64-bit Jaguar cartridge deck (`.j64`, `.jag`, `.abs`, `.cof`).
-- **ROM Extension & Subfolder Support:** Added `.lpl`, `.7z`, `.md`, `.gen`, `.smd`, `.sms`, `.gg`, `.32x`, `.ngp`, `.ngc`, `.j64`, `.jag`, `.abs`, `.cof`, and `.rom` to `cleanRomTitle` and auto-mapped `\RetroArch`, `\Genesis`, `\Saturn`, `\Neo Geo`, and `\Jaguar` subfolders.
-- **Note on Emulator Mode:** Tested with mocked ROMs and automated unit tests (`tests/emulators.test.cjs`), not full commercial game backups. If you hit any issues with your own ROMs or setups, open an issue on GitHub.
-
----
-
-## [v1.4.3] — 2026-12-06
-
-### Major Console Emulators (DuckStation, Lime 3DS, Cemu)
-- **3 New Emulators with Console-Native UIs:**
-  - **DuckStation** (PlayStation 1) — Classic 1994 PlayStation grey deck with multi-disc `.m3u` and memory card backups (`.chd`, `.cue`, `.pbp`, `.m3u`, `.iso`, `.bin`).
-  - **Lime 3DS** (Nintendo 3DS) — Crisp ice-blue 3DS Home Menu with SDMC save backups (`.3ds`, `.cci`, `.cia`, `.cxi`).
-  - **Cemu** (Wii U) — Glossy Wii U GamePad deck with `mlc01` save path mapping (`.wua`, `.wux`, `.wud`, `.rpx`).
-- **ROM Extension & Subfolder Support:** Added `.cue`, `.3ds`, `.cci`, `.cia`, `.cxi`, `.wua`, `.wux`, `.wud`, and `.rpx` to `cleanRomTitle` and auto-mapped `\PS1`, `\3DS`, and `\Wii U` subfolders.
-- **Note on Emulator Mode:** Tested with mocked ROMs and automated unit tests (`tests/emulators.test.cjs`), not full commercial game backups. If you hit any issues with your own ROMs or setups, open an issue on GitHub.
-
----
-
-## [v1.4.2] — 2026-12-06
-
-### N64 & Atari Classic Emulators (RMG, Stella, a7800, Handy, Altirra)
-- **5 New Emulators with Console-Native UIs:**
-  - **RMG** (Nintendo 64) — Charcoal N64 cartridge deck with primary-color controller accents (`.z64`, `.n64`, `.v64`).
-  - **Stella** (Atari 2600) — Walnut woodgrain & brushed metal VCS deck (`.a26`, `.bin`).
-  - **a7800** (Atari 7800) — Black & brushed silver ProSystem deck (`.a78`, `.bin`).
-  - **Handy** (Atari Lynx) — Dark-slate handheld bezel with amber LED accents (`.lnx`).
-  - **Altirra** (Atari 8-bit / 5200) — Classic 800XL cream & brown computer deck (`.atr`, `.xex`, `.a52`, `.car`).
-- **ROM Extension & Subfolder Support:** Added `.z64`, `.n64`, `.v64`, `.a26`, `.a78`, `.lnx`, `.atr`, `.xex`, `.a52`, and `.car` to `cleanRomTitle` and auto-mapped `\N64`, `\2600`, `\7800`, `\Lynx`, and `\Atari 800` subfolders.
-- **Note on Emulator Mode:** Tested with mocked ROMs and automated unit tests (`tests/emulators.test.cjs`), not full commercial game backups. If you hit any issues with your own ROMs or setups, open an issue on GitHub.
+- **18 New Emulators & Frontends with Structurally Dedicated Console UIs (25 Total):**
+  - **RMG** (Nintendo 64) — Charcoal 3D cartridge carousel with C-button / A-B controller dock (`.z64`, `.n64`, `.v64`).
+  - **Stella** (Atari 2600) — Walnut woodgrain & chrome switch fascia, phosphor CRT display with scanlines, and ribbed cartridge end-label rack (`.a26`, `.bin`).
+  - **a7800** (Atari 7800) — Brushed-metal ProSystem rainbow stripe bar, cover strip, and console deck (`.a78`, `.bin`).
+  - **Handy** (Atari Lynx) — Horizontal Lynx handheld hardware bezel with D-pad/OPT controls, amber LED, and bottom card tray (`.lnx`).
+  - **Altirra** (Atari 8-bit / 5200) — Classic 800XL cream & brown fascia, silver function keys, and amber DOS `D1:` directory index (`.atr`, `.xex`, `.a52`, `.car`).
+  - **DuckStation** (PlayStation 1) — 1994 BIOS geometric Memory Card 15-block grid and CD tray with multi-disc `.m3u` support (`.chd`, `.cue`, `.pbp`, `.m3u`, `.iso`, `.bin`).
+  - **Lime 3DS** (Nintendo 3DS) — Glossy ceramic Home Menu with stacked 3D top banner and square Touch Screen icon grid (`.3ds`, `.cci`, `.cia`, `.cxi`).
+  - **Cemu** (Wii U) — Glossy WaraWara Plaza tile grid with translucent frosted GamePad bottom dock and `mlc01` save mapping (`.wua`, `.wux`, `.wud`, `.rpx`).
+  - **RetroArch** (Multi-Core) — Authentic 3-pane Ozone UI (left category rail, center `.lpl` / ROM list, right boxart inspector).
+  - **ares** (Multi-System: Genesis / Saturn / Neo Geo / Master System / 32X) — Angled Cover-Flow shelf with bottom transport deck (`.md`, `.gen`, `.smd`, `.sms`, `.gg`, `.32x`, `.chd`, `.cue`, `.ngp`, `.ngc`).
+  - **BigPEmu** (Atari Jaguar) — Matte-black console arch with curved 64-bit crimson trim, cart spotlight, and 12-key keypad strip (`.j64`, `.jag`, `.abs`, `.cof`).
+  - **xemu** (Original Xbox) — 2001 neon-green pulsing orb backdrop, slanted translucent menu pills, and jewel detail bay (`.iso`, `.xiso`).
+  - **Xenia Canary** (Xbox 360) — Metallic Guide ring header with color-coded vertical Blade spines (`Games / Saves / Setup`), cover strip, and details deck (`.iso`, `.xex`, `.zar`).
+  - **RPCS3** (PlayStation 3) — Animated silk wave, horizontal XMB category bar, vertical game column, and frosted inspector panel (`.iso`, `.bin`, `.pkg`, `.self`, `.edat`).
+  - **Vita3K** (PlayStation Vita) — Cobalt LiveArea glossy spherical icon bubbles and top-right peel-corner launch sheet (`.vpk`).
+  - **Eden** (Nintendo Switch) — Horizon dark-charcoal single-row square tile carousel with bottom circular applet dock (`.nsp`, `.xci`, `.nro`, `.nca`).
+  - **shadPS4** (PlayStation 4) — Royal-blue Orbis wave, horizontal software ribbon, and drop-down Start Application drawer (`.pkg`, `.bin`, `.elf`).
+  - **ES-DE** (EmulationStation Desktop Edition) — Full marquee hero stage over a translucent bottom gamelist strip for `gamelist.xml` and direct frontend launch.
+- **Game Title & File Size Bug Fix across Emulator Views:** Fixed all `v1.4.2–v1.4.6` emulator views reading `title` and `size_bytes` instead of SQLite's `canonical_title` and `install_size_bytes`, so scanned ROM titles and sizes display accurately alongside save-backup/guide/art/dossier actions.
+- **Master Emulator & ROMs Root Selectors (`Settings → Emulators`):** Separate **Master Emulators Root** (`rootDir`) and **Master ROMs Root** (`romsRootDir`) selectors so you can store emulators and ROMs on different drives while auto-mapping all 25 consoles cleanly, plus collapsible per-emulator cards with `All / Configured / Missing Exe` filters.
+- **Linux Beta (Desktop, Steam Deck / SteamOS, Bazzite, ChimeraOS):**
+  - Added `AppImage`, `.deb`, and `.tar.gz` build targets (`npm run dist:linux`) plus an `ubuntu-latest` GitHub Actions job in `.github/workflows/release.yml` so tagging a release builds Windows and Linux together.
+  - Replaced Windows-only registry/PowerShell/WMI paths (`osPlatform.cjs`) with Linux `ps`, `df -B1 -P` (including SteamOS `/run/media/` mounts), `/sys/class/hwmon`, `/sys/class/power_supply`, and `lspci`.
+  - Added native Linux store scanners (`linuxStoreScanner.cjs`) for Steam (`.local/share/Steam` & Flatpak), Heroic (Epic/GOG/Amazon), Lutris, Bottles, and Flatpak, plus `.AppImage` / binary detection across all 25 emulators.
+- **Descriptive GitHub Release Titles:** Updated `.github/workflows/release.yml` so GitHub Releases pull the release subtitle directly from `CHANGELOG.md` (`Logpile vX.Y.Z — <Subtitle>`).
+- **Note on Emulator & Linux Testing:** All 25 emulators were tested with free homebrew ROMs and automated unit tests (`tests/emulators.test.cjs`), not full commercial game backups; Linux builds and scanners were unit-tested via mocked Linux paths (`tests/linuxPort.test.cjs`) ahead of live USB/handheld hardware testing for `v1.5.0`. If you hit issues with your own ROMs or Linux setup, open an issue on GitHub.
 
 ---
 

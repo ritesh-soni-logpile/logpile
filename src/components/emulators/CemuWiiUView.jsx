@@ -30,13 +30,15 @@ export function CemuWiiUView({
   onRefetchArtwork,
   onOpenSettings,
   onBackToHub,
+  emuConfig,
   backupBusyId,
   filterQuery,
   onFilterChange,
 }) {
   const selectedGame = games[selectedIndex] || games[0] || null
+  const title = selectedGame ? (selectedGame.canonical_title || selectedGame.title || 'Untitled Wii U Title') : ''
+  const sizeBytes = selectedGame ? (selectedGame.install_size_bytes ?? selectedGame.size_bytes ?? 0) : 0
   const heroSrc = selectedGame ? normalizeArtworkUrl(selectedGame.hero_url || selectedGame.cover_url) : null
-  const coverSrc = selectedGame ? normalizeArtworkUrl(selectedGame.cover_url || selectedGame.hero_url) : null
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -45,15 +47,15 @@ export function CemuWiiUView({
         if (e.key === 'Escape') onBackToHub?.()
         return
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault()
         onSelectIndex((selectedIndex + 1) % games.length)
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault()
         onSelectIndex((selectedIndex - 1 + games.length) % games.length)
       } else if (e.key === 'Enter' && selectedGame) {
         e.preventDefault()
-        onLaunch(selectedGame)
+        onLaunch?.(selectedGame)
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onBackToHub?.()
@@ -64,105 +66,103 @@ export function CemuWiiUView({
   }, [games, selectedIndex, selectedGame, onSelectIndex, onLaunch, onBackToHub])
 
   return (
-    <div className="emu-console-root emu-wiiu-root">
-      <div className="emu-hero-backdrop">
-        {heroSrc && <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />}
-        <div className="emu-wiiu-vignette" />
-      </div>
-
-      <header className="emu-wiiu-topbar">
-        <div className="emu-wiiu-brand">
-          <button type="button" className="emu-wiiu-btn" onClick={onBackToHub}>
-            <ArrowLeft size={16} /> Emulators
-          </button>
-          <span className="emu-wiiu-badge">CEMU · WII U GAMEPAD</span>
+    <div className="emu-console-root emu-wiiu-plaza-root">
+      {heroSrc && (
+        <div className="emu-hero-backdrop" aria-hidden="true">
+          <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />
+          <div className="emu-wiiu-scrim" />
         </div>
-        <div className="emu-wiiu-controls">
-          <input
-            type="text"
-            className="emu-wiiu-search"
-            value={filterQuery}
-            onChange={(e) => onFilterChange(e.target.value)}
-            placeholder="Filter Wii U titles..."
-          />
-          <button type="button" className="emu-wiiu-btn" onClick={onOpenSettings}>
-            <FolderOpen size={14} /> Paths
-          </button>
-        </div>
-      </header>
+      )}
 
-      <div className="emu-wiiu-body">
-        <aside className="emu-wiiu-list">
-          <div className="emu-wiiu-list-head">
-            <span>WII U CHANNELS</span>
-            <span>{games.length}</span>
+      <div className="emu-wiiu-shell">
+        <header className="emu-wiiu-topbar">
+          <div className="emu-wiiu-brand">
+            <button type="button" className="emu-wiiu-pill-btn" onClick={onBackToHub}>
+              <ArrowLeft size={15} /> Emulators
+            </button>
+            <div>
+              <span className="emu-wiiu-kicker">WII U · WARAWARA PLAZA &amp; GAMEPAD</span>
+              <h1 className="emu-wiiu-heading">Cemu Channels</h1>
+            </div>
           </div>
-          <div className="emu-wiiu-list-scroll">
-            {games.length === 0 ? (
-              <div className="emu-wiiu-empty">
-                <p>No Wii U ROMs found.</p>
-                <button type="button" className="emu-wiiu-btn" onClick={onOpenSettings}>Map Wii U Folder</button>
-              </div>
-            ) : (
-              games.map((g, idx) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  className={`emu-wiiu-item ${idx === selectedIndex ? 'is-active' : ''}`}
-                  onClick={() => onSelectIndex(idx)}
-                  onDoubleClick={() => onLaunch(g)}
-                >
-                  <span className="emu-wiiu-item-title">{g.title}</span>
-                  <span className="emu-wiiu-item-ext">{getRomExtensionLabel(g)}</span>
-                </button>
-              ))
-            )}
+          <div className="emu-wiiu-controls">
+            <input
+              type="text"
+              className="emu-wiiu-search"
+              value={filterQuery}
+              onChange={(e) => onFilterChange(e.target.value)}
+              placeholder="Filter Wii U titles..."
+            />
+            <button type="button" className="emu-wiiu-pill-btn" onClick={onOpenSettings}>
+              <FolderOpen size={14} /> Paths
+            </button>
           </div>
-        </aside>
+        </header>
 
-        <main className="emu-wiiu-stage">
-          {selectedGame ? (
-            <div className="emu-wiiu-card">
-              <div className="emu-wiiu-cover-wrap">
-                {coverSrc ? (
-                  <img src={coverSrc} alt={selectedGame.title} className="emu-wiiu-cover" />
-                ) : (
-                  <div className="emu-wiiu-cover-fallback">
-                    <Disc size={44} />
-                    <span>{getRomExtensionLabel(selectedGame)}</span>
+        {games.length === 0 ? (
+          <div className="emu-wiiu-empty-center">
+            <Disc size={44} />
+            <h2>Wii U Menu Empty</h2>
+            <p>{emuConfig?.exePath ? 'Cemu detected. Map your Wii U ROM folder (.wua, .wux, .rpx).' : 'Configure Cemu in Settings → Emulators.'}</p>
+            <button type="button" className="emu-wiiu-start-btn" onClick={onOpenSettings}>Open Settings → Emulators</button>
+          </div>
+        ) : (
+          <div className="emu-wiiu-plaza-stage">
+            <div className="emu-wiiu-tile-grid">
+              {games.map((g, idx) => {
+                const gTitle = g.canonical_title || g.title || 'Untitled'
+                const thumb = normalizeArtworkUrl(g.hero_url || g.cover_url)
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={`emu-wiiu-channel-tile ${idx === selectedIndex ? 'is-selected' : ''}`}
+                    onClick={() => onSelectIndex(idx)}
+                    onDoubleClick={() => onLaunch?.(g)}
+                  >
+                    <div className="emu-wiiu-tile-screen">
+                      {thumb ? <img src={thumb} alt={gTitle} /> : <Disc size={30} />}
+                    </div>
+                    <div className="emu-wiiu-tile-caption">
+                      <span className="emu-wiiu-tile-title">{gTitle}</span>
+                      <span className="emu-wiiu-tile-ext">{getRomExtensionLabel(g)}</span>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {selectedGame && (
+              <footer className="emu-wiiu-gamepad-dock">
+                <div className="emu-wiiu-dock-meta">
+                  <span className="emu-wiiu-dock-tag">WII U · {getRomExtensionLabel(selectedGame)}</span>
+                  <h2 className="emu-wiiu-dock-title">{title}</h2>
+                  <div className="emu-wiiu-dock-stats">
+                    <span><Clock size={13} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
+                    <span><HardDrive size={13} /> {formatSize(sizeBytes)}</span>
                   </div>
-                )}
-              </div>
-              <div className="emu-wiiu-info">
-                <span className="emu-wiiu-kicker">WII U · {getRomExtensionLabel(selectedGame)}</span>
-                <h1 className="emu-wiiu-title">{selectedGame.title}</h1>
-                <div className="emu-wiiu-meta">
-                  <span><Clock size={14} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
-                  <span><HardDrive size={14} /> {formatSize(selectedGame.size_bytes)}</span>
                 </div>
-                <div className="emu-wiiu-actions">
-                  <button type="button" className="emu-wiiu-play" onClick={() => onLaunch(selectedGame)}>
-                    <Play size={16} fill="currentColor" /> Start Software
+                <div className="emu-wiiu-dock-actions">
+                  <button type="button" className="emu-wiiu-start-btn" onClick={() => onLaunch?.(selectedGame)}>
+                    <Play size={15} fill="currentColor" /> Start Software
                   </button>
-                  <button type="button" className="emu-wiiu-btn" onClick={() => onBackupSaves(selectedGame)} disabled={backupBusyId === selectedGame.id}>
-                    <Archive size={14} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Backup mlc01'}
+                  <button type="button" className="emu-wiiu-pill-btn" onClick={() => onBackupSaves?.(selectedGame)} disabled={backupBusyId === selectedGame.id}>
+                    <Archive size={13} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Backup mlc01'}
                   </button>
-                  <button type="button" className="emu-wiiu-btn" onClick={() => onOpenGuide(selectedGame)}>
-                    <BookOpen size={14} /> Guide
+                  <button type="button" className="emu-wiiu-pill-btn" onClick={() => onOpenGuide?.(selectedGame)}>
+                    <BookOpen size={13} /> Guide
                   </button>
-                  <button type="button" className="emu-wiiu-btn" onClick={() => onRefetchArtwork(selectedGame)}>
-                    <ImageIcon size={14} /> Art
+                  <button type="button" className="emu-wiiu-pill-btn" onClick={() => onRefetchArtwork?.(selectedGame)}>
+                    <ImageIcon size={13} /> Art
                   </button>
-                  <button type="button" className="emu-wiiu-btn" onClick={() => onOpenDossier(selectedGame)}>
+                  <button type="button" className="emu-wiiu-pill-btn" onClick={() => onOpenDossier?.(selectedGame)}>
                     Dossier
                   </button>
                 </div>
-              </div>
-            </div>
-          ) : (
-            <div className="emu-wiiu-empty-stage">Select a Wii U title to launch.</div>
-          )}
-        </main>
+              </footer>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )

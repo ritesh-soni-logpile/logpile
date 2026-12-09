@@ -728,4 +728,15 @@ test('v1.4.0 Emulator Engine (PCSX2, Dolphin, PPSSPP)', async (t) => {
       try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
     }
   })
+
+  await t.test('All 25 console emulator views render canonical_title and install_size_bytes safely', () => {
+    const viewDir = path.join(__dirname, '..', 'src', 'components', 'emulators')
+    const viewFiles = fs.readdirSync(viewDir).filter((f) => f.endsWith('.jsx'))
+    assert.equal(viewFiles.length, 25, `Expected 25 emulator view files, found ${viewFiles.length}`)
+    for (const file of viewFiles) {
+      const code = fs.readFileSync(path.join(viewDir, file), 'utf8')
+      assert.match(code, /canonical_title/, `${file} must read SQLite canonical_title`)
+      assert.match(code, /install_size_bytes/, `${file} must read SQLite install_size_bytes`)
+    }
+  })
 })

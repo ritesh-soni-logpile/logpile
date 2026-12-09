@@ -30,11 +30,14 @@ export function Stella2600View({
   onRefetchArtwork,
   onOpenSettings,
   onBackToHub,
+  emuConfig,
   backupBusyId,
   filterQuery,
   onFilterChange,
 }) {
   const selectedGame = games[selectedIndex] || games[0] || null
+  const title = selectedGame ? (selectedGame.canonical_title || selectedGame.title || 'Untitled VCS Cart') : ''
+  const sizeBytes = selectedGame ? (selectedGame.install_size_bytes ?? selectedGame.size_bytes ?? 0) : 0
   const heroSrc = selectedGame ? normalizeArtworkUrl(selectedGame.hero_url || selectedGame.cover_url) : null
   const coverSrc = selectedGame ? normalizeArtworkUrl(selectedGame.cover_url || selectedGame.hero_url) : null
 
@@ -45,15 +48,15 @@ export function Stella2600View({
         if (e.key === 'Escape') onBackToHub?.()
         return
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault()
         onSelectIndex((selectedIndex + 1) % games.length)
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault()
         onSelectIndex((selectedIndex - 1 + games.length) % games.length)
       } else if (e.key === 'Enter' && selectedGame) {
         e.preventDefault()
-        onLaunch(selectedGame)
+        onLaunch?.(selectedGame)
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onBackToHub?.()
@@ -64,105 +67,115 @@ export function Stella2600View({
   }, [games, selectedIndex, selectedGame, onSelectIndex, onLaunch, onBackToHub])
 
   return (
-    <div className="emu-console-root emu-2600-root">
-      <div className="emu-hero-backdrop">
-        {heroSrc && <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />}
-        <div className="emu-2600-vignette" />
-      </div>
-
-      <header className="emu-2600-topbar">
-        <div className="emu-2600-brand">
-          <button type="button" className="emu-2600-btn" onClick={onBackToHub}>
-            <ArrowLeft size={16} /> Emulators
-          </button>
-          <span className="emu-2600-badge">STELLA · ATARI 2600 VCS</span>
+    <div className="emu-console-root emu-2600-wood-root">
+      {heroSrc && (
+        <div className="emu-hero-backdrop" aria-hidden="true">
+          <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />
+          <div className="emu-2600-scrim" />
         </div>
-        <div className="emu-2600-controls">
-          <input
-            type="text"
-            className="emu-2600-search"
-            value={filterQuery}
-            onChange={(e) => onFilterChange(e.target.value)}
-            placeholder="Filter 2600 cartridges..."
-          />
-          <button type="button" className="emu-2600-btn" onClick={onOpenSettings}>
-            <FolderOpen size={14} /> Paths
-          </button>
-        </div>
-      </header>
+      )}
 
-      <div className="emu-2600-body">
-        <aside className="emu-2600-list">
-          <div className="emu-2600-list-head">
-            <span>VCS CARTRIDGES</span>
-            <span>{games.length}</span>
-          </div>
-          <div className="emu-2600-list-scroll">
-            {games.length === 0 ? (
-              <div className="emu-2600-empty">
-                <p>No Atari 2600 ROMs found.</p>
-                <button type="button" className="emu-2600-btn" onClick={onOpenSettings}>Map 2600 Folder</button>
-              </div>
-            ) : (
-              games.map((g, idx) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  className={`emu-2600-item ${idx === selectedIndex ? 'is-active' : ''}`}
-                  onClick={() => onSelectIndex(idx)}
-                  onDoubleClick={() => onLaunch(g)}
-                >
-                  <span className="emu-2600-item-title">{g.title}</span>
-                  <span className="emu-2600-item-ext">{getRomExtensionLabel(g)}</span>
-                </button>
-              ))
-            )}
-          </div>
-        </aside>
-
-        <main className="emu-2600-stage">
-          {selectedGame ? (
-            <div className="emu-2600-card">
-              <div className="emu-2600-cover-wrap">
-                {coverSrc ? (
-                  <img src={coverSrc} alt={selectedGame.title} className="emu-2600-cover" />
-                ) : (
-                  <div className="emu-2600-cover-fallback">
-                    <Disc size={44} />
-                    <span>{getRomExtensionLabel(selectedGame)}</span>
-                  </div>
-                )}
-              </div>
-              <div className="emu-2600-info">
-                <span className="emu-2600-kicker">ATARI 2600 · {getRomExtensionLabel(selectedGame)}</span>
-                <h1 className="emu-2600-title">{selectedGame.title}</h1>
-                <div className="emu-2600-meta">
-                  <span><Clock size={14} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
-                  <span><HardDrive size={14} /> {formatSize(selectedGame.size_bytes)}</span>
-                </div>
-                <div className="emu-2600-actions">
-                  <button type="button" className="emu-2600-play" onClick={() => onLaunch(selectedGame)}>
-                    <Play size={16} fill="currentColor" /> Play Cartridge
-                  </button>
-                  <button type="button" className="emu-2600-btn" onClick={() => onBackupSaves(selectedGame)} disabled={backupBusyId === selectedGame.id}>
-                    <Archive size={14} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Backup Saves'}
-                  </button>
-                  <button type="button" className="emu-2600-btn" onClick={() => onOpenGuide(selectedGame)}>
-                    <BookOpen size={14} /> Guide
-                  </button>
-                  <button type="button" className="emu-2600-btn" onClick={() => onRefetchArtwork(selectedGame)}>
-                    <ImageIcon size={14} /> Art
-                  </button>
-                  <button type="button" className="emu-2600-btn" onClick={() => onOpenDossier(selectedGame)}>
-                    Dossier
-                  </button>
-                </div>
-              </div>
+      {/* Top Woodgrain & Chrome Switch Console Panel */}
+      <div className="emu-2600-console-shell">
+        <header className="emu-2600-woodgrain-fascia">
+          <div className="emu-2600-switch-group">
+            <button type="button" className="emu-2600-chrome-switch" onClick={onBackToHub}>
+              <ArrowLeft size={14} />
+              <span>POWER · BACK</span>
+            </button>
+            <div className="emu-2600-badge-plate">
+              <span className="emu-2600-kicker">ATARI 2600 VCS · 1977</span>
+              <h1 className="emu-2600-heading">STELLA WOODGRAIN CONSOLE</h1>
             </div>
-          ) : (
-            <div className="emu-2600-empty-stage">Select an Atari 2600 cartridge to play.</div>
-          )}
-        </main>
+          </div>
+          <div className="emu-2600-switch-group">
+            <input
+              type="text"
+              className="emu-2600-search"
+              value={filterQuery}
+              onChange={(e) => onFilterChange(e.target.value)}
+              placeholder="Search VCS carts..."
+            />
+            <button type="button" className="emu-2600-chrome-switch" onClick={onOpenSettings}>
+              <FolderOpen size={14} />
+              <span>SELECT · PATHS</span>
+            </button>
+          </div>
+        </header>
+
+        {games.length === 0 ? (
+          <div className="emu-2600-empty-center">
+            <Disc size={44} />
+            <h2>No Atari 2600 Cartridges Inserted</h2>
+            <p>{emuConfig?.exePath ? 'Stella is ready. Map your 2600 ROMs folder (.a26, .bin).' : 'Configure Stella in Settings → Emulators.'}</p>
+            <button type="button" className="emu-2600-orange-btn" onClick={onOpenSettings}>Open Settings → Emulators</button>
+          </div>
+        ) : (
+          <div className="emu-2600-crt-and-rack">
+            {/* CRT Monitor Frame */}
+            {selectedGame && (
+              <section className="emu-2600-crt-bezel">
+                <div className="emu-2600-crt-screen">
+                  <div className="emu-2600-crt-scanlines" aria-hidden="true" />
+                  <div className="emu-2600-crt-art">
+                    {coverSrc ? (
+                      <img src={coverSrc} alt={title} className="emu-2600-crt-cover" />
+                    ) : (
+                      <div className="emu-2600-crt-fallback">
+                        <Disc size={48} />
+                        <span>{getRomExtensionLabel(selectedGame)}</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="emu-2600-crt-details">
+                    <span className="emu-2600-silver-label">ATARI VCS CARTRIDGE · {getRomExtensionLabel(selectedGame)}</span>
+                    <h2 className="emu-2600-crt-title">{title}</h2>
+                    <div className="emu-2600-crt-meta">
+                      <span><Clock size={13} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
+                      <span><HardDrive size={13} /> {formatSize(sizeBytes)}</span>
+                    </div>
+                    <div className="emu-2600-crt-actions">
+                      <button type="button" className="emu-2600-orange-btn" onClick={() => onLaunch?.(selectedGame)}>
+                        <Play size={15} fill="currentColor" /> Game Reset (Boot)
+                      </button>
+                      <button type="button" className="emu-2600-chrome-switch" onClick={() => onBackupSaves?.(selectedGame)} disabled={backupBusyId === selectedGame.id}>
+                        <Archive size={13} /> {backupBusyId === selectedGame.id ? 'Saving...' : 'Save State'}
+                      </button>
+                      <button type="button" className="emu-2600-chrome-switch" onClick={() => onOpenGuide?.(selectedGame)}>
+                        <BookOpen size={13} /> Manual
+                      </button>
+                      <button type="button" className="emu-2600-chrome-switch" onClick={() => onRefetchArtwork?.(selectedGame)}>
+                        <ImageIcon size={13} /> Art
+                      </button>
+                      <button type="button" className="emu-2600-chrome-switch" onClick={() => onOpenDossier?.(selectedGame)}>
+                        Dossier
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Bottom Ribbed Cartridge Slot Rack */}
+            <div className="emu-2600-cart-rack">
+              {games.map((g, idx) => {
+                const gTitle = g.canonical_title || g.title || 'Untitled'
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={`emu-2600-cart-slot ${idx === selectedIndex ? 'is-selected' : ''}`}
+                    onClick={() => onSelectIndex(idx)}
+                    onDoubleClick={() => onLaunch?.(g)}
+                  >
+                    <span className="emu-2600-cart-endlabel">{gTitle}</span>
+                    <span className="emu-2600-cart-ext">{getRomExtensionLabel(g)}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

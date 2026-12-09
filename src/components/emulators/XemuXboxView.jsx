@@ -30,11 +30,14 @@ export function XemuXboxView({
   onRefetchArtwork,
   onOpenSettings,
   onBackToHub,
+  emuConfig,
   backupBusyId,
   filterQuery,
   onFilterChange,
 }) {
   const selectedGame = games[selectedIndex] || games[0] || null
+  const title = selectedGame ? (selectedGame.canonical_title || selectedGame.title || 'Untitled Xbox Disc') : ''
+  const sizeBytes = selectedGame ? (selectedGame.install_size_bytes ?? selectedGame.size_bytes ?? 0) : 0
   const heroSrc = selectedGame ? normalizeArtworkUrl(selectedGame.hero_url || selectedGame.cover_url) : null
   const coverSrc = selectedGame ? normalizeArtworkUrl(selectedGame.cover_url || selectedGame.hero_url) : null
 
@@ -53,7 +56,7 @@ export function XemuXboxView({
         onSelectIndex((selectedIndex - 1 + games.length) % games.length)
       } else if (e.key === 'Enter' && selectedGame) {
         e.preventDefault()
-        onLaunch(selectedGame)
+        onLaunch?.(selectedGame)
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onBackToHub?.()
@@ -64,105 +67,100 @@ export function XemuXboxView({
   }, [games, selectedIndex, selectedGame, onSelectIndex, onLaunch, onBackToHub])
 
   return (
-    <div className="emu-console-root emu-xbox-root">
-      <div className="emu-hero-backdrop">
-        {heroSrc && <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />}
-        <div className="emu-xbox-vignette" />
+    <div className="emu-console-root emu-ogxbox-root">
+      {heroSrc && (
+        <div className="emu-hero-backdrop" aria-hidden="true">
+          <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />
+          <div className="emu-ogxbox-scrim" />
+        </div>
+      )}
+
+      {/* Pulsing 2001 Xbox Green Orb & Orbital Rings */}
+      <div className="emu-ogxbox-orb-backdrop" aria-hidden="true">
+        <span className="emu-ogxbox-orb-core" />
+        <span className="emu-ogxbox-orb-ring r1" />
+        <span className="emu-ogxbox-orb-ring r2" />
       </div>
 
-      <header className="emu-xbox-topbar">
-        <div className="emu-xbox-brand">
-          <button type="button" className="emu-xbox-btn" onClick={onBackToHub}>
-            <ArrowLeft size={16} /> Emulators
-          </button>
-          <span className="emu-xbox-badge">XEMU · ORIGINAL XBOX</span>
-        </div>
-        <div className="emu-xbox-controls">
-          <input
-            type="text"
-            className="emu-xbox-search"
-            value={filterQuery}
-            onChange={(e) => onFilterChange(e.target.value)}
-            placeholder="Filter Xbox discs..."
-          />
-          <button type="button" className="emu-xbox-btn" onClick={onOpenSettings}>
-            <FolderOpen size={14} /> Paths
-          </button>
-        </div>
-      </header>
-
-      <div className="emu-xbox-body">
-        <aside className="emu-xbox-list">
-          <div className="emu-xbox-list-head">
-            <span>XBOX DISCS</span>
-            <span>{games.length}</span>
+      <div className="emu-ogxbox-shell">
+        <header className="emu-ogxbox-header">
+          <div className="emu-ogxbox-brand">
+            <button type="button" className="emu-ogxbox-btn" onClick={onBackToHub}>
+              <ArrowLeft size={15} /> Emulators
+            </button>
+            <div>
+              <span className="emu-ogxbox-kicker">ORIGINAL XBOX · 2001 DASHBOARD</span>
+              <h1 className="emu-ogxbox-heading">xemu Green Orb</h1>
+            </div>
           </div>
-          <div className="emu-xbox-list-scroll">
-            {games.length === 0 ? (
-              <div className="emu-xbox-empty">
-                <p>No Original Xbox ISOs found.</p>
-                <button type="button" className="emu-xbox-btn" onClick={onOpenSettings}>Map Xbox Folder</button>
-              </div>
-            ) : (
-              games.map((g, idx) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  className={`emu-xbox-item ${idx === selectedIndex ? 'is-active' : ''}`}
-                  onClick={() => onSelectIndex(idx)}
-                  onDoubleClick={() => onLaunch(g)}
-                >
-                  <span className="emu-xbox-item-title">{g.title}</span>
-                  <span className="emu-xbox-item-ext">{getRomExtensionLabel(g)}</span>
-                </button>
-              ))
+          <div className="emu-ogxbox-controls">
+            <input
+              type="text"
+              className="emu-ogxbox-search"
+              value={filterQuery}
+              onChange={(e) => onFilterChange(e.target.value)}
+              placeholder="Filter Xbox discs..."
+            />
+            <button type="button" className="emu-ogxbox-btn" onClick={onOpenSettings}>
+              <FolderOpen size={14} /> Paths
+            </button>
+          </div>
+        </header>
+
+        {games.length === 0 ? (
+          <div className="emu-ogxbox-empty-center">
+            <Disc size={44} />
+            <h2>Insert Original Xbox Disc</h2>
+            <p>{emuConfig?.exePath ? 'xemu detected. Map your Original Xbox ISOs (.iso, .xiso).' : 'Configure xemu in Settings → Emulators.'}</p>
+            <button type="button" className="emu-ogxbox-play-btn" onClick={onOpenSettings}>Open Settings → Emulators</button>
+          </div>
+        ) : (
+          <div className="emu-ogxbox-blades-layout">
+            {/* Curved Angled Green Menu Stack */}
+            <div className="emu-ogxbox-curved-stack">
+              {games.map((g, idx) => {
+                const gTitle = g.canonical_title || g.title || 'Untitled'
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={`emu-ogxbox-blade-pill ${idx === selectedIndex ? 'is-selected' : ''}`}
+                    onClick={() => onSelectIndex(idx)}
+                    onDoubleClick={() => onLaunch?.(g)}
+                  >
+                    <span className="emu-ogxbox-blade-name">{gTitle}</span>
+                    <span className="emu-ogxbox-blade-ext">{getRomExtensionLabel(g)}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {selectedGame && (
+              <section className="emu-ogxbox-jewel-panel">
+                <div className="emu-ogxbox-jewel-cover">
+                  {coverSrc ? <img src={coverSrc} alt={title} /> : <Disc size={46} />}
+                </div>
+                <span className="emu-ogxbox-tag">XDVDFS · {getRomExtensionLabel(selectedGame)}</span>
+                <h2 className="emu-ogxbox-title">{title}</h2>
+                <div className="emu-ogxbox-meta">
+                  <span><Clock size={13} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
+                  <span><HardDrive size={13} /> {formatSize(sizeBytes)}</span>
+                </div>
+                <div className="emu-ogxbox-actions">
+                  <button type="button" className="emu-ogxbox-play-btn" onClick={() => onLaunch?.(selectedGame)}>
+                    <Play size={15} fill="currentColor" /> Boot Xbox Disc
+                  </button>
+                  <button type="button" className="emu-ogxbox-btn" onClick={() => onBackupSaves?.(selectedGame)} disabled={backupBusyId === selectedGame.id}>
+                    <Archive size={13} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'HDD Backup'}
+                  </button>
+                  <button type="button" className="emu-ogxbox-btn" onClick={() => onOpenGuide?.(selectedGame)}><BookOpen size={13} /> Guide</button>
+                  <button type="button" className="emu-ogxbox-btn" onClick={() => onRefetchArtwork?.(selectedGame)}><ImageIcon size={13} /> Art</button>
+                  <button type="button" className="emu-ogxbox-btn" onClick={() => onOpenDossier?.(selectedGame)}>Dossier</button>
+                </div>
+              </section>
             )}
           </div>
-        </aside>
-
-        <main className="emu-xbox-stage">
-          {selectedGame ? (
-            <div className="emu-xbox-card">
-              <div className="emu-xbox-cover-wrap">
-                {coverSrc ? (
-                  <img src={coverSrc} alt={selectedGame.title} className="emu-xbox-cover" />
-                ) : (
-                  <div className="emu-xbox-cover-fallback">
-                    <Disc size={44} />
-                    <span>{getRomExtensionLabel(selectedGame)}</span>
-                  </div>
-                )}
-              </div>
-              <div className="emu-xbox-info">
-                <span className="emu-xbox-kicker">ORIGINAL XBOX · {getRomExtensionLabel(selectedGame)}</span>
-                <h1 className="emu-xbox-title">{selectedGame.title}</h1>
-                <div className="emu-xbox-meta">
-                  <span><Clock size={14} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
-                  <span><HardDrive size={14} /> {formatSize(selectedGame.size_bytes)}</span>
-                </div>
-                <div className="emu-xbox-actions">
-                  <button type="button" className="emu-xbox-play" onClick={() => onLaunch(selectedGame)}>
-                    <Play size={16} fill="currentColor" /> Boot Disc
-                  </button>
-                  <button type="button" className="emu-xbox-btn" onClick={() => onBackupSaves(selectedGame)} disabled={backupBusyId === selectedGame.id}>
-                    <Archive size={14} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Backup HDD'}
-                  </button>
-                  <button type="button" className="emu-xbox-btn" onClick={() => onOpenGuide(selectedGame)}>
-                    <BookOpen size={14} /> Guide
-                  </button>
-                  <button type="button" className="emu-xbox-btn" onClick={() => onRefetchArtwork(selectedGame)}>
-                    <ImageIcon size={14} /> Art
-                  </button>
-                  <button type="button" className="emu-xbox-btn" onClick={() => onOpenDossier(selectedGame)}>
-                    Dossier
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="emu-xbox-empty-stage">Select an Original Xbox disc to boot.</div>
-          )}
-        </main>
+        )}
       </div>
     </div>
   )

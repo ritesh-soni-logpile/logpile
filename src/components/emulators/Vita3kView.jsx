@@ -30,11 +30,14 @@ export function Vita3kView({
   onRefetchArtwork,
   onOpenSettings,
   onBackToHub,
+  emuConfig,
   backupBusyId,
   filterQuery,
   onFilterChange,
 }) {
   const selectedGame = games[selectedIndex] || games[0] || null
+  const title = selectedGame ? (selectedGame.canonical_title || selectedGame.title || 'Untitled Vita Bubble') : ''
+  const sizeBytes = selectedGame ? (selectedGame.install_size_bytes ?? selectedGame.size_bytes ?? 0) : 0
   const heroSrc = selectedGame ? normalizeArtworkUrl(selectedGame.hero_url || selectedGame.cover_url) : null
   const coverSrc = selectedGame ? normalizeArtworkUrl(selectedGame.cover_url || selectedGame.hero_url) : null
 
@@ -45,15 +48,15 @@ export function Vita3kView({
         if (e.key === 'Escape') onBackToHub?.()
         return
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault()
         onSelectIndex((selectedIndex + 1) % games.length)
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault()
         onSelectIndex((selectedIndex - 1 + games.length) % games.length)
       } else if (e.key === 'Enter' && selectedGame) {
         e.preventDefault()
-        onLaunch(selectedGame)
+        onLaunch?.(selectedGame)
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onBackToHub?.()
@@ -64,105 +67,97 @@ export function Vita3kView({
   }, [games, selectedIndex, selectedGame, onSelectIndex, onLaunch, onBackToHub])
 
   return (
-    <div className="emu-console-root emu-vita-root">
-      <div className="emu-hero-backdrop">
-        {heroSrc && <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />}
-        <div className="emu-vita-vignette" />
-      </div>
-
-      <header className="emu-vita-topbar">
-        <div className="emu-vita-brand">
-          <button type="button" className="emu-vita-btn" onClick={onBackToHub}>
-            <ArrowLeft size={16} /> Emulators
-          </button>
-          <span className="emu-vita-badge">VITA3K · PS VITA LIVEAREA</span>
+    <div className="emu-console-root emu-vita-live-root">
+      {heroSrc && (
+        <div className="emu-hero-backdrop" aria-hidden="true">
+          <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />
+          <div className="emu-vita-scrim" />
         </div>
-        <div className="emu-vita-controls">
-          <input
-            type="text"
-            className="emu-vita-search"
-            value={filterQuery}
-            onChange={(e) => onFilterChange(e.target.value)}
-            placeholder="Filter PS Vita titles..."
-          />
-          <button type="button" className="emu-vita-btn" onClick={onOpenSettings}>
-            <FolderOpen size={14} /> Paths
-          </button>
-        </div>
-      </header>
+      )}
 
-      <div className="emu-vita-body">
-        <aside className="emu-vita-list">
-          <div className="emu-vita-list-head">
-            <span>LIVEAREA BUBBLES</span>
-            <span>{games.length}</span>
+      <div className="emu-vita-shell">
+        <header className="emu-vita-statusbar">
+          <div className="emu-vita-brand">
+            <button type="button" className="emu-vita-pill-btn" onClick={onBackToHub}>
+              <ArrowLeft size={14} /> Emulators
+            </button>
+            <span className="emu-vita-badge">PS VITA LIVEAREA · VITA3K</span>
           </div>
-          <div className="emu-vita-list-scroll">
-            {games.length === 0 ? (
-              <div className="emu-vita-empty">
-                <p>No PS Vita packages found.</p>
-                <button type="button" className="emu-vita-btn" onClick={onOpenSettings}>Map Vita Folder</button>
-              </div>
-            ) : (
-              games.map((g, idx) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  className={`emu-vita-item ${idx === selectedIndex ? 'is-active' : ''}`}
-                  onClick={() => onSelectIndex(idx)}
-                  onDoubleClick={() => onLaunch(g)}
-                >
-                  <span className="emu-vita-item-title">{g.title}</span>
-                  <span className="emu-vita-item-ext">{getRomExtensionLabel(g)}</span>
-                </button>
-              ))
-            )}
+          <div className="emu-vita-controls">
+            <input
+              type="text"
+              className="emu-vita-search"
+              value={filterQuery}
+              onChange={(e) => onFilterChange(e.target.value)}
+              placeholder="Filter bubbles..."
+            />
+            <button type="button" className="emu-vita-pill-btn" onClick={onOpenSettings}>
+              <FolderOpen size={14} /> Paths
+            </button>
           </div>
-        </aside>
+        </header>
 
-        <main className="emu-vita-stage">
-          {selectedGame ? (
-            <div className="emu-vita-card">
-              <div className="emu-vita-cover-wrap">
-                {coverSrc ? (
-                  <img src={coverSrc} alt={selectedGame.title} className="emu-vita-cover" />
-                ) : (
-                  <div className="emu-vita-cover-fallback">
-                    <Disc size={44} />
-                    <span>{getRomExtensionLabel(selectedGame)}</span>
+        {games.length === 0 ? (
+          <div className="emu-vita-empty-center">
+            <Disc size={44} />
+            <h2>LiveArea Empty</h2>
+            <p>{emuConfig?.exePath ? 'Vita3K detected. Map your PS Vita packages (.vpk, .zip).' : 'Configure Vita3K in Settings → Emulators.'}</p>
+            <button type="button" className="emu-vita-start-btn" onClick={onOpenSettings}>Open Settings → Emulators</button>
+          </div>
+        ) : (
+          <div className="emu-vita-livearea-layout">
+            {/* Circular Glossy LiveArea Bubbles */}
+            <section className="emu-vita-bubble-field">
+              {games.map((g, idx) => {
+                const gTitle = g.canonical_title || g.title || 'Untitled'
+                const thumb = normalizeArtworkUrl(g.cover_url || g.hero_url)
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={`emu-vita-bubble ${idx === selectedIndex ? 'is-selected' : ''}`}
+                    onClick={() => onSelectIndex(idx)}
+                    onDoubleClick={() => onLaunch?.(g)}
+                  >
+                    <div className="emu-vita-bubble-orb">
+                      {thumb ? <img src={thumb} alt={gTitle} /> : <Disc size={34} />}
+                    </div>
+                    <span className="emu-vita-bubble-label">{gTitle}</span>
+                  </button>
+                )
+              })}
+            </section>
+
+            {/* LiveArea Peel-Corner Gate */}
+            {selectedGame && (
+              <section className="emu-vita-peel-sheet">
+                <div className="emu-vita-peel-corner" aria-hidden="true" />
+                <div className="emu-vita-peel-cover">
+                  {coverSrc ? <img src={coverSrc} alt={title} /> : <Disc size={36} />}
+                </div>
+                <div className="emu-vita-peel-info">
+                  <span className="emu-vita-kicker">PS VITA · {getRomExtensionLabel(selectedGame)}</span>
+                  <h2 className="emu-vita-title">{title}</h2>
+                  <div className="emu-vita-meta">
+                    <span><Clock size={13} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
+                    <span><HardDrive size={13} /> {formatSize(sizeBytes)}</span>
                   </div>
-                )}
-              </div>
-              <div className="emu-vita-info">
-                <span className="emu-vita-kicker">PS VITA · {getRomExtensionLabel(selectedGame)}</span>
-                <h1 className="emu-vita-title">{selectedGame.title}</h1>
-                <div className="emu-vita-meta">
-                  <span><Clock size={14} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
-                  <span><HardDrive size={14} /> {formatSize(selectedGame.size_bytes)}</span>
                 </div>
                 <div className="emu-vita-actions">
-                  <button type="button" className="emu-vita-play" onClick={() => onLaunch(selectedGame)}>
-                    <Play size={16} fill="currentColor" /> Start Bubble
+                  <button type="button" className="emu-vita-start-btn" onClick={() => onLaunch?.(selectedGame)}>
+                    <Play size={15} fill="currentColor" /> Start
                   </button>
-                  <button type="button" className="emu-vita-btn" onClick={() => onBackupSaves(selectedGame)} disabled={backupBusyId === selectedGame.id}>
-                    <Archive size={14} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Backup Savedata'}
+                  <button type="button" className="emu-vita-pill-btn" onClick={() => onBackupSaves?.(selectedGame)} disabled={backupBusyId === selectedGame.id}>
+                    <Archive size={13} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Savedata'}
                   </button>
-                  <button type="button" className="emu-vita-btn" onClick={() => onOpenGuide(selectedGame)}>
-                    <BookOpen size={14} /> Guide
-                  </button>
-                  <button type="button" className="emu-vita-btn" onClick={() => onRefetchArtwork(selectedGame)}>
-                    <ImageIcon size={14} /> Art
-                  </button>
-                  <button type="button" className="emu-vita-btn" onClick={() => onOpenDossier(selectedGame)}>
-                    Dossier
-                  </button>
+                  <button type="button" className="emu-vita-pill-btn" onClick={() => onOpenGuide?.(selectedGame)}><BookOpen size={13} /> Manual</button>
+                  <button type="button" className="emu-vita-pill-btn" onClick={() => onRefetchArtwork?.(selectedGame)}><ImageIcon size={13} /> Art</button>
+                  <button type="button" className="emu-vita-pill-btn" onClick={() => onOpenDossier?.(selectedGame)}>Dossier</button>
                 </div>
-              </div>
-            </div>
-          ) : (
-            <div className="emu-vita-empty-stage">Select a PS Vita title to launch.</div>
-          )}
-        </main>
+              </section>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )

@@ -30,13 +30,15 @@ export function EdenSwitchView({
   onRefetchArtwork,
   onOpenSettings,
   onBackToHub,
+  emuConfig,
   backupBusyId,
   filterQuery,
   onFilterChange,
 }) {
   const selectedGame = games[selectedIndex] || games[0] || null
+  const title = selectedGame ? (selectedGame.canonical_title || selectedGame.title || 'Untitled Switch Software') : ''
+  const sizeBytes = selectedGame ? (selectedGame.install_size_bytes ?? selectedGame.size_bytes ?? 0) : 0
   const heroSrc = selectedGame ? normalizeArtworkUrl(selectedGame.hero_url || selectedGame.cover_url) : null
-  const coverSrc = selectedGame ? normalizeArtworkUrl(selectedGame.cover_url || selectedGame.hero_url) : null
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -45,15 +47,15 @@ export function EdenSwitchView({
         if (e.key === 'Escape') onBackToHub?.()
         return
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault()
         onSelectIndex((selectedIndex + 1) % games.length)
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault()
         onSelectIndex((selectedIndex - 1 + games.length) % games.length)
       } else if (e.key === 'Enter' && selectedGame) {
         e.preventDefault()
-        onLaunch(selectedGame)
+        onLaunch?.(selectedGame)
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onBackToHub?.()
@@ -64,105 +66,117 @@ export function EdenSwitchView({
   }, [games, selectedIndex, selectedGame, onSelectIndex, onLaunch, onBackToHub])
 
   return (
-    <div className="emu-console-root emu-switch-root">
-      <div className="emu-hero-backdrop">
-        {heroSrc && <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />}
-        <div className="emu-switch-vignette" />
-      </div>
-
-      <header className="emu-switch-topbar">
-        <div className="emu-switch-brand">
-          <button type="button" className="emu-switch-btn" onClick={onBackToHub}>
-            <ArrowLeft size={16} /> Emulators
-          </button>
-          <span className="emu-switch-badge">EDEN · NINTENDO SWITCH</span>
+    <div className="emu-console-root emu-horizon-root">
+      {heroSrc && (
+        <div className="emu-hero-backdrop" aria-hidden="true">
+          <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />
+          <div className="emu-horizon-scrim" />
         </div>
-        <div className="emu-switch-controls">
-          <input
-            type="text"
-            className="emu-switch-search"
-            value={filterQuery}
-            onChange={(e) => onFilterChange(e.target.value)}
-            placeholder="Filter Switch titles..."
-          />
-          <button type="button" className="emu-switch-btn" onClick={onOpenSettings}>
-            <FolderOpen size={14} /> Paths
-          </button>
-        </div>
-      </header>
+      )}
 
-      <div className="emu-switch-body">
-        <aside className="emu-switch-list">
-          <div className="emu-switch-list-head">
-            <span>HORIZON SOFTWARE</span>
-            <span>{games.length}</span>
-          </div>
-          <div className="emu-switch-list-scroll">
-            {games.length === 0 ? (
-              <div className="emu-switch-empty">
-                <p>No Switch ROMs found.</p>
-                <button type="button" className="emu-switch-btn" onClick={onOpenSettings}>Map Switch Folder</button>
-              </div>
-            ) : (
-              games.map((g, idx) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  className={`emu-switch-item ${idx === selectedIndex ? 'is-active' : ''}`}
-                  onClick={() => onSelectIndex(idx)}
-                  onDoubleClick={() => onLaunch(g)}
-                >
-                  <span className="emu-switch-item-title">{g.title}</span>
-                  <span className="emu-switch-item-ext">{getRomExtensionLabel(g)}</span>
-                </button>
-              ))
-            )}
-          </div>
-        </aside>
-
-        <main className="emu-switch-stage">
-          {selectedGame ? (
-            <div className="emu-switch-card">
-              <div className="emu-switch-cover-wrap">
-                {coverSrc ? (
-                  <img src={coverSrc} alt={selectedGame.title} className="emu-switch-cover" />
-                ) : (
-                  <div className="emu-switch-cover-fallback">
-                    <Disc size={44} />
-                    <span>{getRomExtensionLabel(selectedGame)}</span>
-                  </div>
-                )}
-              </div>
-              <div className="emu-switch-info">
-                <span className="emu-switch-kicker">NINTENDO SWITCH · {getRomExtensionLabel(selectedGame)}</span>
-                <h1 className="emu-switch-title">{selectedGame.title}</h1>
-                <div className="emu-switch-meta">
-                  <span><Clock size={14} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
-                  <span><HardDrive size={14} /> {formatSize(selectedGame.size_bytes)}</span>
-                </div>
-                <div className="emu-switch-actions">
-                  <button type="button" className="emu-switch-play" onClick={() => onLaunch(selectedGame)}>
-                    <Play size={16} fill="currentColor" /> Start Software
-                  </button>
-                  <button type="button" className="emu-switch-btn" onClick={() => onBackupSaves(selectedGame)} disabled={backupBusyId === selectedGame.id}>
-                    <Archive size={14} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Backup NAND'}
-                  </button>
-                  <button type="button" className="emu-switch-btn" onClick={() => onOpenGuide(selectedGame)}>
-                    <BookOpen size={14} /> Guide
-                  </button>
-                  <button type="button" className="emu-switch-btn" onClick={() => onRefetchArtwork(selectedGame)}>
-                    <ImageIcon size={14} /> Art
-                  </button>
-                  <button type="button" className="emu-switch-btn" onClick={() => onOpenDossier(selectedGame)}>
-                    Dossier
-                  </button>
-                </div>
-              </div>
+      <div className="emu-horizon-shell">
+        <header className="emu-horizon-topbar">
+          <div className="emu-horizon-brand">
+            <button type="button" className="emu-horizon-round-btn" onClick={onBackToHub} title="Back to Emulators">
+              <ArrowLeft size={16} />
+            </button>
+            <div className="emu-horizon-joycon-mark" aria-hidden="true">
+              <span className="jc-l" />
+              <span className="jc-r" />
             </div>
-          ) : (
-            <div className="emu-switch-empty-stage">Select a Nintendo Switch title to launch.</div>
-          )}
-        </main>
+            <span className="emu-horizon-title">Nintendo Switch · Eden</span>
+          </div>
+          <div className="emu-horizon-controls">
+            <input
+              type="text"
+              className="emu-horizon-search"
+              value={filterQuery}
+              onChange={(e) => onFilterChange(e.target.value)}
+              placeholder="Filter Switch software..."
+            />
+            <button type="button" className="emu-horizon-pill-btn" onClick={onOpenSettings}>
+              <FolderOpen size={14} /> Paths
+            </button>
+          </div>
+        </header>
+
+        {games.length === 0 ? (
+          <div className="emu-horizon-empty-center">
+            <Disc size={44} />
+            <h2>Switch Home Menu Empty</h2>
+            <p>{emuConfig?.exePath ? 'Eden detected. Map your Switch ROM folder (.nsp, .xci, .nro).' : 'Configure Eden in Settings → Emulators.'}</p>
+            <button type="button" className="emu-horizon-start-btn" onClick={onOpenSettings}>Open Settings → Emulators</button>
+          </div>
+        ) : (
+          <main className="emu-horizon-stage">
+            {/* Focused Title Banner Above Square Row */}
+            {selectedGame && (
+              <div className="emu-horizon-focused-header">
+                <span className="emu-horizon-tag">NINTENDO SWITCH · {getRomExtensionLabel(selectedGame)}</span>
+                <h2 className="emu-horizon-focused-title">{title}</h2>
+                <div className="emu-horizon-focused-meta">
+                  <span><Clock size={13} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
+                  <span><HardDrive size={13} /> {formatSize(sizeBytes)}</span>
+                </div>
+              </div>
+            )}
+
+            {/* Authentic Single Horizontal Row of Square Switch Tiles */}
+            <div className="emu-horizon-tile-row">
+              {games.map((g, idx) => {
+                const gTitle = g.canonical_title || g.title || 'Untitled'
+                const thumb = normalizeArtworkUrl(g.cover_url || g.hero_url)
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={`emu-horizon-square ${idx === selectedIndex ? 'is-selected' : ''}`}
+                    onClick={() => onSelectIndex(idx)}
+                    onDoubleClick={() => onLaunch?.(g)}
+                  >
+                    {thumb ? (
+                      <img src={thumb} alt={gTitle} className="emu-horizon-square-img" />
+                    ) : (
+                      <div className="emu-horizon-square-fallback">
+                        <Disc size={42} />
+                        <span>{gTitle}</span>
+                      </div>
+                    )}
+                    <span className="emu-horizon-square-ext">{getRomExtensionLabel(g)}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Bottom Circular Horizon System Applets & Start Row */}
+            {selectedGame && (
+              <footer className="emu-horizon-applet-dock">
+                <div className="emu-horizon-applets">
+                  <button type="button" className="emu-horizon-circle-applet" onClick={() => onBackupSaves?.(selectedGame)} disabled={backupBusyId === selectedGame.id} title="Backup NAND Saves">
+                    <Archive size={18} />
+                    <span>{backupBusyId === selectedGame.id ? 'Saving' : 'NAND'}</span>
+                  </button>
+                  <button type="button" className="emu-horizon-circle-applet" onClick={() => onOpenGuide?.(selectedGame)} title="Strategy Guide">
+                    <BookOpen size={18} />
+                    <span>Guide</span>
+                  </button>
+                  <button type="button" className="emu-horizon-circle-applet" onClick={() => onRefetchArtwork?.(selectedGame)} title="Refetch Artwork">
+                    <ImageIcon size={18} />
+                    <span>Album</span>
+                  </button>
+                  <button type="button" className="emu-horizon-circle-applet" onClick={() => onOpenDossier?.(selectedGame)} title="Open Dossier">
+                    <Disc size={18} />
+                    <span>Info</span>
+                  </button>
+                </div>
+
+                <button type="button" className="emu-horizon-start-btn" onClick={() => onLaunch?.(selectedGame)}>
+                  <Play size={16} fill="currentColor" /> Start Software
+                </button>
+              </footer>
+            )}
+          </main>
+        )}
       </div>
     </div>
   )

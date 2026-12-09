@@ -30,11 +30,14 @@ export function A7800View({
   onRefetchArtwork,
   onOpenSettings,
   onBackToHub,
+  emuConfig,
   backupBusyId,
   filterQuery,
   onFilterChange,
 }) {
   const selectedGame = games[selectedIndex] || games[0] || null
+  const title = selectedGame ? (selectedGame.canonical_title || selectedGame.title || 'Untitled 7800 Cart') : ''
+  const sizeBytes = selectedGame ? (selectedGame.install_size_bytes ?? selectedGame.size_bytes ?? 0) : 0
   const heroSrc = selectedGame ? normalizeArtworkUrl(selectedGame.hero_url || selectedGame.cover_url) : null
   const coverSrc = selectedGame ? normalizeArtworkUrl(selectedGame.cover_url || selectedGame.hero_url) : null
 
@@ -45,15 +48,15 @@ export function A7800View({
         if (e.key === 'Escape') onBackToHub?.()
         return
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault()
         onSelectIndex((selectedIndex + 1) % games.length)
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault()
         onSelectIndex((selectedIndex - 1 + games.length) % games.length)
       } else if (e.key === 'Enter' && selectedGame) {
         e.preventDefault()
-        onLaunch(selectedGame)
+        onLaunch?.(selectedGame)
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onBackToHub?.()
@@ -64,105 +67,106 @@ export function A7800View({
   }, [games, selectedIndex, selectedGame, onSelectIndex, onLaunch, onBackToHub])
 
   return (
-    <div className="emu-console-root emu-7800-root">
-      <div className="emu-hero-backdrop">
-        {heroSrc && <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />}
-        <div className="emu-7800-vignette" />
-      </div>
-
-      <header className="emu-7800-topbar">
-        <div className="emu-7800-brand">
-          <button type="button" className="emu-7800-btn" onClick={onBackToHub}>
-            <ArrowLeft size={16} /> Emulators
-          </button>
-          <span className="emu-7800-badge">a7800 · PROSYSTEM 7800</span>
+    <div className="emu-console-root emu-7800-pro-root">
+      {heroSrc && (
+        <div className="emu-hero-backdrop" aria-hidden="true">
+          <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />
+          <div className="emu-7800-scrim" />
         </div>
-        <div className="emu-7800-controls">
-          <input
-            type="text"
-            className="emu-7800-search"
-            value={filterQuery}
-            onChange={(e) => onFilterChange(e.target.value)}
-            placeholder="Filter 7800 cartridges..."
-          />
-          <button type="button" className="emu-7800-btn" onClick={onOpenSettings}>
-            <FolderOpen size={14} /> Paths
-          </button>
-        </div>
-      </header>
+      )}
 
-      <div className="emu-7800-body">
-        <aside className="emu-7800-list">
-          <div className="emu-7800-list-head">
-            <span>PROSYSTEM ROMS</span>
-            <span>{games.length}</span>
+      <div className="emu-7800-shell">
+        <header className="emu-7800-brushed-bar">
+          <div className="emu-7800-brand">
+            <button type="button" className="emu-7800-metal-btn" onClick={onBackToHub}>
+              <ArrowLeft size={15} /> Emulators
+            </button>
+            <div className="emu-7800-rainbow-strip" aria-hidden="true" />
+            <div>
+              <span className="emu-7800-kicker">ATARI 7800 PROSYSTEM · 1986</span>
+              <h1 className="emu-7800-heading">a7800 Console Shelf</h1>
+            </div>
           </div>
-          <div className="emu-7800-list-scroll">
-            {games.length === 0 ? (
-              <div className="emu-7800-empty">
-                <p>No Atari 7800 ROMs found.</p>
-                <button type="button" className="emu-7800-btn" onClick={onOpenSettings}>Map 7800 Folder</button>
-              </div>
-            ) : (
-              games.map((g, idx) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  className={`emu-7800-item ${idx === selectedIndex ? 'is-active' : ''}`}
-                  onClick={() => onSelectIndex(idx)}
-                  onDoubleClick={() => onLaunch(g)}
-                >
-                  <span className="emu-7800-item-title">{g.title}</span>
-                  <span className="emu-7800-item-ext">{getRomExtensionLabel(g)}</span>
-                </button>
-              ))
-            )}
+          <div className="emu-7800-actions-top">
+            <input
+              type="text"
+              className="emu-7800-search"
+              value={filterQuery}
+              onChange={(e) => onFilterChange(e.target.value)}
+              placeholder="Filter 7800 carts..."
+            />
+            <button type="button" className="emu-7800-metal-btn" onClick={onOpenSettings}>
+              <FolderOpen size={14} /> Paths
+            </button>
           </div>
-        </aside>
+        </header>
 
-        <main className="emu-7800-stage">
-          {selectedGame ? (
-            <div className="emu-7800-card">
-              <div className="emu-7800-cover-wrap">
-                {coverSrc ? (
-                  <img src={coverSrc} alt={selectedGame.title} className="emu-7800-cover" />
-                ) : (
-                  <div className="emu-7800-cover-fallback">
-                    <Disc size={44} />
-                    <span>{getRomExtensionLabel(selectedGame)}</span>
+        {games.length === 0 ? (
+          <div className="emu-7800-empty-center">
+            <Disc size={44} />
+            <h2>No Atari 7800 Cartridges Found</h2>
+            <p>{emuConfig?.exePath ? 'a7800 detected. Map your 7800 ROM folder (.a78, .bin).' : 'Configure a7800 in Settings → Emulators.'}</p>
+            <button type="button" className="emu-7800-primary-btn" onClick={onOpenSettings}>Open Settings → Emulators</button>
+          </div>
+        ) : (
+          <div className="emu-7800-main-col">
+            <div className="emu-7800-grid-strip">
+              {games.map((g, idx) => {
+                const gTitle = g.canonical_title || g.title || 'Untitled'
+                const thumb = normalizeArtworkUrl(g.cover_url || g.hero_url)
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={`emu-7800-tile ${idx === selectedIndex ? 'is-selected' : ''}`}
+                    onClick={() => onSelectIndex(idx)}
+                    onDoubleClick={() => onLaunch?.(g)}
+                  >
+                    <div className="emu-7800-tile-art">
+                      {thumb ? <img src={thumb} alt={gTitle} /> : <Disc size={28} />}
+                    </div>
+                    <span className="emu-7800-tile-name">{gTitle}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {selectedGame && (
+              <footer className="emu-7800-pro-deck">
+                <div className="emu-7800-deck-left">
+                  <div className="emu-7800-mini-cover">
+                    {coverSrc ? <img src={coverSrc} alt={title} /> : <Disc size={26} />}
                   </div>
-                )}
-              </div>
-              <div className="emu-7800-info">
-                <span className="emu-7800-kicker">ATARI 7800 · {getRomExtensionLabel(selectedGame)}</span>
-                <h1 className="emu-7800-title">{selectedGame.title}</h1>
-                <div className="emu-7800-meta">
-                  <span><Clock size={14} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
-                  <span><HardDrive size={14} /> {formatSize(selectedGame.size_bytes)}</span>
+                  <div>
+                    <span className="emu-7800-badge-tag">PROSYSTEM · {getRomExtensionLabel(selectedGame)}</span>
+                    <h2 className="emu-7800-deck-title">{title}</h2>
+                    <div className="emu-7800-deck-meta">
+                      <span><Clock size={13} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
+                      <span><HardDrive size={13} /> {formatSize(sizeBytes)}</span>
+                    </div>
+                  </div>
                 </div>
-                <div className="emu-7800-actions">
-                  <button type="button" className="emu-7800-play" onClick={() => onLaunch(selectedGame)}>
-                    <Play size={16} fill="currentColor" /> Play Cartridge
+                <div className="emu-7800-deck-btns">
+                  <button type="button" className="emu-7800-primary-btn" onClick={() => onLaunch?.(selectedGame)}>
+                    <Play size={15} fill="currentColor" /> Play ProSystem
                   </button>
-                  <button type="button" className="emu-7800-btn" onClick={() => onBackupSaves(selectedGame)} disabled={backupBusyId === selectedGame.id}>
-                    <Archive size={14} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Backup Saves'}
+                  <button type="button" className="emu-7800-metal-btn" onClick={() => onBackupSaves?.(selectedGame)} disabled={backupBusyId === selectedGame.id}>
+                    <Archive size={14} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'NVRAM Backup'}
                   </button>
-                  <button type="button" className="emu-7800-btn" onClick={() => onOpenGuide(selectedGame)}>
+                  <button type="button" className="emu-7800-metal-btn" onClick={() => onOpenGuide?.(selectedGame)}>
                     <BookOpen size={14} /> Guide
                   </button>
-                  <button type="button" className="emu-7800-btn" onClick={() => onRefetchArtwork(selectedGame)}>
+                  <button type="button" className="emu-7800-metal-btn" onClick={() => onRefetchArtwork?.(selectedGame)}>
                     <ImageIcon size={14} /> Art
                   </button>
-                  <button type="button" className="emu-7800-btn" onClick={() => onOpenDossier(selectedGame)}>
+                  <button type="button" className="emu-7800-metal-btn" onClick={() => onOpenDossier?.(selectedGame)}>
                     Dossier
                   </button>
                 </div>
-              </div>
-            </div>
-          ) : (
-            <div className="emu-7800-empty-stage">Select an Atari 7800 cartridge to play.</div>
-          )}
-        </main>
+              </footer>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )

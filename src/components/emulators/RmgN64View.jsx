@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { Disc, Play, Archive, BookOpen, Image as ImageIcon, ArrowLeft, FolderOpen, Clock, HardDrive } from 'lucide-react'
+import { Disc, Play, Archive, BookOpen, Image as ImageIcon, ArrowLeft, FolderOpen, Clock, HardDrive, ChevronLeft, ChevronRight } from 'lucide-react'
 import { normalizeArtworkUrl } from '../../utils/artworkUrl'
 import { getRomExtensionLabel } from '../../utils/emulatorMeta'
 
@@ -36,8 +36,9 @@ export function RmgN64View({
   onFilterChange,
 }) {
   const selectedGame = games[selectedIndex] || games[0] || null
+  const title = selectedGame ? (selectedGame.canonical_title || selectedGame.title || 'Untitled N64 Pak') : ''
+  const sizeBytes = selectedGame ? (selectedGame.install_size_bytes ?? selectedGame.size_bytes ?? 0) : 0
   const heroSrc = selectedGame ? normalizeArtworkUrl(selectedGame.hero_url || selectedGame.cover_url) : null
-  const coverSrc = selectedGame ? normalizeArtworkUrl(selectedGame.cover_url || selectedGame.hero_url) : null
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -46,15 +47,15 @@ export function RmgN64View({
         if (e.key === 'Escape') onBackToHub?.()
         return
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault()
         onSelectIndex((selectedIndex + 1) % games.length)
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault()
         onSelectIndex((selectedIndex - 1 + games.length) % games.length)
       } else if (e.key === 'Enter' && selectedGame) {
         e.preventDefault()
-        onLaunch(selectedGame)
+        onLaunch?.(selectedGame)
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onBackToHub?.()
@@ -65,120 +66,123 @@ export function RmgN64View({
   }, [games, selectedIndex, selectedGame, onSelectIndex, onLaunch, onBackToHub])
 
   return (
-    <div className="emu-console-root emu-n64-root">
-      <div className="emu-hero-backdrop">
-        {heroSrc && <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />}
-        <div className="emu-n64-vignette" />
-      </div>
-
-      <header className="emu-n64-topbar">
-        <div className="emu-n64-brand">
-          <button type="button" className="emu-n64-back-btn" onClick={onBackToHub} title="Back to Emulators (Esc)">
-            <ArrowLeft size={16} />
-            <span>Emulators</span>
-          </button>
-          <div className="emu-n64-badge">
-            <span className="emu-n64-dot emu-n64-dot--red" />
-            <span className="emu-n64-dot emu-n64-dot--green" />
-            <span className="emu-n64-dot emu-n64-dot--blue" />
-            <span className="emu-n64-dot emu-n64-dot--yellow" />
-            <span>RMG · NINTENDO 64</span>
-          </div>
+    <div className="emu-console-root emu-n64-carousel-root">
+      {heroSrc && (
+        <div className="emu-hero-backdrop" aria-hidden="true">
+          <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />
+          <div className="emu-n64-scrim" />
         </div>
-        <div className="emu-n64-controls">
-          <input
-            type="text"
-            className="emu-n64-search"
-            value={filterQuery}
-            onChange={(e) => onFilterChange(e.target.value)}
-            placeholder="Filter N64 cartridges..."
-          />
-          <button type="button" className="emu-n64-btn" onClick={onOpenSettings}>
-            <FolderOpen size={14} /> Paths
-          </button>
-        </div>
-      </header>
+      )}
 
-      <div className="emu-n64-body">
-        <aside className="emu-n64-list">
-          <div className="emu-n64-list-head">
-            <span>CARTRIDGE PAKS</span>
-            <span>{games.length}</span>
-          </div>
-          <div className="emu-n64-list-scroll">
-            {games.length === 0 ? (
-              <div className="emu-n64-empty">
-                <p>No N64 ROMs found.</p>
-                <button type="button" className="emu-n64-btn" onClick={onOpenSettings}>Map N64 Folder</button>
+      <div className="emu-n64-shell">
+        <header className="emu-n64-header">
+          <div className="emu-n64-brand-group">
+            <button type="button" className="emu-n64-pill-btn" onClick={onBackToHub}>
+              <ArrowLeft size={15} />
+              <span>Emulators</span>
+            </button>
+            <div className="emu-n64-logo-mark">
+              <span className="n64-cube r" />
+              <span className="n64-cube g" />
+              <span className="n64-cube b" />
+              <span className="n64-cube y" />
+              <div>
+                <span className="emu-n64-kicker">NINTENDO 64 · ULTRA 64 DECK</span>
+                <h1 className="emu-n64-heading">RMG Cartridge Carousel</h1>
               </div>
-            ) : (
-              games.map((g, idx) => {
-                const active = idx === selectedIndex
+            </div>
+          </div>
+          <div className="emu-n64-header-actions">
+            <input
+              type="text"
+              className="emu-n64-search"
+              value={filterQuery}
+              onChange={(e) => onFilterChange(e.target.value)}
+              placeholder="Filter N64 paks..."
+            />
+            <button type="button" className="emu-n64-pill-btn" onClick={onOpenSettings}>
+              <FolderOpen size={14} />
+              <span>Configure RMG</span>
+            </button>
+          </div>
+        </header>
+
+        {games.length === 0 ? (
+          <div className="emu-n64-empty-center">
+            <Disc size={44} />
+            <h2>No Nintendo 64 Cartridges Found</h2>
+            <p>{emuConfig?.exePath ? 'RMG detected. Map your N64 ROM folder (.z64, .n64, .v64) in Settings → Emulators.' : 'Configure RMG and your N64 ROM folder in Settings → Emulators.'}</p>
+            <button type="button" className="emu-n64-a-btn" onClick={onOpenSettings}>Open Settings → Emulators</button>
+          </div>
+        ) : (
+          <main className="emu-n64-carousel-stage">
+            <div className="emu-n64-carousel-track">
+              {games.map((g, idx) => {
+                const isSelected = idx === selectedIndex
+                const cover = normalizeArtworkUrl(g.cover_url || g.hero_url)
+                const gTitle = g.canonical_title || g.title || 'Untitled'
                 return (
                   <button
                     key={g.id}
                     type="button"
-                    className={`emu-n64-item ${active ? 'is-active' : ''}`}
+                    className={`emu-n64-pak ${isSelected ? 'is-selected' : ''}`}
                     onClick={() => onSelectIndex(idx)}
-                    onDoubleClick={() => onLaunch(g)}
+                    onDoubleClick={() => onLaunch?.(g)}
                   >
-                    <span className="emu-n64-item-title">{g.title}</span>
-                    <span className="emu-n64-item-ext">{getRomExtensionLabel(g)}</span>
+                    <div className="emu-n64-pak-grip" />
+                    <div className="emu-n64-pak-art">
+                      {cover ? (
+                        <img src={cover} alt={gTitle} className="emu-n64-pak-img" />
+                      ) : (
+                        <div className="emu-n64-pak-fallback">
+                          <Disc size={32} />
+                          <span>{getRomExtensionLabel(g)}</span>
+                        </div>
+                      )}
+                    </div>
+                    <span className="emu-n64-pak-label">{gTitle}</span>
                   </button>
                 )
-              })
-            )}
-          </div>
-        </aside>
+              })}
+            </div>
 
-        <main className="emu-n64-stage">
-          {selectedGame ? (
-            <div className="emu-n64-card">
-              <div className="emu-n64-cover-wrap">
-                {coverSrc ? (
-                  <img src={coverSrc} alt={selectedGame.title} className="emu-n64-cover" />
-                ) : (
-                  <div className="emu-n64-cover-fallback">
-                    <Disc size={44} />
-                    <span>{getRomExtensionLabel(selectedGame)}</span>
+            {selectedGame && (
+              <footer className="emu-n64-controller-dock">
+                <div className="emu-n64-dock-info">
+                  <div className="emu-n64-dock-title-row">
+                    <span className="emu-n64-ext-tag">{getRomExtensionLabel(selectedGame)}</span>
+                    <h2 className="emu-n64-dock-title">{title}</h2>
                   </div>
-                )}
-              </div>
-              <div className="emu-n64-info">
-                <span className="emu-n64-kicker">NINTENDO 64 · {getRomExtensionLabel(selectedGame)}</span>
-                <h1 className="emu-n64-title">{selectedGame.title}</h1>
-                <div className="emu-n64-meta">
-                  <span><Clock size={14} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
-                  <span><HardDrive size={14} /> {formatSize(selectedGame.size_bytes)}</span>
+                  <div className="emu-n64-dock-meta">
+                    <span><Clock size={13} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
+                    <span><HardDrive size={13} /> {formatSize(sizeBytes)}</span>
+                    <span>Slot {selectedIndex + 1} / {games.length}</span>
+                  </div>
                 </div>
-                <div className="emu-n64-actions">
-                  <button type="button" className="emu-n64-play" onClick={() => onLaunch(selectedGame)}>
-                    <Play size={16} fill="currentColor" /> Play Cartridge
+
+                <div className="emu-n64-c-buttons">
+                  <button type="button" className="emu-n64-a-btn" onClick={() => onLaunch?.(selectedGame)}>
+                    <Play size={16} fill="currentColor" />
+                    <span>A · Insert &amp; Boot</span>
                   </button>
-                  <button
-                    type="button"
-                    className="emu-n64-btn"
-                    onClick={() => onBackupSaves(selectedGame)}
-                    disabled={backupBusyId === selectedGame.id}
-                  >
-                    <Archive size={14} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Backup Saves'}
+                  <button type="button" className="emu-n64-b-btn" onClick={() => onBackupSaves?.(selectedGame)} disabled={backupBusyId === selectedGame.id}>
+                    <Archive size={14} />
+                    <span>{backupBusyId === selectedGame.id ? 'Backing up...' : 'B · Pak Backup'}</span>
                   </button>
-                  <button type="button" className="emu-n64-btn" onClick={() => onOpenGuide(selectedGame)}>
+                  <button type="button" className="emu-n64-c-btn" onClick={() => onOpenGuide?.(selectedGame)}>
                     <BookOpen size={14} /> Guide
                   </button>
-                  <button type="button" className="emu-n64-btn" onClick={() => onRefetchArtwork(selectedGame)}>
+                  <button type="button" className="emu-n64-c-btn" onClick={() => onRefetchArtwork?.(selectedGame)}>
                     <ImageIcon size={14} /> Art
                   </button>
-                  <button type="button" className="emu-n64-btn" onClick={() => onOpenDossier(selectedGame)}>
+                  <button type="button" className="emu-n64-c-btn" onClick={() => onOpenDossier?.(selectedGame)}>
                     Dossier
                   </button>
                 </div>
-              </div>
-            </div>
-          ) : (
-            <div className="emu-n64-empty-stage">Select an N64 cartridge to play.</div>
-          )}
-        </main>
+              </footer>
+            )}
+          </main>
+        )}
       </div>
     </div>
   )

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Disc, Play, Archive, BookOpen, Image as ImageIcon, ArrowLeft, FolderOpen, Clock, HardDrive } from 'lucide-react'
 import { normalizeArtworkUrl } from '../../utils/artworkUrl'
 import { getRomExtensionLabel } from '../../utils/emulatorMeta'
@@ -19,6 +19,12 @@ function formatSize(bytes) {
   return `${(num / (1024 * 1024)).toFixed(1)} MB`
 }
 
+const BLADES = [
+  { id: 'games', label: 'Games', color: 'green' },
+  { id: 'xbla', label: 'XBLA / XEX', color: 'orange' },
+  { id: 'system', label: 'System', color: 'purple' },
+]
+
 export function Xenia360View({
   games,
   selectedIndex,
@@ -30,30 +36,38 @@ export function Xenia360View({
   onRefetchArtwork,
   onOpenSettings,
   onBackToHub,
+  emuConfig,
   backupBusyId,
   filterQuery,
   onFilterChange,
 }) {
-  const selectedGame = games[selectedIndex] || games[0] || null
+  const [activeBlade, setActiveBlade] = useState('games')
+  const bladeGames = activeBlade === 'xbla'
+    ? games.filter((g) => getRomExtensionLabel(g) === 'XEX')
+    : games
+  const safeIdx = Math.min(selectedIndex, Math.max(0, bladeGames.length - 1))
+  const selectedGame = bladeGames[safeIdx] || bladeGames[0] || null
+  const title = selectedGame ? (selectedGame.canonical_title || selectedGame.title || 'Untitled 360 Title') : ''
+  const sizeBytes = selectedGame ? (selectedGame.install_size_bytes ?? selectedGame.size_bytes ?? 0) : 0
   const heroSrc = selectedGame ? normalizeArtworkUrl(selectedGame.hero_url || selectedGame.cover_url) : null
   const coverSrc = selectedGame ? normalizeArtworkUrl(selectedGame.cover_url || selectedGame.hero_url) : null
 
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return
-      if (!games.length) {
+      if (!bladeGames.length) {
         if (e.key === 'Escape') onBackToHub?.()
         return
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault()
-        onSelectIndex((selectedIndex + 1) % games.length)
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+        onSelectIndex((safeIdx + 1) % bladeGames.length)
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault()
-        onSelectIndex((selectedIndex - 1 + games.length) % games.length)
+        onSelectIndex((safeIdx - 1 + bladeGames.length) % bladeGames.length)
       } else if (e.key === 'Enter' && selectedGame) {
         e.preventDefault()
-        onLaunch(selectedGame)
+        onLaunch?.(selectedGame)
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onBackToHub?.()
@@ -61,108 +75,122 @@ export function Xenia360View({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [games, selectedIndex, selectedGame, onSelectIndex, onLaunch, onBackToHub])
+  }, [bladeGames, safeIdx, selectedGame, onSelectIndex, onLaunch, onBackToHub])
 
   return (
-    <div className="emu-console-root emu-x360-root">
-      <div className="emu-hero-backdrop">
-        {heroSrc && <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />}
-        <div className="emu-x360-vignette" />
-      </div>
-
-      <header className="emu-x360-topbar">
-        <div className="emu-x360-brand">
-          <button type="button" className="emu-x360-btn" onClick={onBackToHub}>
-            <ArrowLeft size={16} /> Emulators
-          </button>
-          <span className="emu-x360-badge">XENIA CANARY · XBOX 360</span>
+    <div className="emu-console-root emu-360-blades-root">
+      {heroSrc && (
+        <div className="emu-hero-backdrop" aria-hidden="true">
+          <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />
+          <div className="emu-360-scrim" />
         </div>
-        <div className="emu-x360-controls">
-          <input
-            type="text"
-            className="emu-x360-search"
-            value={filterQuery}
-            onChange={(e) => onFilterChange(e.target.value)}
-            placeholder="Filter Xbox 360 titles..."
-          />
-          <button type="button" className="emu-x360-btn" onClick={onOpenSettings}>
-            <FolderOpen size={14} /> Paths
-          </button>
-        </div>
-      </header>
+      )}
 
-      <div className="emu-x360-body">
-        <aside className="emu-x360-list">
-          <div className="emu-x360-list-head">
-            <span>360 LIBRARY</span>
-            <span>{games.length}</span>
+      <div className="emu-360-shell">
+        <header className="emu-360-guide-header">
+          <div className="emu-360-brand">
+            <button type="button" className="emu-360-btn" onClick={onBackToHub}>
+              <ArrowLeft size={15} /> Emulators
+            </button>
+            <div className="emu-360-guide-ring" aria-hidden="true"><span /></div>
+            <div>
+              <span className="emu-360-kicker">XBOX 360 BLADES · XENIA CANARY</span>
+              <h1 className="emu-360-heading">360 Guide &amp; Library</h1>
+            </div>
           </div>
-          <div className="emu-x360-list-scroll">
-            {games.length === 0 ? (
-              <div className="emu-x360-empty">
-                <p>No Xbox 360 ROMs found.</p>
-                <button type="button" className="emu-x360-btn" onClick={onOpenSettings}>Map Xbox 360 Folder</button>
+          <div className="emu-360-controls">
+            <input
+              type="text"
+              className="emu-360-search"
+              value={filterQuery}
+              onChange={(e) => onFilterChange(e.target.value)}
+              placeholder="Filter 360 games..."
+            />
+            <button type="button" className="emu-360-btn" onClick={onOpenSettings}>
+              <FolderOpen size={14} /> Paths
+            </button>
+          </div>
+        </header>
+
+        {/* Classic Xbox 360 Colored Blades Stack */}
+        <div className="emu-360-blades-deck">
+          <aside className="emu-360-blade-spines">
+            {BLADES.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                className={`emu-360-spine spine-${b.color} ${activeBlade === b.id ? 'is-active' : ''}`}
+                onClick={() => {
+                  if (b.id === 'system') onOpenSettings?.()
+                  else { setActiveBlade(b.id); onSelectIndex(0) }
+                }}
+              >
+                <span>{b.label}</span>
+              </button>
+            ))}
+          </aside>
+
+          <main className="emu-360-blade-content">
+            {bladeGames.length === 0 ? (
+              <div className="emu-360-empty-center">
+                <Disc size={44} />
+                <h2>No Xbox 360 Titles in Blade</h2>
+                <p>{emuConfig?.exePath ? 'Xenia Canary detected. Map your Xbox 360 ROMs (.iso, .xex, .zar).' : 'Configure Xenia Canary in Settings → Emulators.'}</p>
+                <button type="button" className="emu-360-play-btn" onClick={onOpenSettings}>Open Settings → Emulators</button>
               </div>
             ) : (
-              games.map((g, idx) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  className={`emu-x360-item ${idx === selectedIndex ? 'is-active' : ''}`}
-                  onClick={() => onSelectIndex(idx)}
-                  onDoubleClick={() => onLaunch(g)}
-                >
-                  <span className="emu-x360-item-title">{g.title}</span>
-                  <span className="emu-x360-item-ext">{getRomExtensionLabel(g)}</span>
-                </button>
-              ))
-            )}
-          </div>
-        </aside>
+              <>
+                <div className="emu-360-cover-strip">
+                  {bladeGames.map((g, idx) => {
+                    const gTitle = g.canonical_title || g.title || 'Untitled'
+                    const thumb = normalizeArtworkUrl(g.cover_url || g.hero_url)
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        className={`emu-360-tile ${idx === safeIdx ? 'is-selected' : ''}`}
+                        onClick={() => onSelectIndex(idx)}
+                        onDoubleClick={() => onLaunch?.(g)}
+                      >
+                        <div className="emu-360-tile-art">
+                          {thumb ? <img src={thumb} alt={gTitle} /> : <Disc size={28} />}
+                        </div>
+                        <span className="emu-360-tile-name">{gTitle}</span>
+                      </button>
+                    )
+                  })}
+                </div>
 
-        <main className="emu-x360-stage">
-          {selectedGame ? (
-            <div className="emu-x360-card">
-              <div className="emu-x360-cover-wrap">
-                {coverSrc ? (
-                  <img src={coverSrc} alt={selectedGame.title} className="emu-x360-cover" />
-                ) : (
-                  <div className="emu-x360-cover-fallback">
-                    <Disc size={44} />
-                    <span>{getRomExtensionLabel(selectedGame)}</span>
-                  </div>
+                {selectedGame && (
+                  <section className="emu-360-focus-card">
+                    <div className="emu-360-focus-cover">
+                      {coverSrc ? <img src={coverSrc} alt={title} /> : <Disc size={38} />}
+                    </div>
+                    <div className="emu-360-focus-info">
+                      <span className="emu-360-tag">XBOX 360 · {getRomExtensionLabel(selectedGame)}</span>
+                      <h2 className="emu-360-title">{title}</h2>
+                      <div className="emu-360-meta">
+                        <span><Clock size={13} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
+                        <span><HardDrive size={13} /> {formatSize(sizeBytes)}</span>
+                      </div>
+                      <div className="emu-360-actions">
+                        <button type="button" className="emu-360-play-btn" onClick={() => onLaunch?.(selectedGame)}>
+                          <Play size={15} fill="currentColor" /> Play Now
+                        </button>
+                        <button type="button" className="emu-360-btn" onClick={() => onBackupSaves?.(selectedGame)} disabled={backupBusyId === selectedGame.id}>
+                          <Archive size={13} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Content Backup'}
+                        </button>
+                        <button type="button" className="emu-360-btn" onClick={() => onOpenGuide?.(selectedGame)}><BookOpen size={13} /> Guide</button>
+                        <button type="button" className="emu-360-btn" onClick={() => onRefetchArtwork?.(selectedGame)}><ImageIcon size={13} /> Art</button>
+                        <button type="button" className="emu-360-btn" onClick={() => onOpenDossier?.(selectedGame)}>Dossier</button>
+                      </div>
+                    </div>
+                  </section>
                 )}
-              </div>
-              <div className="emu-x360-info">
-                <span className="emu-x360-kicker">XBOX 360 · {getRomExtensionLabel(selectedGame)}</span>
-                <h1 className="emu-x360-title">{selectedGame.title}</h1>
-                <div className="emu-x360-meta">
-                  <span><Clock size={14} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
-                  <span><HardDrive size={14} /> {formatSize(selectedGame.size_bytes)}</span>
-                </div>
-                <div className="emu-x360-actions">
-                  <button type="button" className="emu-x360-play" onClick={() => onLaunch(selectedGame)}>
-                    <Play size={16} fill="currentColor" /> Play Game
-                  </button>
-                  <button type="button" className="emu-x360-btn" onClick={() => onBackupSaves(selectedGame)} disabled={backupBusyId === selectedGame.id}>
-                    <Archive size={14} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Backup Content'}
-                  </button>
-                  <button type="button" className="emu-x360-btn" onClick={() => onOpenGuide(selectedGame)}>
-                    <BookOpen size={14} /> Guide
-                  </button>
-                  <button type="button" className="emu-x360-btn" onClick={() => onRefetchArtwork(selectedGame)}>
-                    <ImageIcon size={14} /> Art
-                  </button>
-                  <button type="button" className="emu-x360-btn" onClick={() => onOpenDossier(selectedGame)}>
-                    Dossier
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="emu-x360-empty-stage">Select an Xbox 360 title to play.</div>
-          )}
-        </main>
+              </>
+            )}
+          </main>
+        </div>
       </div>
     </div>
   )

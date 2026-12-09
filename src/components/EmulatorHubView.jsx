@@ -286,6 +286,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.stella}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}
@@ -306,6 +307,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.a7800}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}
@@ -326,6 +328,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.handy}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}
@@ -346,6 +349,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.altirra}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}
@@ -366,6 +370,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.duckstation}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}
@@ -386,6 +391,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.lime3ds}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}
@@ -406,6 +412,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.cemu}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}
@@ -426,6 +433,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.retroarch}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}
@@ -446,6 +454,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.ares}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}
@@ -466,6 +475,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.bigpemu}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}
@@ -486,6 +496,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.xemu}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}
@@ -506,6 +517,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.xenia}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}
@@ -526,6 +538,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.rpcs3}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}
@@ -546,6 +559,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.vita3k}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}
@@ -566,6 +580,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.eden}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}
@@ -586,6 +601,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.shadps4}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}
@@ -606,6 +622,7 @@ export function EmulatorHubView({
         onRefetchArtwork={onRefetchArtwork}
         onOpenSettings={onOpenEmulatorSettings}
         onBackToHub={() => setActiveEmulatorId(null)}
+        emuConfig={emulatorConfig?.emulators?.esde}
         backupBusyId={backupBusyId}
         filterQuery={filterQuery}
         onFilterChange={setFilterQuery}

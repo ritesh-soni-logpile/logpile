@@ -30,11 +30,14 @@ export function BigPEmuJaguarView({
   onRefetchArtwork,
   onOpenSettings,
   onBackToHub,
+  emuConfig,
   backupBusyId,
   filterQuery,
   onFilterChange,
 }) {
   const selectedGame = games[selectedIndex] || games[0] || null
+  const title = selectedGame ? (selectedGame.canonical_title || selectedGame.title || 'Untitled Jaguar Cart') : ''
+  const sizeBytes = selectedGame ? (selectedGame.install_size_bytes ?? selectedGame.size_bytes ?? 0) : 0
   const heroSrc = selectedGame ? normalizeArtworkUrl(selectedGame.hero_url || selectedGame.cover_url) : null
   const coverSrc = selectedGame ? normalizeArtworkUrl(selectedGame.cover_url || selectedGame.hero_url) : null
 
@@ -45,15 +48,15 @@ export function BigPEmuJaguarView({
         if (e.key === 'Escape') onBackToHub?.()
         return
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault()
         onSelectIndex((selectedIndex + 1) % games.length)
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault()
         onSelectIndex((selectedIndex - 1 + games.length) % games.length)
       } else if (e.key === 'Enter' && selectedGame) {
         e.preventDefault()
-        onLaunch(selectedGame)
+        onLaunch?.(selectedGame)
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onBackToHub?.()
@@ -64,105 +67,93 @@ export function BigPEmuJaguarView({
   }, [games, selectedIndex, selectedGame, onSelectIndex, onLaunch, onBackToHub])
 
   return (
-    <div className="emu-console-root emu-jag-root">
-      <div className="emu-hero-backdrop">
-        {heroSrc && <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />}
-        <div className="emu-jag-vignette" />
-      </div>
+    <div className="emu-console-root emu-jag-arc-root">
+      {heroSrc && (
+        <div className="emu-hero-backdrop" aria-hidden="true">
+          <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />
+          <div className="emu-jag-scrim" />
+        </div>
+      )}
 
-      <header className="emu-jag-topbar">
-        <div className="emu-jag-brand">
+      <div className="emu-jag-shell">
+        <header className="emu-jag-crimson-arch">
           <button type="button" className="emu-jag-btn" onClick={onBackToHub}>
-            <ArrowLeft size={16} /> Emulators
+            <ArrowLeft size={15} /> Emulators
           </button>
-          <span className="emu-jag-badge">BIGPEMU · ATARI JAGUAR</span>
-        </div>
-        <div className="emu-jag-controls">
-          <input
-            type="text"
-            className="emu-jag-search"
-            value={filterQuery}
-            onChange={(e) => onFilterChange(e.target.value)}
-            placeholder="Filter Jaguar cartridges..."
-          />
-          <button type="button" className="emu-jag-btn" onClick={onOpenSettings}>
-            <FolderOpen size={14} /> Paths
-          </button>
-        </div>
-      </header>
-
-      <div className="emu-jag-body">
-        <aside className="emu-jag-list">
-          <div className="emu-jag-list-head">
-            <span>JAGUAR CARTS</span>
-            <span>{games.length}</span>
+          <div className="emu-jag-center-emblem">
+            <span className="emu-jag-64-pill">64-BIT</span>
+            <h1 className="emu-jag-heading">ATARI JAGUAR · BIGPEMU</h1>
           </div>
-          <div className="emu-jag-list-scroll">
-            {games.length === 0 ? (
-              <div className="emu-jag-empty">
-                <p>No Atari Jaguar ROMs found.</p>
-                <button type="button" className="emu-jag-btn" onClick={onOpenSettings}>Map Jaguar Folder</button>
-              </div>
-            ) : (
-              games.map((g, idx) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  className={`emu-jag-item ${idx === selectedIndex ? 'is-active' : ''}`}
-                  onClick={() => onSelectIndex(idx)}
-                  onDoubleClick={() => onLaunch(g)}
-                >
-                  <span className="emu-jag-item-title">{g.title}</span>
-                  <span className="emu-jag-item-ext">{getRomExtensionLabel(g)}</span>
-                </button>
-              ))
-            )}
+          <div className="emu-jag-controls">
+            <input
+              type="text"
+              className="emu-jag-search"
+              value={filterQuery}
+              onChange={(e) => onFilterChange(e.target.value)}
+              placeholder="Search Jaguar carts..."
+            />
+            <button type="button" className="emu-jag-btn" onClick={onOpenSettings}>
+              <FolderOpen size={14} /> Paths
+            </button>
           </div>
-        </aside>
+        </header>
 
-        <main className="emu-jag-stage">
-          {selectedGame ? (
-            <div className="emu-jag-card">
-              <div className="emu-jag-cover-wrap">
-                {coverSrc ? (
-                  <img src={coverSrc} alt={selectedGame.title} className="emu-jag-cover" />
-                ) : (
-                  <div className="emu-jag-cover-fallback">
-                    <Disc size={44} />
-                    <span>{getRomExtensionLabel(selectedGame)}</span>
+        {games.length === 0 ? (
+          <div className="emu-jag-empty-center">
+            <Disc size={44} />
+            <h2>NO JAGUAR CARTRIDGE</h2>
+            <p>{emuConfig?.exePath ? 'BigPEmu detected. Map your Jaguar ROMs (.j64, .jag, .abs).' : 'Configure BigPEmu in Settings → Emulators.'}</p>
+            <button type="button" className="emu-jag-crimson-btn" onClick={onOpenSettings}>Open Settings → Emulators</button>
+          </div>
+        ) : (
+          <div className="emu-jag-spotlight-layout">
+            {selectedGame && (
+              <section className="emu-jag-spotlight">
+                <div className="emu-jag-cart-bay">
+                  {coverSrc ? <img src={coverSrc} alt={title} /> : <Disc size={46} />}
+                </div>
+                <div className="emu-jag-spotlight-info">
+                  <span className="emu-jag-kicker">DO THE MATH · {getRomExtensionLabel(selectedGame)}</span>
+                  <h2 className="emu-jag-title">{title}</h2>
+                  <div className="emu-jag-meta">
+                    <span><Clock size={13} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
+                    <span><HardDrive size={13} /> {formatSize(sizeBytes)}</span>
                   </div>
-                )}
-              </div>
-              <div className="emu-jag-info">
-                <span className="emu-jag-kicker">ATARI JAGUAR 64-BIT · {getRomExtensionLabel(selectedGame)}</span>
-                <h1 className="emu-jag-title">{selectedGame.title}</h1>
-                <div className="emu-jag-meta">
-                  <span><Clock size={14} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
-                  <span><HardDrive size={14} /> {formatSize(selectedGame.size_bytes)}</span>
+                  <div className="emu-jag-actions">
+                    <button type="button" className="emu-jag-crimson-btn" onClick={() => onLaunch?.(selectedGame)}>
+                      <Play size={15} fill="currentColor" /> Boot Jaguar Cart
+                    </button>
+                    <button type="button" className="emu-jag-btn" onClick={() => onBackupSaves?.(selectedGame)} disabled={backupBusyId === selectedGame.id}>
+                      <Archive size={13} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'EEPROM Backup'}
+                    </button>
+                    <button type="button" className="emu-jag-btn" onClick={() => onOpenGuide?.(selectedGame)}><BookOpen size={13} /> Guide</button>
+                    <button type="button" className="emu-jag-btn" onClick={() => onRefetchArtwork?.(selectedGame)}><ImageIcon size={13} /> Art</button>
+                    <button type="button" className="emu-jag-btn" onClick={() => onOpenDossier?.(selectedGame)}>Dossier</button>
+                  </div>
                 </div>
-                <div className="emu-jag-actions">
-                  <button type="button" className="emu-jag-play" onClick={() => onLaunch(selectedGame)}>
-                    <Play size={16} fill="currentColor" /> Play Cartridge
+              </section>
+            )}
+
+            <div className="emu-jag-keypad-strip">
+              {games.map((g, idx) => {
+                const gTitle = g.canonical_title || g.title || 'Untitled'
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={`emu-jag-key-card ${idx === selectedIndex ? 'is-selected' : ''}`}
+                    onClick={() => onSelectIndex(idx)}
+                    onDoubleClick={() => onLaunch?.(g)}
+                  >
+                    <span className="emu-jag-key-num">{String(idx + 1).padStart(2, '0')}</span>
+                    <span className="emu-jag-key-title">{gTitle}</span>
+                    <span className="emu-jag-key-ext">{getRomExtensionLabel(g)}</span>
                   </button>
-                  <button type="button" className="emu-jag-btn" onClick={() => onBackupSaves(selectedGame)} disabled={backupBusyId === selectedGame.id}>
-                    <Archive size={14} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Backup Saves'}
-                  </button>
-                  <button type="button" className="emu-jag-btn" onClick={() => onOpenGuide(selectedGame)}>
-                    <BookOpen size={14} /> Guide
-                  </button>
-                  <button type="button" className="emu-jag-btn" onClick={() => onRefetchArtwork(selectedGame)}>
-                    <ImageIcon size={14} /> Art
-                  </button>
-                  <button type="button" className="emu-jag-btn" onClick={() => onOpenDossier(selectedGame)}>
-                    Dossier
-                  </button>
-                </div>
-              </div>
+                )
+              })}
             </div>
-          ) : (
-            <div className="emu-jag-empty-stage">Select an Atari Jaguar cartridge to play.</div>
-          )}
-        </main>
+          </div>
+        )}
       </div>
     </div>
   )

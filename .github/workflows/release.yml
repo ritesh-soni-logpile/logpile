@@ -14,6 +14,8 @@ jobs:
     name: Build Windows Installer & Portable
     runs-on: windows-latest
     timeout-minutes: 30
+    outputs:
+      release_title: ${{ steps.extract_notes.outputs.release_title }}
 
     steps:
       - name: Check out repository
@@ -54,25 +56,34 @@ jobs:
           retention-days: 14
 
       - name: Extract Release Notes from CHANGELOG.md
+        id: extract_notes
         if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
         run: |
           $changelog = Get-Content -Raw CHANGELOG.md
           $tag = "${{ github.ref_name }}"
+          $releaseTitle = "Logpile $tag"
           if ($changelog -match "(?s)## \[$tag\].*?(?=(?:\r?\n## \[|\z))") {
             $notes = $matches[0].Trim()
             Set-Content -Path "release_notes.md" -Value $notes -Encoding UTF8
-            Write-Host "Successfully extracted changelog notes for $tag"
+            if ($notes -match "(?m)^###\s+(.+)$") {
+              $subtitle = $matches[1].Trim()
+              if ($subtitle) {
+                $releaseTitle = "Logpile $tag — $subtitle"
+              }
+            }
+            Write-Host "Successfully extracted changelog notes and title '$releaseTitle' for $tag"
           } else {
             Set-Content -Path "release_notes.md" -Value "## Logpile $tag" -Encoding UTF8
             Write-Host "No matching section found in CHANGELOG.md; wrote fallback header"
           }
+          "release_title=$releaseTitle" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
       - name: Publish Windows Build to GitHub Release
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
-          name: Logpile ${{ github.ref_name }}
+          name: ${{ steps.extract_notes.outputs.release_title }}
           body_path: release_notes.md
           files: |
             dist/*.exe
@@ -151,6 +162,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
+          name: ${{ needs.build-and-release.outputs.release_title }}
           files: |
             dist/*.AppImage
             dist/*.deb

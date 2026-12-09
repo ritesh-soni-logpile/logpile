@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react'
-import { Disc, Play, Archive, BookOpen, Image as ImageIcon, ArrowLeft, FolderOpen, Clock, HardDrive } from 'lucide-react'
+import React, { useEffect, useState } from 'react'
+import { Disc, Play, Archive, BookOpen, Image as ImageIcon, ArrowLeft, FolderOpen, Clock, HardDrive, Layers, List, Settings } from 'lucide-react'
 import { normalizeArtworkUrl } from '../../utils/artworkUrl'
 import { getRomExtensionLabel } from '../../utils/emulatorMeta'
 
@@ -19,6 +19,12 @@ function formatSize(bytes) {
   return `${(num / (1024 * 1024)).toFixed(1)} MB`
 }
 
+const OZONE_TABS = [
+  { id: 'all', label: 'Main Library', Icon: Layers },
+  { id: 'playlists', label: 'Playlists (.lpl)', Icon: List },
+  { id: 'unplayed', label: 'Never Played', Icon: Disc },
+]
+
 export function RetroArchView({
   games,
   selectedIndex,
@@ -30,30 +36,40 @@ export function RetroArchView({
   onRefetchArtwork,
   onOpenSettings,
   onBackToHub,
+  emuConfig,
   backupBusyId,
   filterQuery,
   onFilterChange,
 }) {
-  const selectedGame = games[selectedIndex] || games[0] || null
+  const [tab, setTab] = useState('all')
+  const visibleGames = games.filter((g) => {
+    if (tab === 'playlists') return getRomExtensionLabel(g) === 'LPL'
+    if (tab === 'unplayed') return Number(g.play_time_seconds || 0) < 60
+    return true
+  })
+  const safeIdx = Math.min(selectedIndex, Math.max(0, visibleGames.length - 1))
+  const selectedGame = visibleGames[safeIdx] || visibleGames[0] || null
+  const title = selectedGame ? (selectedGame.canonical_title || selectedGame.title || 'Untitled Content') : ''
+  const sizeBytes = selectedGame ? (selectedGame.install_size_bytes ?? selectedGame.size_bytes ?? 0) : 0
   const heroSrc = selectedGame ? normalizeArtworkUrl(selectedGame.hero_url || selectedGame.cover_url) : null
   const coverSrc = selectedGame ? normalizeArtworkUrl(selectedGame.cover_url || selectedGame.hero_url) : null
 
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return
-      if (!games.length) {
+      if (!visibleGames.length) {
         if (e.key === 'Escape') onBackToHub?.()
         return
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      if (e.key === 'ArrowDown') {
         e.preventDefault()
-        onSelectIndex((selectedIndex + 1) % games.length)
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+        onSelectIndex((safeIdx + 1) % visibleGames.length)
+      } else if (e.key === 'ArrowUp') {
         e.preventDefault()
-        onSelectIndex((selectedIndex - 1 + games.length) % games.length)
+        onSelectIndex((safeIdx - 1 + visibleGames.length) % visibleGames.length)
       } else if (e.key === 'Enter' && selectedGame) {
         e.preventDefault()
-        onLaunch(selectedGame)
+        onLaunch?.(selectedGame)
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onBackToHub?.()
@@ -61,108 +77,114 @@ export function RetroArchView({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [games, selectedIndex, selectedGame, onSelectIndex, onLaunch, onBackToHub])
+  }, [visibleGames, safeIdx, selectedGame, onSelectIndex, onLaunch, onBackToHub])
 
   return (
-    <div className="emu-console-root emu-ra-root">
-      <div className="emu-hero-backdrop">
-        {heroSrc && <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />}
-        <div className="emu-ra-vignette" />
-      </div>
-
-      <header className="emu-ra-topbar">
-        <div className="emu-ra-brand">
-          <button type="button" className="emu-ra-btn" onClick={onBackToHub}>
-            <ArrowLeft size={16} /> Emulators
-          </button>
-          <span className="emu-ra-badge">RETROARCH · OZONE MULTI-CORE</span>
+    <div className="emu-console-root emu-ozone-root">
+      {heroSrc && (
+        <div className="emu-hero-backdrop" aria-hidden="true">
+          <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />
+          <div className="emu-ozone-scrim" />
         </div>
-        <div className="emu-ra-controls">
-          <input
-            type="text"
-            className="emu-ra-search"
-            value={filterQuery}
-            onChange={(e) => onFilterChange(e.target.value)}
-            placeholder="Filter RetroArch playlists..."
-          />
-          <button type="button" className="emu-ra-btn" onClick={onOpenSettings}>
-            <FolderOpen size={14} /> Paths
-          </button>
-        </div>
-      </header>
+      )}
 
-      <div className="emu-ra-body">
-        <aside className="emu-ra-list">
-          <div className="emu-ra-list-head">
-            <span>CORES &amp; PLAYLISTS</span>
-            <span>{games.length}</span>
+      <div className="emu-ozone-shell">
+        <header className="emu-ozone-topbar">
+          <div className="emu-ozone-brand">
+            <button type="button" className="emu-ozone-btn" onClick={onBackToHub}>
+              <ArrowLeft size={15} /> Emulators
+            </button>
+            <span className="emu-ozone-title">RetroArch · Ozone</span>
           </div>
-          <div className="emu-ra-list-scroll">
-            {games.length === 0 ? (
-              <div className="emu-ra-empty">
-                <p>No RetroArch ROMs or playlists found.</p>
-                <button type="button" className="emu-ra-btn" onClick={onOpenSettings}>Map RetroArch Folder</button>
+          <div className="emu-ozone-controls">
+            <input
+              type="text"
+              className="emu-ozone-search"
+              value={filterQuery}
+              onChange={(e) => onFilterChange(e.target.value)}
+              placeholder="Search playlists & cores..."
+            />
+            <button type="button" className="emu-ozone-btn" onClick={onOpenSettings}>
+              <Settings size={14} /> Core Paths
+            </button>
+          </div>
+        </header>
+
+        {/* Authentic 3-Pane Ozone Layout */}
+        <div className="emu-ozone-panes">
+          {/* Left Ozone Navigation Rail */}
+          <nav className="emu-ozone-nav">
+            {OZONE_TABS.map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                className={`emu-ozone-nav-item ${tab === id ? 'is-selected' : ''}`}
+                onClick={() => { setTab(id); onSelectIndex(0) }}
+              >
+                <Icon size={15} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
+
+          {/* Center Content List */}
+          <section className="emu-ozone-content-list">
+            {visibleGames.length === 0 ? (
+              <div className="emu-ozone-empty">
+                <p>{emuConfig?.exePath ? 'No content in this category.' : 'Configure RetroArch in Settings → Emulators.'}</p>
+                <button type="button" className="emu-ozone-btn" onClick={onOpenSettings}>Configure Paths</button>
               </div>
             ) : (
-              games.map((g, idx) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  className={`emu-ra-item ${idx === selectedIndex ? 'is-active' : ''}`}
-                  onClick={() => onSelectIndex(idx)}
-                  onDoubleClick={() => onLaunch(g)}
-                >
-                  <span className="emu-ra-item-title">{g.title}</span>
-                  <span className="emu-ra-item-ext">{getRomExtensionLabel(g)}</span>
-                </button>
-              ))
+              visibleGames.map((g, idx) => {
+                const gTitle = g.canonical_title || g.title || 'Untitled'
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={`emu-ozone-entry ${idx === safeIdx ? 'is-selected' : ''}`}
+                    onClick={() => onSelectIndex(idx)}
+                    onDoubleClick={() => onLaunch?.(g)}
+                  >
+                    <span className="emu-ozone-entry-name">{gTitle}</span>
+                    <span className="emu-ozone-entry-badge">{getRomExtensionLabel(g)}</span>
+                  </button>
+                )
+              })
             )}
-          </div>
-        </aside>
+          </section>
 
-        <main className="emu-ra-stage">
-          {selectedGame ? (
-            <div className="emu-ra-card">
-              <div className="emu-ra-cover-wrap">
-                {coverSrc ? (
-                  <img src={coverSrc} alt={selectedGame.title} className="emu-ra-cover" />
-                ) : (
-                  <div className="emu-ra-cover-fallback">
-                    <Disc size={44} />
-                    <span>{getRomExtensionLabel(selectedGame)}</span>
+          {/* Right Ozone Metadata Sidebar */}
+          <aside className="emu-ozone-inspector">
+            {selectedGame ? (
+              <>
+                <div className="emu-ozone-boxart">
+                  {coverSrc ? <img src={coverSrc} alt={title} /> : <Disc size={40} />}
+                </div>
+                <span className="emu-ozone-kicker">RETROARCH · {getRomExtensionLabel(selectedGame)}</span>
+                <h2 className="emu-ozone-game-title">{title}</h2>
+                <div className="emu-ozone-meta-rows">
+                  <div><span>Playtime</span><strong>{formatPlayTime(selectedGame.play_time_seconds)}</strong></div>
+                  <div><span>File Size</span><strong>{formatSize(sizeBytes)}</strong></div>
+                </div>
+                <div className="emu-ozone-actions">
+                  <button type="button" className="emu-ozone-run-btn" onClick={() => onLaunch?.(selectedGame)}>
+                    <Play size={15} fill="currentColor" /> Run Content
+                  </button>
+                  <button type="button" className="emu-ozone-btn" onClick={() => onBackupSaves?.(selectedGame)} disabled={backupBusyId === selectedGame.id}>
+                    <Archive size={13} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Backup Saves'}
+                  </button>
+                  <div className="emu-ozone-sub-actions">
+                    <button type="button" className="emu-ozone-btn" onClick={() => onOpenGuide?.(selectedGame)}><BookOpen size={13} /> Guide</button>
+                    <button type="button" className="emu-ozone-btn" onClick={() => onRefetchArtwork?.(selectedGame)}><ImageIcon size={13} /> Art</button>
+                    <button type="button" className="emu-ozone-btn" onClick={() => onOpenDossier?.(selectedGame)}>Dossier</button>
                   </div>
-                )}
-              </div>
-              <div className="emu-ra-info">
-                <span className="emu-ra-kicker">RETROARCH · {getRomExtensionLabel(selectedGame)}</span>
-                <h1 className="emu-ra-title">{selectedGame.title}</h1>
-                <div className="emu-ra-meta">
-                  <span><Clock size={14} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
-                  <span><HardDrive size={14} /> {formatSize(selectedGame.size_bytes)}</span>
                 </div>
-                <div className="emu-ra-actions">
-                  <button type="button" className="emu-ra-play" onClick={() => onLaunch(selectedGame)}>
-                    <Play size={16} fill="currentColor" /> Run Content
-                  </button>
-                  <button type="button" className="emu-ra-btn" onClick={() => onBackupSaves(selectedGame)} disabled={backupBusyId === selectedGame.id}>
-                    <Archive size={14} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Backup Saves'}
-                  </button>
-                  <button type="button" className="emu-ra-btn" onClick={() => onOpenGuide(selectedGame)}>
-                    <BookOpen size={14} /> Guide
-                  </button>
-                  <button type="button" className="emu-ra-btn" onClick={() => onRefetchArtwork(selectedGame)}>
-                    <ImageIcon size={14} /> Art
-                  </button>
-                  <button type="button" className="emu-ra-btn" onClick={() => onOpenDossier(selectedGame)}>
-                    Dossier
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="emu-ra-empty-stage">Select a RetroArch title to launch.</div>
-          )}
-        </main>
+              </>
+            ) : (
+              <div className="emu-ozone-empty">Select content to inspect.</div>
+            )}
+          </aside>
+        </div>
       </div>
     </div>
   )

@@ -30,11 +30,14 @@ export function EsdeView({
   onRefetchArtwork,
   onOpenSettings,
   onBackToHub,
+  emuConfig,
   backupBusyId,
   filterQuery,
   onFilterChange,
 }) {
   const selectedGame = games[selectedIndex] || games[0] || null
+  const title = selectedGame ? (selectedGame.canonical_title || selectedGame.title || 'Untitled ES-DE Entry') : ''
+  const sizeBytes = selectedGame ? (selectedGame.install_size_bytes ?? selectedGame.size_bytes ?? 0) : 0
   const heroSrc = selectedGame ? normalizeArtworkUrl(selectedGame.hero_url || selectedGame.cover_url) : null
   const coverSrc = selectedGame ? normalizeArtworkUrl(selectedGame.cover_url || selectedGame.hero_url) : null
 
@@ -45,15 +48,15 @@ export function EsdeView({
         if (e.key === 'Escape') onBackToHub?.()
         return
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault()
         onSelectIndex((selectedIndex + 1) % games.length)
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault()
         onSelectIndex((selectedIndex - 1 + games.length) % games.length)
       } else if (e.key === 'Enter' && selectedGame) {
         e.preventDefault()
-        onLaunch(selectedGame)
+        onLaunch?.(selectedGame)
       } else if (e.key === 'Escape') {
         e.preventDefault()
         onBackToHub?.()
@@ -64,105 +67,91 @@ export function EsdeView({
   }, [games, selectedIndex, selectedGame, onSelectIndex, onLaunch, onBackToHub])
 
   return (
-    <div className="emu-console-root emu-esde-root">
-      <div className="emu-hero-backdrop">
-        {heroSrc && <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />}
-        <div className="emu-esde-vignette" />
-      </div>
-
-      <header className="emu-esde-topbar">
-        <div className="emu-esde-brand">
-          <button type="button" className="emu-esde-btn" onClick={onBackToHub}>
-            <ArrowLeft size={16} /> Emulators
-          </button>
-          <span className="emu-esde-badge">ES-DE · EMULATIONSTATION BRIDGE</span>
+    <div className="emu-console-root emu-esde-bridge-root">
+      {heroSrc && (
+        <div className="emu-hero-backdrop" aria-hidden="true">
+          <img key={heroSrc} src={heroSrc} alt="" className="emu-hero-backdrop-img" />
+          <div className="emu-esde-scrim" />
         </div>
-        <div className="emu-esde-controls">
-          <input
-            type="text"
-            className="emu-esde-search"
-            value={filterQuery}
-            onChange={(e) => onFilterChange(e.target.value)}
-            placeholder="Filter ES-DE entries..."
-          />
-          <button type="button" className="emu-esde-btn" onClick={onOpenSettings}>
-            <FolderOpen size={14} /> Paths
-          </button>
-        </div>
-      </header>
+      )}
 
-      <div className="emu-esde-body">
-        <aside className="emu-esde-list">
-          <div className="emu-esde-list-head">
-            <span>ES-DE GAMELISTS</span>
-            <span>{games.length}</span>
+      <div className="emu-esde-shell">
+        <header className="emu-esde-marquee-bar">
+          <div className="emu-esde-brand">
+            <button type="button" className="emu-esde-btn" onClick={onBackToHub}>
+              <ArrowLeft size={15} /> Emulators
+            </button>
+            <span className="emu-esde-system-pill">ES-DE FRONTEND BRIDGE</span>
           </div>
-          <div className="emu-esde-list-scroll">
-            {games.length === 0 ? (
-              <div className="emu-esde-empty">
-                <p>No ES-DE gamelist entries found.</p>
-                <button type="button" className="emu-esde-btn" onClick={onOpenSettings}>Map ES-DE Folder</button>
-              </div>
-            ) : (
-              games.map((g, idx) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  className={`emu-esde-item ${idx === selectedIndex ? 'is-active' : ''}`}
-                  onClick={() => onSelectIndex(idx)}
-                  onDoubleClick={() => onLaunch(g)}
-                >
-                  <span className="emu-esde-item-title">{g.title}</span>
-                  <span className="emu-esde-item-ext">{getRomExtensionLabel(g)}</span>
-                </button>
-              ))
-            )}
+          <div className="emu-esde-controls">
+            <input
+              type="text"
+              className="emu-esde-search"
+              value={filterQuery}
+              onChange={(e) => onFilterChange(e.target.value)}
+              placeholder="Filter gamelist..."
+            />
+            <button type="button" className="emu-esde-btn" onClick={onOpenSettings}>
+              <FolderOpen size={14} /> Paths
+            </button>
           </div>
-        </aside>
+        </header>
 
-        <main className="emu-esde-stage">
-          {selectedGame ? (
-            <div className="emu-esde-card">
-              <div className="emu-esde-cover-wrap">
-                {coverSrc ? (
-                  <img src={coverSrc} alt={selectedGame.title} className="emu-esde-cover" />
-                ) : (
-                  <div className="emu-esde-cover-fallback">
-                    <Disc size={44} />
-                    <span>{getRomExtensionLabel(selectedGame)}</span>
+        {games.length === 0 ? (
+          <div className="emu-esde-empty-center">
+            <Disc size={44} />
+            <h2>No ES-DE Gamelist Entries</h2>
+            <p>{emuConfig?.exePath ? 'ES-DE detected. Map your ES-DE folder (gamelist.xml) in Settings → Emulators.' : 'Configure ES-DE in Settings → Emulators.'}</p>
+            <button type="button" className="emu-esde-launch-btn" onClick={onOpenSettings}>Open Settings → Emulators</button>
+          </div>
+        ) : (
+          <main className="emu-esde-marquee-stage">
+            {selectedGame && (
+              <section className="emu-esde-hero-panel">
+                <div className="emu-esde-boxart">
+                  {coverSrc ? <img src={coverSrc} alt={title} /> : <Disc size={48} />}
+                </div>
+                <div className="emu-esde-hero-details">
+                  <span className="emu-esde-kicker">EMULATIONSTATION DESKTOP · {getRomExtensionLabel(selectedGame)}</span>
+                  <h2 className="emu-esde-title">{title}</h2>
+                  <div className="emu-esde-meta">
+                    <span><Clock size={13} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
+                    <span><HardDrive size={13} /> {formatSize(sizeBytes)}</span>
                   </div>
-                )}
-              </div>
-              <div className="emu-esde-info">
-                <span className="emu-esde-kicker">ES-DE FRONTEND · {getRomExtensionLabel(selectedGame)}</span>
-                <h1 className="emu-esde-title">{selectedGame.title}</h1>
-                <div className="emu-esde-meta">
-                  <span><Clock size={14} /> {formatPlayTime(selectedGame.play_time_seconds)}</span>
-                  <span><HardDrive size={14} /> {formatSize(selectedGame.size_bytes)}</span>
+                  <div className="emu-esde-actions">
+                    <button type="button" className="emu-esde-launch-btn" onClick={() => onLaunch?.(selectedGame)}>
+                      <Play size={15} fill="currentColor" /> Launch ES-DE
+                    </button>
+                    <button type="button" className="emu-esde-btn" onClick={() => onBackupSaves?.(selectedGame)} disabled={backupBusyId === selectedGame.id}>
+                      <Archive size={13} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Backup Gamelists'}
+                    </button>
+                    <button type="button" className="emu-esde-btn" onClick={() => onOpenGuide?.(selectedGame)}><BookOpen size={13} /> Guide</button>
+                    <button type="button" className="emu-esde-btn" onClick={() => onRefetchArtwork?.(selectedGame)}><ImageIcon size={13} /> Media</button>
+                    <button type="button" className="emu-esde-btn" onClick={() => onOpenDossier?.(selectedGame)}>Dossier</button>
+                  </div>
                 </div>
-                <div className="emu-esde-actions">
-                  <button type="button" className="emu-esde-play" onClick={() => onLaunch(selectedGame)}>
-                    <Play size={16} fill="currentColor" /> Launch ES-DE
+              </section>
+            )}
+
+            <div className="emu-esde-bottom-strip">
+              {games.map((g, idx) => {
+                const gTitle = g.canonical_title || g.title || 'Untitled'
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={`emu-esde-strip-pill ${idx === selectedIndex ? 'is-selected' : ''}`}
+                    onClick={() => onSelectIndex(idx)}
+                    onDoubleClick={() => onLaunch?.(g)}
+                  >
+                    <span>{gTitle}</span>
+                    <span className="emu-esde-strip-ext">{getRomExtensionLabel(g)}</span>
                   </button>
-                  <button type="button" className="emu-esde-btn" onClick={() => onBackupSaves(selectedGame)} disabled={backupBusyId === selectedGame.id}>
-                    <Archive size={14} /> {backupBusyId === selectedGame.id ? 'Backing up...' : 'Backup Gamelists'}
-                  </button>
-                  <button type="button" className="emu-esde-btn" onClick={() => onOpenGuide(selectedGame)}>
-                    <BookOpen size={14} /> Guide
-                  </button>
-                  <button type="button" className="emu-esde-btn" onClick={() => onRefetchArtwork(selectedGame)}>
-                    <ImageIcon size={14} /> Art
-                  </button>
-                  <button type="button" className="emu-esde-btn" onClick={() => onOpenDossier(selectedGame)}>
-                    Dossier
-                  </button>
-                </div>
-              </div>
+                )
+              })}
             </div>
-          ) : (
-            <div className="emu-esde-empty-stage">Select an ES-DE entry to launch.</div>
-          )}
-        </main>
+          </main>
+        )}
       </div>
     </div>
   )
