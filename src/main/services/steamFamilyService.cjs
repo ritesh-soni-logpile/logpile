@@ -1,8 +1,10 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
+const { getLinuxSteamRoots } = require('./osPlatform.cjs')
 
 function getRegistryValue(key, value) {
+  if (process.platform !== 'win32') return null
   try {
     const output = execFileSync('reg.exe', ['query', key, '/v', value], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
     const match = output.match(/REG_SZ\s+(.+)$/m)
@@ -13,6 +15,9 @@ function getRegistryValue(key, value) {
 }
 
 function getCandidateSteamRoots() {
+  if (process.platform !== 'win32') {
+    return getLinuxSteamRoots()
+  }
   const candidates = [
     getRegistryValue('HKCU\\Software\\Valve\\Steam', 'SteamPath'),
     getRegistryValue('HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam', 'InstallPath'),

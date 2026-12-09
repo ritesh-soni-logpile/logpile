@@ -1,4 +1,5 @@
 const fs = require('node:fs')
+const { IS_WIN, getLinuxMountedDisksAsync } = require('./osPlatform.cjs')
 const path = require('node:path')
 const { execFile } = require('node:child_process')
 const { promisify } = require('node:util')
@@ -111,7 +112,22 @@ async function listLogicalDrivesAsync(options = {}) {
     const osDrive = String(process.env.SystemDrive || 'C:').toUpperCase()
     const disks = []
 
-    try {
+    if (!IS_WIN) {
+      const linuxDisks = await getLinuxMountedDisksAsync()
+      for (const d of linuxDisks) {
+        disks.push({
+          drive: d.drive,
+          label: d.label,
+          totalBytes: d.totalBytes,
+          freeBytes: d.freeBytes,
+          usedBytes: d.usedBytes,
+          totalGb: toGb(d.totalBytes),
+          freeGb: toGb(d.freeBytes),
+          usedGb: toGb(d.usedBytes),
+          isOsDrive: d.isOsDrive,
+        })
+      }
+    } else try {
       const psScript = "Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=2 OR DriveType=3' | ForEach-Object { ($_.DeviceID) + '|' + ($_.VolumeName -replace '\\|',' ') + '|' + ($_.FreeSpace) + '|' + ($_.Size) }"
       const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
         encoding: 'utf8',
@@ -147,7 +163,22 @@ async function listLogicalDrivesAsync(options = {}) {
       for (const letter of 'CDEFGHIJKLMNOPQRSTUVWXYZ') {
         const drive = `${letter}:`
         const root = `${drive}\\`
-        try {
+        if (!IS_WIN) {
+      const linuxDisks = await getLinuxMountedDisksAsync()
+      for (const d of linuxDisks) {
+        disks.push({
+          drive: d.drive,
+          label: d.label,
+          totalBytes: d.totalBytes,
+          freeBytes: d.freeBytes,
+          usedBytes: d.usedBytes,
+          totalGb: toGb(d.totalBytes),
+          freeGb: toGb(d.freeBytes),
+          usedGb: toGb(d.usedBytes),
+          isOsDrive: d.isOsDrive,
+        })
+      }
+    } else try {
           if (!fs.existsSync(root)) continue
           const stats = fs.statfsSync(root)
           const totalBytes = Number(stats.blocks || 0) * Number(stats.bsize || 0)

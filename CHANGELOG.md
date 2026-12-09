@@ -4,6 +4,17 @@ All notable changes to [Logpile](https://github.com/ritesh-soni-logpile/logpile)
 
 ---
 
+## [v1.4.8] — 2026-12-10
+
+### Linux Beta (Desktop, Steam Deck / SteamOS, Bazzite, ChimeraOS)
+- **Linux Build Targets & CI:** Added `AppImage`, `.deb`, and `.tar.gz` targets (`npm run dist:linux`) plus an `ubuntu-latest` GitHub Actions job in `.github/workflows/release.yml` so pushing a tag builds Linux alongside Windows.
+- **Cross-Platform Backend (`osPlatform.cjs`):** Replaced Windows-only `reg.exe`, PowerShell, `tasklist`, and `Win32_LogicalDisk` paths with Linux `ps`, `df -B1 -P` (including SteamOS `/run/media/` mounts), `/sys/class/hwmon` thermal sensors, `/sys/class/power_supply` battery reading, and `lspci` GPU detection. Safely gated Windows-only PresentMon, HWiNFO, UAC, and Speech Recognition on Linux.
+- **Native Linux Store Scanners (`linuxStoreScanner.cjs`):** Discovers Linux **Steam** (`.local/share/Steam` & Flatpak), **Heroic Games Launcher** (Epic / GOG / Amazon), **Lutris**, **Bottles**, and **Flatpak** games.
+- **Linux Emulator Detection:** Auto-detects `.AppImage` and native Linux binaries across all 25 supported emulators.
+- **Note on Linux Build:** Built and automated-tested (`tests/linuxPort.test.cjs`) on Windows ahead of live weekend USB/pendrive testing on SteamOS/Bazzite/Linux desktop before promoting to `v1.5.0`.
+
+---
+
 ## [v1.4.7] — 2026-12-09
 
 ### Master Emulator & ROMs Root Selectors + Clean Per-Emulator Overrides

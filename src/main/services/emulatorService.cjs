@@ -438,13 +438,24 @@ function dirExistsSync(targetPath) {
 }
 
 /**
- * Searches up to maxDepth inside folderPath for one of exeNames (case-insensitive).
+ * Searches up to maxDepth inside folderPath for one of exeNames (case-insensitive)
+ * or, on Linux (or when allowLinuxBins is enabled), matching .AppImage / binary names.
  */
-function findExeInFolder(folderPath, exeNames, maxDepth = 2) {
+function findExeInFolder(folderPath, exeNames, maxDepth = 2, linuxOptions = {}) {
   if (!dirExistsSync(folderPath) || !Array.isArray(exeNames) || !exeNames.length) return null
+  const isLinux = process.platform === 'linux' || Boolean(linuxOptions && linuxOptions.isLinux)
+  const rawHints = Array.isArray(linuxOptions) ? linuxOptions : (linuxOptions?.hints || [])
   const lowerOrder = exeNames.map((n) => n.toLowerCase())
+  const linuxNames = rawHints.map((n) => n.toLowerCase())
+  if (isLinux) {
+    for (const n of lowerOrder) {
+      const base = n.replace(/\.exe$/i, '')
+      if (!linuxNames.includes(base)) linuxNames.push(base)
+    }
+  }
   const queue = [{ dir: folderPath, depth: 0 }]
   const foundByPriority = new Array(lowerOrder.length).fill(null)
+  let foundLinuxBin = null
 
   while (queue.length > 0) {
     const { dir, depth } = queue.shift()
@@ -457,9 +468,19 @@ function findExeInFolder(folderPath, exeNames, maxDepth = 2) {
 
     for (const entry of entries) {
       if (entry.isFile()) {
-        const idx = lowerOrder.indexOf(entry.name.toLowerCase())
+        const lowerName = entry.name.toLowerCase()
+        const idx = lowerOrder.indexOf(lowerName)
         if (idx !== -1 && !foundByPriority[idx]) {
           foundByPriority[idx] = path.join(dir, entry.name)
+        } else if (isLinux && !foundLinuxBin) {
+          const isAppImage = lowerName.endsWith('.appimage')
+          const isNonExecAsset = /\.(txt|md|json|xml|ini|cfg|png|jpg|svg|dll|so|exe|sh)$/i.test(lowerName)
+          const matchesHint = linuxNames.some(
+            (h) => lowerName === h || (!isNonExecAsset && lowerName.startsWith(`${h}-`)) || (isAppImage && lowerName.includes(h)),
+          )
+          if (matchesHint && (isAppImage || !isNonExecAsset)) {
+            foundLinuxBin = path.join(dir, entry.name)
+          }
         }
       } else if (entry.isDirectory() && depth < maxDepth) {
         const lowerDir = entry.name.toLowerCase()
@@ -469,7 +490,7 @@ function findExeInFolder(folderPath, exeNames, maxDepth = 2) {
     }
   }
 
-  return foundByPriority.find(Boolean) || null
+  return (isLinux ? foundLinuxBin : null) || foundByPriority.find(Boolean) || foundLinuxBin || null
 }
 
 /**
@@ -604,11 +625,16 @@ function detectEmulatorsInRoot(rootDir, options = {}) {
     let exePath = null
     let installDir = matchingDir?.fullPath || null
 
+    const linuxOptions = {
+      isLinux: Boolean(options.forceLinux),
+      hints: [...(emuDef.folderHints || []), ...(emuDef.exeNames || []).map((n) => n.replace(/\.exe$/i, ''))],
+    }
+
     if (matchingDir) {
-      exePath = findExeInFolder(matchingDir.fullPath, emuDef.exeNames, 2)
+      exePath = findExeInFolder(matchingDir.fullPath, emuDef.exeNames, 2, linuxOptions)
     } else {
       // Also check if rootDir itself is the emulator folder
-      exePath = findExeInFolder(resolvedRoot, emuDef.exeNames, 1)
+      exePath = findExeInFolder(resolvedRoot, emuDef.exeNames, 1, linuxOptions)
       if (exePath) installDir = resolvedRoot
     }
 

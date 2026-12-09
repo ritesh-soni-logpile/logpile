@@ -92,6 +92,7 @@ function cleanXboxTitle(rawTitle) {
 }
 
 async function scanXbox(onProgress) {
+  if (process.platform !== 'win32') return []
   const records = []
   emitProgress(onProgress, { source: 'xbox', phase: 'scanning', current: 0, total: 1, message: 'Scanning for Xbox games...' })
 

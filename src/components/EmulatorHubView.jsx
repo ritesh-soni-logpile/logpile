@@ -620,7 +620,7 @@ export function EmulatorHubView({
       <div className="emu-hub-inner">
         <header className="emu-hub-header">
           <div>
-            <span className="emu-hub-eyebrow">CONSOLE SHELF · V1.4.7</span>
+            <span className="emu-hub-eyebrow">CONSOLE SHELF · V1.4.8</span>
             <h1 className="emu-hub-title">Select an Emulator</h1>
             <p className="emu-hub-subtitle">
               Each console launches in its own authentic system interface, isolated from your PC library.

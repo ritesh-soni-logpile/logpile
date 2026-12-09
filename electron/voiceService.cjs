@@ -14,6 +14,9 @@ class VoiceService extends EventEmitter {
   }
 
   start(options = {}) {
+    if (process.platform !== 'win32') {
+      return { success: false, unsupported: true, error: 'Offline speech recognition requires Windows Speech.' }
+    }
     if (this.killTimer) {
       clearTimeout(this.killTimer)
       this.killTimer = null

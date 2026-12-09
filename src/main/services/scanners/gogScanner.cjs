@@ -10,6 +10,7 @@ const REGISTRY_ROOTS = [
 ]
 
 function registrySubkeys(root) {
+  if (process.platform !== 'win32') return []
   try {
     const output = execFileSync('reg.exe', ['query', root], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
     return output
@@ -20,6 +21,7 @@ function registrySubkeys(root) {
 }
 
 async function registrySubkeysAsync(root) {
+  if (process.platform !== 'win32') return []
   try {
     const { stdout } = await execFileAsync('reg.exe', ['query', root], { encoding: 'utf8', windowsHide: true })
     return String(stdout || '')

@@ -78,6 +78,7 @@ function toNumber(value, fallback = 0) {
 }
 
 function queryRegistry(key, valueName) {
+  if (process.platform !== 'win32') return ''
   try {
     const args = ['query', key]
     if (valueName) args.push('/v', valueName)
@@ -113,6 +114,7 @@ function parseRegistryTreeOutput(output) {
 }
 
 function queryRegistryTree(root) {
+  if (process.platform !== 'win32') return []
   try {
     const output = execFileSync('reg.exe', ['query', root, '/s'], {
       encoding: 'utf8',
@@ -143,6 +145,7 @@ function unique(values) { return [...new Set(values.filter(Boolean))] }
 function emitProgress(onProgress, payload) { if (typeof onProgress === 'function') onProgress(payload) }
 
 async function queryRegistryAsync(key, valueName) {
+  if (process.platform !== 'win32') return ''
   try {
     const args = ['query', key]
     if (valueName) args.push('/v', valueName)
@@ -160,6 +163,7 @@ async function readRegistryValueAsync(key, valueName) {
 }
 
 async function queryRegistryTreeAsync(root) {
+  if (process.platform !== 'win32') return []
   try {
     const { stdout } = await execFileAsync('reg.exe', ['query', root, '/s'], {
       encoding: 'utf8',

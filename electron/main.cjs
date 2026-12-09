@@ -554,21 +554,14 @@ function getRunningProcessNames(forceRefresh = false) {
   if (!forceRefresh && cachedProcessNames && (now - lastProcessCheckTime < 5000)) {
     return Promise.resolve(cachedProcessNames);
   }
-  return new Promise((resolve) => {
-    execFile('tasklist', ['/FO', 'CSV', '/NH'], { windowsHide: true }, (err, stdout) => {
-      if (err || !stdout) return resolve(cachedProcessNames || new Set());
-      const set = new Set();
-      const lines = stdout.split(/\r?\n/);
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        const match = line.match(/^"([^"]+)"/);
-        if (match) set.add(match[1].toLowerCase());
-      }
+  const { getRunningProcessNamesAsync } = require('../src/main/services/osPlatform.cjs');
+  return getRunningProcessNamesAsync().then((set) => {
+    if (set && set.size > 0) {
       cachedProcessNames = set;
       lastProcessCheckTime = now;
-      resolve(set);
-    });
-  });
+    }
+    return set && set.size > 0 ? set : (cachedProcessNames || new Set());
+  }).catch(() => cachedProcessNames || new Set());
 }
 
 let isProcessElevated = false;
@@ -635,6 +628,7 @@ const IGNORED_ETW_PROCESSES = new Set([
 ]);
 
 function startPresentMonForGame(targetExe = null) {
+  if (process.platform !== 'win32') return;
   if (presentMonProcess) return;
   const exePath = getPresentMonExecutablePath();
   if (!exePath) {
@@ -796,6 +790,7 @@ function getHwInfoReaderPath() {
 }
 
 function startHwInfoReader() {
+  if (process.platform !== 'win32') return;
   if (hwInfoProcess) return;
   const exePath = getHwInfoReaderPath();
   if (!exePath) return;
@@ -1448,8 +1443,19 @@ let hardwareMonitorTimer = null;
 let hasPhysicalBatteryChecked = false;
 
 function checkPhysicalBatteryHardware() {
-  if (hasPhysicalBatteryChecked || process.platform !== 'win32') return;
+  if (hasPhysicalBatteryChecked) return;
   hasPhysicalBatteryChecked = true;
+  if (process.platform === 'linux') {
+    const { getLinuxBatteryInfo } = require('../src/main/services/osPlatform.cjs');
+    const bat = getLinuxBatteryInfo();
+    if (bat) {
+      hardwareTelemetry.hasBattery = true;
+      hardwareTelemetry.batteryPercent = bat.percent;
+      hardwareTelemetry.batteryCharging = bat.charging;
+    }
+    return;
+  }
+  if (process.platform !== 'win32') return;
   execFile('powershell', ['-NoProfile', '-Command', '(Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Measure-Object).Count'], { windowsHide: true, timeout: 3000 }, (err, stdout) => {
     if (!err && stdout) {
       const count = parseInt(stdout.trim(), 10);
@@ -1461,8 +1467,19 @@ checkPhysicalBatteryHardware();
 
 function sampleHardwareStats() {
   try {
-    if (!hwInfoProcess) {
+    if (process.platform === 'win32' && !hwInfoProcess) {
       startHwInfoReader();
+    } else if (process.platform === 'linux') {
+      const { getLinuxThermalTemps, getLinuxBatteryInfo } = require('../src/main/services/osPlatform.cjs');
+      const temps = getLinuxThermalTemps();
+      if (temps.cpuTempC !== null) hardwareTelemetry.cpuTemp = temps.cpuTempC;
+      if (temps.gpuTempC !== null) hardwareTelemetry.gpuTemp = temps.gpuTempC;
+      const bat = getLinuxBatteryInfo();
+      if (bat) {
+        hardwareTelemetry.hasBattery = true;
+        hardwareTelemetry.batteryPercent = bat.percent;
+        hardwareTelemetry.batteryCharging = bat.charging;
+      }
     }
     const cpus = os.cpus();
     if (cpus && cpus.length > 0) {
@@ -1973,14 +1990,10 @@ function registerIpc() {
 
     const heavyProcesses = []
     try {
-      const stdout = await new Promise((resolve) => {
-        execFile('tasklist', ['/NH', '/FO', 'CSV'], { windowsHide: true }, (err, out) => {
-          resolve(err ? '' : (out || ''))
-        })
-      })
-      const lower = stdout.toLowerCase()
+      const running = await getRunningProcessNames(true)
       for (const item of HEAVY_PROCESS_DEFS) {
-        if (lower.includes(`"${item.name.toLowerCase()}"`)) {
+        const baseName = item.name.replace(/\.exe$/i, '').toLowerCase()
+        if (running.has(item.name.toLowerCase()) || running.has(baseName)) {
           heavyProcesses.push(item)
         }
       }
@@ -2000,7 +2013,11 @@ function registerIpc() {
     const valid = processNames.filter((name) => allowed.has(String(name).toLowerCase()))
     for (const proc of valid) {
       await new Promise((resolve) => {
-        execFile('taskkill', ['/IM', proc, '/T'], { windowsHide: true }, () => resolve())
+        if (process.platform === 'win32') {
+          execFile('taskkill', ['/IM', proc, '/T'], { windowsHide: true }, () => resolve())
+        } else {
+          execFile('pkill', ['-f', proc.replace(/\.exe$/i, '')], () => resolve())
+        }
       })
     }
     return { success: true }
@@ -2879,10 +2896,13 @@ function registerIpc() {
   ipcMain.handle('selectCustomArtwork', selectCustomArtwork)
 
   ipcMain.handle('game:chooseExecutable', async () => {
+    const isWin = process.platform === 'win32'
     const result = await dialog.showOpenDialog(mainWindow, {
-      title: 'Choose game executable',
+      title: 'Choose game or emulator executable',
       properties: ['openFile'],
-      filters: [{ name: 'Windows executables', extensions: ['exe'] }],
+      filters: isWin
+        ? [{ name: 'Windows executables', extensions: ['exe'] }]
+        : [{ name: 'Linux executables & AppImages', extensions: ['AppImage', 'sh', '*'] }],
     })
     return result.canceled ? null : result.filePaths[0]
   })
@@ -2914,10 +2934,14 @@ function registerIpc() {
         const entries = fs.readdirSync(dir, { withFileTypes: true })
         const exes = []
         for (const entry of entries) {
-          if (entry.isFile() && path.extname(entry.name).toLowerCase() === '.exe') {
-            const lower = entry.name.toLowerCase()
-            if (!lower.includes('unins') && !lower.includes('crash') && !lower.includes('setup') && !lower.includes('update') && !lower.includes('redist')) {
-              exes.push(path.join(dir, entry.name))
+          if (entry.isFile()) {
+            const ext = path.extname(entry.name).toLowerCase()
+            const isExec = process.platform === 'win32' ? ext === '.exe' : (ext === '.appimage' || ext === '.sh' || ext === '.x86_64')
+            if (isExec) {
+              const lower = entry.name.toLowerCase()
+              if (!lower.includes('unins') && !lower.includes('crash') && !lower.includes('setup') && !lower.includes('update') && !lower.includes('redist')) {
+                exes.push(path.join(dir, entry.name))
+              }
             }
           }
         }
@@ -2938,7 +2962,7 @@ function registerIpc() {
       }
     }
 
-    if (path.extname(executablePath).toLowerCase() !== '.exe') {
+    if (process.platform === 'win32' && path.extname(executablePath).toLowerCase() !== '.exe') {
       throw new Error('Please select a valid .exe game file or shortcut.')
     }
 
@@ -3059,12 +3083,19 @@ function registerIpc() {
   }
 
   ipcMain.handle('game:launchExecutable', async (_event, executablePath, launchArguments = '', launchMeta = {}) => {
-    const targetExe = resolvePortablePath(executablePath)
-    if (typeof targetExe !== 'string' || !path.isAbsolute(targetExe) || path.extname(targetExe).toLowerCase() !== '.exe') {
-      throw new Error('Invalid executable path.')
-    }
-    if (!fs.existsSync(targetExe) || !fs.statSync(targetExe).isFile()) {
-      throw new Error('The mapped executable could not be found.')
+    const isWin = process.platform === 'win32'
+    const isBareCommand = !isWin && String(executablePath || '').trim() === 'flatpak'
+    const targetExe = isBareCommand ? 'flatpak' : resolvePortablePath(executablePath)
+    if (!isBareCommand) {
+      if (typeof targetExe !== 'string' || !path.isAbsolute(targetExe)) {
+        throw new Error('Invalid executable path.')
+      }
+      if (isWin && path.extname(targetExe).toLowerCase() !== '.exe') {
+        throw new Error('Invalid executable path.')
+      }
+      if (!fs.existsSync(targetExe) || !fs.statSync(targetExe).isFile()) {
+        throw new Error('The mapped executable could not be found.')
+      }
     }
     if (typeof launchArguments !== 'string' || launchArguments.length > 4000) {
       throw new Error('Invalid launch arguments.')
@@ -3107,15 +3138,20 @@ function registerIpc() {
       }
     }
 
-    if (launchMeta?.asAdmin) {
+    if (isWin && launchMeta?.asAdmin) {
       return await launchWithUac()
     }
 
     const args = [...finalLaunchArguments.matchAll(/"([^"\\]*(?:\\.[^"\\]*)*)"|'([^']*)'|([^\s]+)/g)].map((match) => match[1] ?? match[2] ?? match[3]).filter(Boolean)
     return new Promise((resolve, reject) => {
-      const child = spawn(targetExe, args, { cwd: path.dirname(targetExe), detached: true, stdio: 'ignore', windowsHide: false })
+      const child = spawn(targetExe, args, {
+        cwd: isBareCommand ? os.homedir() : path.dirname(targetExe),
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: false,
+      })
       child.once('error', async (error) => {
-        const needsElevation = error?.code === 'EACCES' || error?.errno === -4092 || /\b740\b|elevation|requires elevation/i.test(String(error?.message || ''))
+        const needsElevation = isWin && (error?.code === 'EACCES' || error?.errno === -4092 || /\b740\b|elevation|requires elevation/i.test(String(error?.message || '')))
         if (needsElevation) {
           try {
             await launchWithUac()

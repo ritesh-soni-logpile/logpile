@@ -1,4 +1,4 @@
-name: Release Logpile Windows Installer
+name: Release Logpile (Windows & Linux)
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-and-release:
-    name: Build & Release Windows .exe
+    name: Build Windows Installer & Portable
     runs-on: windows-latest
     timeout-minutes: 30
 
@@ -30,6 +30,9 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Run unit tests
+        run: npm test
+
       - name: Compile frontend bundle (Vite)
         run: npm run build
 
@@ -38,7 +41,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Upload build artifacts to GitHub Actions
+      - name: Upload Windows artifacts to GitHub Actions
         uses: actions/upload-artifact@v4
         with:
           name: logpile-windows-installer
@@ -65,7 +68,7 @@ jobs:
             Write-Host "No matching section found in CHANGELOG.md; wrote fallback header"
           }
 
-      - name: Publish to GitHub Release
+      - name: Publish Windows Build to GitHub Release
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
@@ -103,3 +106,54 @@ jobs:
             Write-Host "Pushing portable zip to itch.io: $portable"
             .\butler.exe push "$portable" logpile/logpile:windows-portable --userversion "${{ github.ref_name }}"
           }
+
+  build-linux:
+    name: Build Linux AppImage, deb & tar.gz (Desktop / Steam Deck / Bazzite)
+    runs-on: ubuntu-latest
+    needs: build-and-release
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run unit tests on Linux
+        run: xvfb-run -a npm test || npm test
+
+      - name: Build Linux AppImage, deb & tar.gz
+        run: npm run dist:linux -- --publish never
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Linux artifacts to GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: logpile-linux-builds
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach Linux Builds to GitHub Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: |
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.tar.gz
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

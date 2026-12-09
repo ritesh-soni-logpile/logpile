@@ -157,6 +157,7 @@ function isLocalArtwork(value) {
 }
 
 function extractExeIcon(exePath, destPngPath) {
+  if (process.platform !== 'win32') return false
   if (!exePath || !fsSync.existsSync(exePath)) return false
   try {
     const psCmd = `

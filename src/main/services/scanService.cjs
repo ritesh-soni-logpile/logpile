@@ -25,6 +25,7 @@ const {
   scanStandaloneClients,
 } = require('./scanners/publisherScanner.cjs')
 const { scanCustomFolders } = require('./scanners/customFolderScanner.cjs')
+const { scanLinuxStores } = require('./scanners/linuxStoreScanner.cjs')
 const { importCatalog, importCatalogFromBuffer } = require('./excelImporter.cjs')
 const { mergeRecords } = require('./deduplicationService.cjs')
 const {
@@ -82,6 +83,7 @@ async function scanAll(db, onProgress, userDataPath) {
     { source: 'standalone-clients', run: scanStandaloneClients },
     { source: 'repack', run: scanRepacks },
     { source: 'custom-folders', run: scanCustomFolders },
+    ...(process.platform === 'linux' ? [{ source: 'linux', run: scanLinuxStores }] : []),
   ]
 
   let totalCreated = 0

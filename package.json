@@ -1,6 +1,6 @@
 {
   "name": "logpile",
-  "version": "1.4.7",
+  "version": "1.4.8",
   "private": true,
   "description": "Desktop game library with local storefront scanning and catalog import",
   "author": "Corporate Introvert Gamer (Ritesh Soni)",
@@ -17,6 +17,7 @@
     "electron:installer": "concurrently \"npm run dev\" \"wait-on http://127.0.0.1:5173 && cross-env NODE_ENV=development electron electron/main.cjs --dev --installer\"",
     "installer:preview": "electron . --installer",
     "dist": "vite build && electron-builder --win",
+    "dist:linux": "vite build && electron-builder --linux",
     "package": "npm run dist",
     "make": "npm run dist"
   },
@@ -71,6 +72,10 @@
       {
         "from": "build/icon.ico",
         "to": "icon.ico"
+      },
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
       }
     ],
     "files": [
@@ -102,6 +107,17 @@
       "script": "build/installer.nsi",
       "warningsAsErrors": false,
       "installerIcon": "build/installer-icon.ico"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb",
+        "tar.gz"
+      ],
+      "icon": "build/icon.png",
+      "category": "Game",
+      "synopsis": "Offline-first PC & Emulator Game Launcher",
+      "artifactName": "Logpile-${version}-linux-${arch}.${ext}"
     }
   }
 }
