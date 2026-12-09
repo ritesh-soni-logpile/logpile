@@ -20,7 +20,7 @@ function isDrivePresentSync(drive) {
   }
 }
 
-const ROM_EXT_REGEX = /\.(iso|chd|gz|cso|bin|rvz|gcz|wbfs|ciso|wad|dol|pbp|elf|prx|m3u|gba|gbc|gb|nds|dsi|nes|fds|sfc|smc|pce|z64|n64|v64|a26|a78|lnx|atr|xex|a52|car|cue|3ds|cci|cia|cxi|wua|wux|wud|rpx|lpl|7z|md|gen|smd|sms|gg|32x|ngp|ngc|j64|jag|abs|cof|rom|xiso|zar|zip)$/i
+const ROM_EXT_REGEX = /\.(iso|chd|gz|cso|bin|rvz|gcz|wbfs|ciso|wad|dol|pbp|elf|prx|m3u|gba|gbc|gb|nds|dsi|nes|fds|sfc|smc|pce|z64|n64|v64|a26|a78|lnx|atr|xex|a52|car|cue|3ds|cci|cia|cxi|wua|wux|wud|rpx|lpl|7z|md|gen|smd|sms|gg|32x|ngp|ngc|j64|jag|abs|cof|rom|xiso|zar|pkg|self|edat|vpk|nsp|xci|nro|nca|xml|sh|bat|lnk|zip)$/i
 const GENERIC_ROM_FILENAMES = new Set(['eboot.pbp', 'boot.dol'])
 const GENERIC_CONSOLE_FOLDERS = new Set([
   'roms', 'rom', 'games', 'ps2', 'playstation 2', 'playstation2', 'pcsx2',
@@ -39,6 +39,11 @@ const GENERIC_CONSOLE_FOLDERS = new Set([
   'jaguar', 'atari jaguar', 'bigpemu',
   'xbox', 'original xbox', 'og xbox', 'xemu',
   'xbox 360', 'xbox360', 'x360', 'xenia',
+  'ps3', 'playstation 3', 'rpcs3',
+  'vita', 'ps vita', 'psvita', 'vita3k',
+  'switch', 'nintendo switch', 'eden',
+  'ps4', 'playstation 4', 'shadps4',
+  'es-de', 'esde', 'emulationstation',
 ])
 
 /**

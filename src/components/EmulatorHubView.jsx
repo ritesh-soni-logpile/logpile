@@ -21,6 +21,11 @@ import { AresMultiView } from './emulators/AresMultiView'
 import { BigPEmuJaguarView } from './emulators/BigPEmuJaguarView'
 import { XemuXboxView } from './emulators/XemuXboxView'
 import { Xenia360View } from './emulators/Xenia360View'
+import { Rpcs3Ps3View } from './emulators/Rpcs3Ps3View'
+import { Vita3kView } from './emulators/Vita3kView'
+import { EdenSwitchView } from './emulators/EdenSwitchView'
+import { ShadPs4View } from './emulators/ShadPs4View'
+import { EsdeView } from './emulators/EsdeView'
 
 export function EmulatorHubView({
   games = [],
@@ -508,6 +513,106 @@ export function EmulatorHubView({
     )
   }
 
+  if (activeEmulatorId === 'rpcs3') {
+    return (
+      <Rpcs3Ps3View
+        games={activeGames}
+        selectedIndex={selectedGameIndex}
+        onSelectIndex={setSelectedGameIndex}
+        onLaunch={onLaunchGame}
+        onBackupSaves={onBackupSaves}
+        onOpenGuide={onOpenGuide}
+        onOpenDossier={onOpenDossier}
+        onRefetchArtwork={onRefetchArtwork}
+        onOpenSettings={onOpenEmulatorSettings}
+        onBackToHub={() => setActiveEmulatorId(null)}
+        backupBusyId={backupBusyId}
+        filterQuery={filterQuery}
+        onFilterChange={setFilterQuery}
+      />
+    )
+  }
+
+  if (activeEmulatorId === 'vita3k') {
+    return (
+      <Vita3kView
+        games={activeGames}
+        selectedIndex={selectedGameIndex}
+        onSelectIndex={setSelectedGameIndex}
+        onLaunch={onLaunchGame}
+        onBackupSaves={onBackupSaves}
+        onOpenGuide={onOpenGuide}
+        onOpenDossier={onOpenDossier}
+        onRefetchArtwork={onRefetchArtwork}
+        onOpenSettings={onOpenEmulatorSettings}
+        onBackToHub={() => setActiveEmulatorId(null)}
+        backupBusyId={backupBusyId}
+        filterQuery={filterQuery}
+        onFilterChange={setFilterQuery}
+      />
+    )
+  }
+
+  if (activeEmulatorId === 'eden') {
+    return (
+      <EdenSwitchView
+        games={activeGames}
+        selectedIndex={selectedGameIndex}
+        onSelectIndex={setSelectedGameIndex}
+        onLaunch={onLaunchGame}
+        onBackupSaves={onBackupSaves}
+        onOpenGuide={onOpenGuide}
+        onOpenDossier={onOpenDossier}
+        onRefetchArtwork={onRefetchArtwork}
+        onOpenSettings={onOpenEmulatorSettings}
+        onBackToHub={() => setActiveEmulatorId(null)}
+        backupBusyId={backupBusyId}
+        filterQuery={filterQuery}
+        onFilterChange={setFilterQuery}
+      />
+    )
+  }
+
+  if (activeEmulatorId === 'shadps4') {
+    return (
+      <ShadPs4View
+        games={activeGames}
+        selectedIndex={selectedGameIndex}
+        onSelectIndex={setSelectedGameIndex}
+        onLaunch={onLaunchGame}
+        onBackupSaves={onBackupSaves}
+        onOpenGuide={onOpenGuide}
+        onOpenDossier={onOpenDossier}
+        onRefetchArtwork={onRefetchArtwork}
+        onOpenSettings={onOpenEmulatorSettings}
+        onBackToHub={() => setActiveEmulatorId(null)}
+        backupBusyId={backupBusyId}
+        filterQuery={filterQuery}
+        onFilterChange={setFilterQuery}
+      />
+    )
+  }
+
+  if (activeEmulatorId === 'esde') {
+    return (
+      <EsdeView
+        games={activeGames}
+        selectedIndex={selectedGameIndex}
+        onSelectIndex={setSelectedGameIndex}
+        onLaunch={onLaunchGame}
+        onBackupSaves={onBackupSaves}
+        onOpenGuide={onOpenGuide}
+        onOpenDossier={onOpenDossier}
+        onRefetchArtwork={onRefetchArtwork}
+        onOpenSettings={onOpenEmulatorSettings}
+        onBackToHub={() => setActiveEmulatorId(null)}
+        backupBusyId={backupBusyId}
+        filterQuery={filterQuery}
+        onFilterChange={setFilterQuery}
+      />
+    )
+  }
+
   const totalRoms = games.length
 
   return (
@@ -515,7 +620,7 @@ export function EmulatorHubView({
       <div className="emu-hub-inner">
         <header className="emu-hub-header">
           <div>
-            <span className="emu-hub-eyebrow">CONSOLE SHELF · V1.4.5</span>
+            <span className="emu-hub-eyebrow">CONSOLE SHELF · V1.4.6</span>
             <h1 className="emu-hub-title">Select an Emulator</h1>
             <p className="emu-hub-subtitle">
               Each console launches in its own authentic system interface, isolated from your PC library.

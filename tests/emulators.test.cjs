@@ -318,7 +318,7 @@ test('v1.4.0 Emulator Engine (PCSX2, Dolphin, PPSSPP)', async (t) => {
 
   await t.test('registry exposes all 7 v1.4.0 + v1.4.1 emulators cleanly', () => {
     const defs = getEmulatorDefinitions()
-    assert.deepEqual(defs.map((d) => d.id), ['pcsx2', 'dolphin', 'ppsspp', 'mgba', 'melonds', 'mesen', 'bsnes', 'rmg', 'stella', 'a7800', 'handy', 'altirra', 'duckstation', 'lime3ds', 'cemu', 'retroarch', 'ares', 'bigpemu', 'xemu', 'xenia'])
+    assert.deepEqual(defs.map((d) => d.id), ['pcsx2', 'dolphin', 'ppsspp', 'mgba', 'melonds', 'mesen', 'bsnes', 'rmg', 'stella', 'a7800', 'handy', 'altirra', 'duckstation', 'lime3ds', 'cemu', 'retroarch', 'ares', 'bigpemu', 'xemu', 'xenia', 'rpcs3', 'vita3k', 'eden', 'shadps4', 'esde'])
   })
 
   await t.test('v1.4.1 Classic Nintendo & Handheld batch: detects mGBA, melonDS, Mesen, bsnes, maps ROM subfolders, cleans titles, builds CLI flags, and links saves', async () => {
@@ -620,6 +620,64 @@ test('v1.4.0 Emulator Engine (PCSX2, Dolphin, PPSSPP)', async (t) => {
         const liveDet = detectEmulatorsInRoot('K:\\Emulators')
         assert.ok(liveDet.detected.xemu?.exePath)
         assert.ok(liveDet.detected.xenia?.exePath)
+      }
+    } finally {
+      try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
+    }
+  })
+
+  await t.test('v1.4.6 Final 5 Emulators & Frontend (RPCS3, Vita3K, Eden, shadPS4, ES-DE): detects exes, maps ROM subfolders, cleans titles, and builds CLI flags', async () => {
+    const tmp = makeTempDir('logpile-emu-v146-')
+    try {
+      const rpcs3Exe = path.join(tmp, 'rpcs3-v0.0.43', 'rpcs3.exe')
+      const vitaExe = path.join(tmp, 'Vita 3K', 'Vita3K.exe')
+      const edenExe = path.join(tmp, 'Eden-Windows-v0.2.1-amd64-gcc-standard', 'eden.exe')
+      const ps4Exe = path.join(tmp, 'shadPS4QtLauncher-win64-qt-2026-10-18-6f6b911', 'shadPS4QtLauncher.exe')
+      const esdeExe = path.join(tmp, 'ES-DE_3.5.0-x64_Portable', 'ES-DE', 'ES-DE.exe')
+
+      writeFile(rpcs3Exe)
+      writeFile(vitaExe)
+      writeFile(edenExe)
+      writeFile(ps4Exe)
+      writeFile(esdeExe)
+
+      const romsRoot = path.join(tmp, 'ROMs')
+      writeFile(path.join(romsRoot, 'PS3', 'Demon Souls (USA).iso'), 'ps3')
+      writeFile(path.join(romsRoot, 'PS Vita', 'Persona 4 Golden (USA).vpk'), 'vpk')
+      writeFile(path.join(romsRoot, 'Switch', 'Celeste (USA).nsp'), 'nsp')
+      writeFile(path.join(romsRoot, 'PS4', 'Bloodborne (USA).pkg'), 'pkg')
+      writeFile(path.join(romsRoot, 'ES-DE', 'gamelist.xml'), '<gameList/>')
+
+      const { detected } = detectEmulatorsInRoot(tmp, { documentsDir: path.join(tmp, 'NoDocs') })
+
+      assert.equal(path.normalize(detected.rpcs3.exePath), path.normalize(rpcs3Exe))
+      assert.equal(detected.rpcs3.romFolders.length, 1)
+      assert.equal(path.normalize(detected.vita3k.exePath), path.normalize(vitaExe))
+      assert.equal(detected.vita3k.romFolders.length, 1)
+      assert.equal(path.normalize(detected.eden.exePath), path.normalize(edenExe))
+      assert.equal(detected.eden.romFolders.length, 1)
+      assert.equal(path.normalize(detected.shadps4.exePath), path.normalize(ps4Exe))
+      assert.equal(detected.shadps4.romFolders.length, 1)
+      assert.equal(path.normalize(detected.esde.exePath), path.normalize(esdeExe))
+      assert.equal(detected.esde.romFolders.length, 1)
+
+      assert.equal(cleanRomTitle('Demon Souls (USA).iso'), 'Demon Souls')
+      assert.equal(cleanRomTitle('Persona 4 Golden (USA).vpk'), 'Persona 4 Golden')
+      assert.equal(cleanRomTitle('Celeste (USA).nsp'), 'Celeste')
+      assert.equal(cleanRomTitle('Bloodborne (USA).pkg'), 'Bloodborne')
+
+      assert.match(buildEmulatorLaunchArgs('rpcs3', 'C:\\ROMs\\PS3\\DeS.iso'), /^--no-gui --fullscreen "C:\\ROMs\\PS3\\DeS\.iso"$/)
+      assert.match(buildEmulatorLaunchArgs('vita3k', 'C:\\ROMs\\PS Vita\\P4G.vpk'), /^-f "C:\\ROMs\\PS Vita\\P4G\.vpk"$/)
+      assert.match(buildEmulatorLaunchArgs('eden', 'C:\\ROMs\\Switch\\Celeste.nsp'), /^-f -g "C:\\ROMs\\Switch\\Celeste\.nsp"$/)
+      assert.match(buildEmulatorLaunchArgs('shadps4', 'C:\\ROMs\\PS4\\BB.pkg'), /^--fullscreen "C:\\ROMs\\PS4\\BB\.pkg"$/)
+
+      if (fs.existsSync('K:\\Emulators')) {
+        const liveDet = detectEmulatorsInRoot('K:\\Emulators')
+        assert.ok(liveDet.detected.rpcs3?.exePath)
+        assert.ok(liveDet.detected.vita3k?.exePath)
+        assert.ok(liveDet.detected.eden?.exePath)
+        assert.ok(liveDet.detected.shadps4?.exePath)
+        assert.ok(liveDet.detected.esde?.exePath)
       }
     } finally {
       try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}

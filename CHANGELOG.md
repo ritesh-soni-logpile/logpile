@@ -4,6 +4,20 @@ All notable changes to [Logpile](https://github.com/ritesh-soni-logpile/logpile)
 
 ---
 
+## [v1.4.6] — 2026-12-09
+
+### Final 5 Emulators & Full 25-Emulator Milestone (RPCS3, Vita3K, Eden, shadPS4, ES-DE)
+- **5 New Emulators & Frontends with Console-Native UIs:**
+  - **RPCS3** (PlayStation 3) — Obsidian & brushed-silver XMB deck with `savedata` backups (`.iso`, `.bin`, `.pkg`, `.self`, `.edat`).
+  - **Vita3K** (PlayStation Vita) — LiveArea cobalt-blue deck for `.vpk` packages and `ux0/user/00/savedata` backups.
+  - **Eden** (Nintendo Switch) — Horizon dark-charcoal & neon red/blue deck (`.nsp`, `.xci`, `.nro`, `.nca`).
+  - **shadPS4** (PlayStation 4) — Orbis deep-blue & white deck with `savedata` backups (`.pkg`, `.bin`, `.elf`).
+  - **ES-DE** (EmulationStation Desktop Edition) — Slate frontend bridge for `gamelist.xml` and direct ES-DE launch.
+- **Full 25-Emulator Coverage:** All 25 emulators/frontends now auto-detect executables, map ROM subfolders, clean titles, and link save folders.
+- **Note on Emulator Mode:** Tested with free homebrew ROMs and automated unit tests (`tests/emulators.test.cjs`), not full commercial game backups. If you hit any issues with your own ROMs or setups, open an issue on GitHub.
+
+---
+
 ## [v1.4.5] — 2026-12-06
 
 ### Xbox Family Emulators (xemu, Xenia Canary)
