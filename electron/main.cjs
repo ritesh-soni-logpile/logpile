@@ -2565,9 +2565,13 @@ function registerIpc() {
     mainWindow?.webContents.send('library:updated', { type: 'emulator-config-updated' })
     return saved
   })
-  ipcMain.handle('emulators:detectInRoot', (_event, rootDir) => {
+  ipcMain.handle('emulators:detectInRoot', (_event, rootDir, options) => {
     const { detectEmulatorsInRoot } = require('../src/main/services/emulatorService.cjs')
-    return detectEmulatorsInRoot(rootDir)
+    return detectEmulatorsInRoot(rootDir, options)
+  })
+  ipcMain.handle('emulators:detectRomsInRoot', (_event, romsRootDir) => {
+    const { detectRomFoldersInRoot } = require('../src/main/services/emulatorService.cjs')
+    return detectRomFoldersInRoot(romsRootDir)
   })
   ipcMain.handle('emulators:scanRoms', (_event, overrideConfig) => {
     const { getEmulatorConfig } = require('../src/main/services/emulatorService.cjs')

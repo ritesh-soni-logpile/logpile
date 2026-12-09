@@ -521,12 +521,13 @@ function resolveEmulatorSaveDir(emuDefOrId, exeOrDirPath, options = {}) {
   return null
 }
 
-function detectRomSubfoldersForEmulator(rootDir, emuDef) {
+function detectRomSubfoldersForEmulator(rootDir, emuDef, includeDirectChildren = false) {
   const matched = []
   const hints = emuDef.romSubfolderHints || emuDef.folderHints || []
   if (!hints.length) return matched
 
   const candidateParents = [
+    ...(includeDirectChildren ? [rootDir] : []),
     path.join(rootDir, 'ROMs'),
     path.join(rootDir, 'roms'),
     path.join(rootDir, 'Games'),
@@ -558,7 +559,28 @@ function detectRomSubfoldersForEmulator(rootDir, emuDef) {
 }
 
 /**
- * Auto-detects supported v1.4.0 emulators inside a root folder (e.g. D:\Emulators).
+ * Auto-detects console ROM subfolders inside a separate ROMs root folder (e.g. D:\ROMs).
+ */
+function detectRomFoldersInRoot(romsRootDir) {
+  const resolvedRoot = resolvePortablePath(String(romsRootDir || '').trim())
+  if (!resolvedRoot || !dirExistsSync(resolvedRoot)) {
+    return { romsRootDir: resolvedRoot || '', romFoldersByEmulator: {} }
+  }
+  const romFoldersByEmulator = {}
+  for (const emuDef of EMULATOR_REGISTRY) {
+    const folders = detectRomSubfoldersForEmulator(resolvedRoot, emuDef, true)
+    if (folders.length > 0) {
+      romFoldersByEmulator[emuDef.id] = folders
+    }
+  }
+  return {
+    romsRootDir: path.normalize(resolvedRoot),
+    romFoldersByEmulator,
+  }
+}
+
+/**
+ * Auto-detects supported emulators inside a root folder (e.g. D:\Emulators).
  */
 function detectEmulatorsInRoot(rootDir, options = {}) {
   const resolvedRoot = resolvePortablePath(String(rootDir || '').trim())
@@ -591,6 +613,14 @@ function detectEmulatorsInRoot(rootDir, options = {}) {
     }
 
     const romFolders = detectRomSubfoldersForEmulator(resolvedRoot, emuDef)
+    if (options?.romsRootDir) {
+      const extraRomFolders = detectRomSubfoldersForEmulator(resolvePortablePath(String(options.romsRootDir).trim()), emuDef, true)
+      for (const f of extraRomFolders) {
+        if (!romFolders.some((existing) => existing.toLowerCase() === f.toLowerCase())) {
+          romFolders.push(f)
+        }
+      }
+    }
 
     if (exePath) {
       const saveDir = resolveEmulatorSaveDir(emuDef, exePath, options)
@@ -647,6 +677,7 @@ function createDefaultEmulatorConfig() {
   }
   return {
     rootDir: '',
+    romsRootDir: '',
     emulators,
   }
 }
@@ -682,6 +713,9 @@ function getEmulatorConfig(db) {
     const rootDir = typeof parsed.rootDir === 'string' && parsed.rootDir.trim()
       ? resolvePortablePath(parsed.rootDir.trim())
       : ''
+    const romsRootDir = typeof parsed.romsRootDir === 'string' && parsed.romsRootDir.trim()
+      ? resolvePortablePath(parsed.romsRootDir.trim())
+      : ''
 
     const emulators = { ...defaults.emulators }
     for (const emuDef of EMULATOR_REGISTRY) {
@@ -704,7 +738,7 @@ function getEmulatorConfig(db) {
       }
     }
 
-    return { rootDir, emulators }
+    return { rootDir, romsRootDir, emulators }
   } catch {
     return defaults
   }
@@ -715,6 +749,7 @@ function saveEmulatorConfig(db, config) {
   const current = getEmulatorConfig(db)
   const next = {
     rootDir: typeof config?.rootDir === 'string' ? toPortablePath(config.rootDir.trim()) : toPortablePath(current.rootDir),
+    romsRootDir: typeof config?.romsRootDir === 'string' ? toPortablePath(config.romsRootDir.trim()) : toPortablePath(current.romsRootDir || ''),
     emulators: {},
   }
 
@@ -749,6 +784,7 @@ module.exports = {
   findExeInFolder,
   resolveEmulatorSaveDir,
   detectEmulatorsInRoot,
+  detectRomFoldersInRoot,
   buildEmulatorLaunchArgs,
   createDefaultEmulatorConfig,
   getEmulatorConfig,

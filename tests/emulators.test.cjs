@@ -10,6 +10,7 @@ const { createSaveBackup } = require('../electron/saveWatcher.cjs')
 const {
   getEmulatorDefinitions,
   detectEmulatorsInRoot,
+  detectRomFoldersInRoot,
   resolveEmulatorSaveDir,
   buildEmulatorLaunchArgs,
   saveEmulatorConfig,
@@ -680,6 +681,50 @@ test('v1.4.0 Emulator Engine (PCSX2, Dolphin, PPSSPP)', async (t) => {
         assert.ok(liveDet.detected.esde?.exePath)
       }
     } finally {
+      try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
+    }
+  })
+
+  await t.test('v1.4.7 Master ROMs Root & Separate Emulator/ROM Folder Detection: maps ROMs from a separate romsRootDir and persists config', async () => {
+    const tmp = makeTempDir('logpile-emu-v147-')
+    const userData = path.join(tmp, 'userData')
+    let db = null
+    try {
+      const emuRoot = path.join(tmp, 'Emulators')
+      const romsRoot = path.join(tmp, 'SeparateROMs')
+      const mgbaExe = path.join(emuRoot, 'mGBA-0.10.5-win32', 'mGBA.exe')
+      const rmgExe = path.join(emuRoot, 'RMG-Portable-Windows64-v0.9.0', 'RMG.exe')
+      writeFile(mgbaExe)
+      writeFile(rmgExe)
+      writeFile(path.join(romsRoot, 'GBA', 'Metroid Fusion.gba'), 'gba')
+      writeFile(path.join(romsRoot, 'N64', 'Super Mario 64.z64'), 'n64')
+
+      const romsOnly = detectRomFoldersInRoot(romsRoot)
+      assert.equal(romsOnly.romFoldersByEmulator.mgba.length, 1)
+      assert.equal(romsOnly.romFoldersByEmulator.rmg.length, 1)
+
+      const combined = detectEmulatorsInRoot(emuRoot, { romsRootDir: romsRoot, documentsDir: path.join(tmp, 'NoDocs') })
+      assert.equal(path.normalize(combined.detected.mgba.exePath), path.normalize(mgbaExe))
+      assert.equal(combined.detected.mgba.romFolders.length, 1)
+      assert.equal(combined.detected.rmg.romFolders.length, 1)
+
+      fs.mkdirSync(userData, { recursive: true })
+      db = createDatabase(path.join(userData, 'logpile.db'))
+      const saved = saveEmulatorConfig(db, {
+        rootDir: emuRoot,
+        romsRootDir: romsRoot,
+        emulators: {
+          mgba: { exePath: mgbaExe, romFolders: combined.detected.mgba.romFolders },
+        },
+      })
+      assert.equal(path.normalize(saved.rootDir), path.normalize(emuRoot))
+      assert.equal(path.normalize(saved.romsRootDir), path.normalize(romsRoot))
+      const reloaded = getEmulatorConfig(db)
+      assert.equal(path.normalize(reloaded.romsRootDir), path.normalize(romsRoot))
+      db.close()
+      db = null
+    } finally {
+      try { db?.close?.() } catch {}
       try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
     }
   })

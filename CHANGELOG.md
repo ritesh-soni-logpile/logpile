@@ -4,6 +4,14 @@ All notable changes to [Logpile](https://github.com/ritesh-soni-logpile/logpile)
 
 ---
 
+## [v1.4.7] — 2026-12-09
+
+### Master Emulator & ROMs Root Selectors + Clean Per-Emulator Overrides
+- **Separate Master ROMs Root Selector (`Settings → Emulators`):** Added a dedicated **Master ROMs Root** (`romsRootDir`) alongside **Master Emulators Root** (`rootDir`), so you can keep your emulators on one drive and your ROMs on another while still auto-mapping all 25 consoles in one click.
+- **Clean Collapsible Per-Emulator Cards:** Added search filtering, `All / Configured / Missing Exe` filter pills, `Expand All / Collapse All` toggles, and collapsible per-emulator rows keeping every individual `.exe`, ROM folder, save folder, and extra launch-arg override easy to reach without a wall of inputs.
+
+---
+
 ## [v1.4.6] — 2026-12-09
 
 ### Final 5 Emulators & Full 25-Emulator Milestone (RPCS3, Vita3K, Eden, shadPS4, ES-DE)
