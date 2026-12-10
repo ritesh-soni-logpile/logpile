@@ -114,6 +114,7 @@
         "deb",
         "tar.gz"
       ],
+      "maintainer": "Corporate Introvert Gamer (Ritesh Soni) <ritesh-soni-logpile@users.noreply.github.com>",
       "icon": "build/icon.png",
       "category": "Game",
       "synopsis": "Offline-first PC & Emulator Game Launcher",
