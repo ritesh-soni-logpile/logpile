@@ -234,9 +234,10 @@ describe('Storage Aggregator & Universal Safe Game Mover', () => {
     const v2Lines = fs.readFileSync(v2Jsonl, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
     assert.equal(v2Lines[v2Lines.length - 1].dir, expectedDest)
 
+    const { resolvePortablePath } = require('../electron/pathUtils.cjs')
     const dbRow = db.prepare('SELECT install_path, executable_path FROM games WHERE id = ?').get(gameId)
-    assert.equal(dbRow.install_path, expectedDest)
-    assert.equal(dbRow.executable_path, path.join(expectedDest, 'AlanWake2.exe'))
+    assert.equal(resolvePortablePath(dbRow.install_path), expectedDest)
+    assert.equal(resolvePortablePath(dbRow.executable_path), path.join(expectedDest, 'AlanWake2.exe'))
 
     db.close()
   })

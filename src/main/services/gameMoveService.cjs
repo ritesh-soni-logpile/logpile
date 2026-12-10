@@ -139,14 +139,19 @@ async function closeLaunchers(storeKeys = [], options = {}) {
 }
 
 function suggestDestinationPath(game, targetDrive, options = {}) {
-  const driveClean = String(targetDrive || '').trim().toUpperCase().replace(/[\\/]+$/, '')
-  const driveRoot = `${driveClean}\\`
-  const folderName = path.basename(path.normalize(game.installPath).replace(/[\\/]+$/, '')) || 'Game'
+  const rawInstall = String(game?.installPath || '')
+  const installIsWin = /^[a-zA-Z]:[\\/]/.test(rawInstall)
+  const installMod = installIsWin ? path.win32 : path
+  const folderName = installMod.basename(installMod.normalize(rawInstall).replace(/[\\/]+$/, '')) || 'Game'
   if (options.targetParentDir) {
     return path.join(options.targetParentDir, folderName)
   }
+  const driveClean = String(targetDrive || '').trim().toUpperCase().replace(/[\\/]+$/, '')
+  const isWinDrive = /^[A-Z]:$/.test(driveClean)
+  const destMod = isWinDrive ? path.win32 : path
+  const driveRoot = isWinDrive ? `${driveClean}\\` : (driveClean || '/')
   const sub = DEFAULT_STORE_SUBFOLDERS[game.storeKey] || 'Games'
-  return path.join(driveRoot, sub, folderName)
+  return destMod.join(driveRoot, sub, folderName)
 }
 
 async function collectDirectoryManifest(dirPath) {

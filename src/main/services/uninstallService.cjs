@@ -20,10 +20,12 @@ const PROTECTED_USER_SUBFOLDERS = new Set([
 
 function isSafeFolderDeletionTarget(rawPath) {
   const resolved = resolvePortablePath(rawPath)
-  if (!resolved || !path.isAbsolute(resolved)) return false
-  const normalized = path.normalize(resolved).replace(/[\\/]+$/, '')
-  const parsed = path.parse(normalized)
-  // Never allow drive root (e.g. C:\, F:\)
+  const isWinPath = typeof resolved === 'string' && /^[a-zA-Z]:[\\/]/.test(resolved)
+  const pMod = isWinPath ? path.win32 : path
+  if (!resolved || !pMod.isAbsolute(resolved)) return false
+  const normalized = pMod.normalize(resolved).replace(/[\\/]+$/, '')
+  const parsed = pMod.parse(normalized)
+  // Never allow drive root (e.g. C:\, F:\, /)
   if (!normalized || normalized.toLowerCase() === parsed.root.replace(/[\\/]+$/, '').toLowerCase()) return false
   const rel = normalized.slice(parsed.root.length)
   const parts = rel.split(/[\\/]+/).filter(Boolean)
@@ -36,7 +38,7 @@ function isSafeFolderDeletionTarget(rawPath) {
   if (firstLower === 'users' && parts.length <= 2) return false
   if (firstLower === 'users' && parts.length === 3 && PROTECTED_USER_SUBFOLDERS.has(lastLower)) return false
   if (firstLower === 'programdata' && parts.length <= 2) return false
-  const lowerFull = normalized.toLowerCase()
+  const lowerFull = normalized.replace(/\//g, '\\').toLowerCase()
   if (
     lowerFull.includes('\\windows\\') ||
     lowerFull.endsWith('\\steamapps\\common') ||
