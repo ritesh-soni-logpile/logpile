@@ -353,9 +353,10 @@ function enforceHiddenClassification(db) {
 
 function getSqliteNativeBinding() {
   const abi = process.versions?.modules
+  const isWin = process.platform === 'win32'
   const candidates = [
-    abi ? path.join(__dirname, 'bin', `better_sqlite3_v${abi}.node`) : null,
-    path.join(__dirname, 'bin', 'better_sqlite3.node'),
+    isWin && abi ? path.join(__dirname, 'bin', `better_sqlite3_v${abi}.node`) : null,
+    isWin ? path.join(__dirname, 'bin', 'better_sqlite3.node') : null,
     path.join(__dirname, '..', 'node_modules', 'better-sqlite3', 'build', 'Release', 'better_sqlite3.node'),
   ].filter(Boolean)
 

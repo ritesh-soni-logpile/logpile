@@ -81,13 +81,14 @@ function cleanRomTitle(filenameOrPath, parentFolderName = '') {
   if (!rawInput) return ''
 
   const hasSeparator = rawInput.includes('/') || rawInput.includes('\\')
-  const baseName = hasSeparator ? path.basename(rawInput) : rawInput
+  const normalizedInput = hasSeparator ? rawInput.replace(/\\/g, '/') : rawInput
+  const baseName = hasSeparator ? path.posix.basename(normalizedInput) : rawInput
   let title = baseName
 
   if (GENERIC_ROM_FILENAMES.has(baseName.toLowerCase())) {
     const derivedParent = parentFolderName
       ? String(parentFolderName).trim()
-      : (hasSeparator ? path.basename(path.dirname(rawInput)) : '')
+      : (hasSeparator ? path.posix.basename(path.posix.dirname(normalizedInput)) : '')
     if (derivedParent && derivedParent !== '.' && !GENERIC_CONSOLE_FOLDERS.has(derivedParent.toLowerCase())) {
       title = derivedParent
     }
