@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Rebuild native modules for Electron
+        run: npx @electron/rebuild -f -w better-sqlite3
+
       - name: Run unit tests
         run: npm test
 
@@ -138,6 +141,9 @@ jobs:
 
       - name: Install dependencies
         run: npm install
+
+      - name: Rebuild native modules for Electron
+        run: npx @electron/rebuild -f -w better-sqlite3
 
       - name: Run unit tests on Linux
         run: xvfb-run -a npm test || npm test
