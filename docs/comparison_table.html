@@ -245,7 +245,7 @@
         <h1><span class="accent-bar"></span> Game Launcher & Library Comparison</h1>
         <div class="tags">
           <span>Local First</span>
-          <span>Zero Accounts</span>
+          <span>Optional Logins Only</span>
           <span>MIT Licensed</span>
         </div>
       </div>
@@ -260,7 +260,7 @@
             <div class="logpile-badge">
               <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
               <span>Logpile</span>
-              <span class="version-tag">v1.4.8</span>
+              <span class="version-tag">v1.4.81</span>
             </div>
           </th>
           <th>Steam</th>
@@ -277,7 +277,7 @@
           <td class="col-logpile">
             <div class="status-yes">
               <svg class="check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-              <div>Zero logins<span class="subtext">Scans local drives & folders directly</span></div>
+              <div>No mandatory logins<span class="subtext">Installed library scans drives without login; owned-game sync is optional</span></div>
             </div>
           </td>
           <td>
@@ -313,7 +313,7 @@
           <td class="col-logpile">
             <div class="status-yes">
               <svg class="check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-              <div>22+ Stores &amp; Folders<span class="subtext">Steam, Epic, GOG, Xbox, EA, Heroic, Lutris, Flatpak &amp; folders</span></div>
+              <div>25 Stores + Linux &amp; Folders<span class="subtext">Steam, Epic, GOG, Xbox, EA, Heroic, Lutris, Flatpak &amp; folders</span></div>
             </div>
           </td>
           <td>
@@ -601,7 +601,7 @@
           <td class="col-logpile">
             <div class="status-yes">
               <svg class="check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-              <div>50+ themed HUD overlays<span class="subtext">PresentMon + HWiNFO with zero DLL injection</span></div>
+              <div>66 themed HUD overlays<span class="subtext">PresentMon + HWiNFO with zero DLL injection</span></div>
             </div>
           </td>
           <td>
@@ -776,12 +776,48 @@
 
         <tr>
           <td>
+            <div class="feature-name">AI &amp; Storage Control</div>
+          </td>
+          <td class="col-logpile">
+            <div class="status-yes">
+              <svg class="check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+              <div>Local + Optional AI &amp; 2K/4K Debloat<span class="subtext">GGUF, Ollama, LM Studio, own API keys + artwork compressor &amp; SteamID64/GOG sync</span></div>
+            </div>
+          </td>
+          <td>
+            <div class="status-partial">
+              <svg class="dash" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <div>Cloud store sync<span class="subtext">Requires Steam account login</span></div>
+            </div>
+          </td>
+          <td>
+            <div class="status-partial">
+              <svg class="dash" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <div>Plugins only<span class="subtext">Separate extensions for metadata sync</span></div>
+            </div>
+          </td>
+          <td>
+            <div class="status-partial">
+              <svg class="dash" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <div>Account cloud sync<span class="subtext">No local artwork compressor or AI</span></div>
+            </div>
+          </td>
+          <td>
+            <div class="status-no">
+              <svg class="cross" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              <div>Legacy asset cache<span class="subtext">No local AI companion</span></div>
+            </div>
+          </td>
+        </tr>
+
+        <tr>
+          <td>
             <div class="feature-name">Privacy & Offline Control</div>
           </td>
           <td class="col-logpile">
             <div class="status-yes">
               <svg class="check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-              <div>100% offline & MIT<span class="subtext">Zero logins, zero telemetry</span></div>
+              <div>MIT &amp; Private by Design<span class="subtext">Zero tracking, encrypted keys, opt-in network only</span></div>
             </div>
           </td>
           <td>

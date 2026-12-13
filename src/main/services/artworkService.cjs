@@ -764,8 +764,27 @@ async function downloadImage(url, destination, signal = null, options = {}) {
   } else if (contentType.includes('gif') && !finalDest.endsWith('.gif')) {
     finalDest = finalDest.replace(/\.[a-zA-Z0-9]+$/, '.gif')
   }
-  const buffer = Buffer.from(await res.arrayBuffer())
+  let buffer = Buffer.from(await res.arrayBuffer())
   if (signal?.aborted) throw new Error('Download aborted')
+
+  const isAnimOrIcon = /\.(?:webm|mp4|gif)$/i.test(finalDest) || /-icon\.[a-z0-9]+$/i.test(finalDest)
+  if (!isAnimOrIcon) {
+    try {
+      const { optimizeImageBuffer, DEFAULT_PRESET_ID } = require('./storageOptimizerService.cjs')
+      let presetId = options?.qualityPreset || DEFAULT_PRESET_ID
+      if (!options?.qualityPreset && options?.db) {
+        const { getAppSetting } = require('../../../electron/db.cjs')
+        presetId = getAppSetting(options.db, 'artwork_quality_preset', DEFAULT_PRESET_ID) || DEFAULT_PRESET_ID
+      }
+      const kind = /-hero\./i.test(finalDest) ? 'hero' : 'cover'
+      const opt = optimizeImageBuffer(buffer, kind, presetId)
+      if (opt.changed && opt.buffer) {
+        buffer = opt.buffer
+        finalDest = finalDest.replace(/\.[a-zA-Z0-9]+$/, `.${opt.ext || 'jpg'}`)
+      }
+    } catch {}
+  }
+
   await fs.writeFile(finalDest, buffer)
 
   const byteSize = buffer.length

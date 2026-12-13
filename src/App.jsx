@@ -3475,10 +3475,12 @@ function SanctuaryControls({ layoutTheme, setLayoutTheme, isFocused = false, isM
 
 function ShelfCardArt({ game }) {
   const [heroFailed, setHeroFailed] = useState(false)
+  const [coverFailed, setCoverFailed] = useState(false)
 
   useEffect(() => {
     setHeroFailed(false)
-  }, [game?.id, game?.hero_url])
+    setCoverFailed(false)
+  }, [game?.id, game?.hero_url, game?.cover_url])
 
   const rawHero = game?.hero_url && String(game.hero_url).trim() ? game.hero_url : null
   const staticHero = rawHero ? rawHero.replace(/\.(webm|mp4)(\?.*)?$/i, '.jpg$2') : null
@@ -3486,7 +3488,7 @@ function ShelfCardArt({ game }) {
 
   const rawCover = game?.cover_url && String(game.cover_url).trim() ? game.cover_url : null
   const staticCover = rawCover ? rawCover.replace(/\.(webm|mp4)(\?.*)?$/i, '.jpg$2') : null
-  const coverUrl = staticCover ? normalizeArtworkUrl(staticCover) : null
+  const coverUrl = !coverFailed && staticCover ? normalizeArtworkUrl(staticCover) : null
 
   if (heroUrl) {
     return (
@@ -3515,6 +3517,7 @@ function ShelfCardArt({ game }) {
           className="shelf-card-img shelf-card-img-contain"
           loading="eager"
           decoding="sync"
+          onError={() => setCoverFailed(true)}
         />
       </div>
     )
@@ -3838,7 +3841,16 @@ function HomeSpotlightAndShelf({
                     >
                       <div className="switch-thumb-wrap">
                         {thumbImg ? (
-                          <img src={thumbImg} alt="" className="switch-thumb-img" loading="eager" decoding="sync" />
+                          <img
+                            src={thumbImg}
+                            alt=""
+                            className="switch-thumb-img"
+                            loading="eager"
+                            decoding="sync"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none'
+                            }}
+                          />
                         ) : (
                           <div className="switch-thumb-fallback">{String(game?.canonical_title || '').slice(0, 1) || '?'}</div>
                         )}
@@ -6758,6 +6770,12 @@ function App() {
     const isDifferent = newTheme !== layoutTheme;
     setLayoutTheme(newTheme);
     localStorage.setItem('logpile-layout-theme', newTheme);
+    try {
+      const addon = getCustomThemes().find((t) => t.id === newTheme);
+      if (addon && typeof addon.customCss === 'string' && addon.customCss.trim()) {
+        applyCustomCss(addon.customCss);
+      }
+    } catch {}
     if (isDifferent) {
       let playOnSwitch = true;
       try {
@@ -6811,6 +6829,16 @@ function App() {
     }
   })
 
+  const handleToggleAiUserEnabled = useCallback((enabled) => {
+    setAiUserEnabled(enabled)
+    try {
+      localStorage.setItem('logpile-ai-enabled', String(enabled))
+    } catch {}
+  }, [])
+
+  const isAiAvailable = aiInstalled && aiUserEnabled
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false)
+
   useEffect(() => {
     let isMounted = true
     if (window.api?.ai?.getStatus) {
@@ -6821,17 +6849,7 @@ function App() {
       }).catch(() => {})
     }
     return () => { isMounted = false }
-  }, [])
-
-  const handleToggleAiUserEnabled = useCallback((enabled) => {
-    setAiUserEnabled(enabled)
-    try {
-      localStorage.setItem('logpile-ai-enabled', String(enabled))
-    } catch {}
-  }, [])
-
-  const isAiAvailable = aiInstalled && aiUserEnabled
-  const [settingsModalOpen, setSettingsModalOpen] = useState(false)
+  }, [settingsModalOpen])
   const [settingsModalTab, setSettingsModalTab] = useState('general')
   const [settingsStorageDrive, setSettingsStorageDrive] = useState(null)
   const [familyLocks, setFamilyLocks] = useState({})
@@ -7919,10 +7937,10 @@ function App() {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isDetailView, handleBackToLibrary, isBigPictureMode, handleToggleBigPicture, consoleModeShortcut, allowEscExitConsole])
-  const genres = useMemo(() => [...new Set(games.flatMap((game) => String(game.genres || game.genre || '').split(',').map((genre) => genre.trim()).filter(Boolean)))].sort(), [games]); const sourceOptions = useMemo(() => {
+  const genres = useMemo(() => [...new Set(pcGames.flatMap((game) => String(game.genres || game.genre || '').split(',').map((genre) => genre.trim()).filter(Boolean)))].sort(), [pcGames]); const sourceOptions = useMemo(() => {
     const isInstalledView = view === 'installed' || view === 'today'
-    return sourceOptionsForGames(isInstalledView ? games.filter((g) => g.is_installed && !g.is_utility && !g.is_dlc) : games, isInstalledView)
-  }, [games, view])
+    return sourceOptionsForGames(isInstalledView ? pcGames.filter((g) => g.is_installed && !g.is_utility && !g.is_dlc) : pcGames, isInstalledView)
+  }, [pcGames, view])
   const sortOptions = useMemo(() => [
     { value: 'title-asc', label: 'Title A–Z' },
     { value: 'title-desc', label: 'Title Z–A' },
@@ -8893,6 +8911,13 @@ function App() {
     setActiveIndex: null,
   })
 
+  const [themeAddonsRev, setThemeAddonsRev] = useState(0)
+  useEffect(() => {
+    const bump = () => setThemeAddonsRev((n) => n + 1)
+    window.addEventListener('logpile-theme-addons-changed', bump)
+    return () => window.removeEventListener('logpile-theme-addons-changed', bump)
+  }, [])
+
   const allThemesList = useMemo(() => {
     try {
       const enabled = getEnabledAddonIds()
@@ -8904,7 +8929,7 @@ function App() {
     } catch {
       return LAYOUT_THEMES
     }
-  }, [])
+  }, [themeAddonsRev])
 
   // Sync focusZone when detail view or settings modal opens/closes
   useEffect(() => {
@@ -11051,10 +11076,13 @@ onDossierInfo={(info) => {
       setEmuBackupBusyId(game.id)
       try {
         const res = await api.saves?.backupNow?.(game.id)
-        if (res?.success) notify(`Save backup created for ${game.canonical_title}.`)
-        else notify(res?.reason || res?.error || 'Could not create save backup.')
+        setNoticeTone(res?.success ? 'success' : 'warning')
+        setNotice(res?.success ? `Save backup created for ${game.canonical_title}.` : (res?.reason || res?.error || 'Could not create save backup.'))
+        window.setTimeout(() => setNotice(''), 3500)
       } catch (err) {
-        notify(err?.message || 'Save backup failed.')
+        setNoticeTone('error')
+        setNotice(err?.message || 'Save backup failed.')
+        window.setTimeout(() => setNotice(''), 3500)
       } finally {
         setEmuBackupBusyId(null)
       }
@@ -11066,9 +11094,13 @@ onDossierInfo={(info) => {
       try {
         await api.games?.refetchArtwork?.(game.id, null, null)
         await loadData({ preserveScroll: true })
-        notify(`Updated artwork for ${game.canonical_title}.`)
+        setNoticeTone('success')
+        setNotice(`Updated artwork for ${game.canonical_title}.`)
+        window.setTimeout(() => setNotice(''), 3500)
       } catch (err) {
-        notify(err?.message || 'Artwork lookup failed.')
+        setNoticeTone('error')
+        setNotice(err?.message || 'Artwork lookup failed.')
+        window.setTimeout(() => setNotice(''), 3500)
       }
     }}
     onOpenEmulatorSettings={() => handleOpenSettings('emulators')}
@@ -11079,9 +11111,13 @@ onDossierInfo={(info) => {
         const res = await api.emulators?.scanRoms?.()
         await loadData({ preserveScroll: true })
         await loadEmulatorConfig()
-        notify(`Emulator scan complete: ${res?.scanned || 0} ROMs indexed.`)
+        setNoticeTone('success')
+        setNotice(`Emulator scan complete: ${res?.scanned || 0} ROMs indexed.`)
+        window.setTimeout(() => setNotice(''), 3500)
       } catch (err) {
-        notify(err?.message || 'Emulator scan failed.')
+        setNoticeTone('error')
+        setNotice(err?.message || 'Emulator scan failed.')
+        window.setTimeout(() => setNotice(''), 3500)
       } finally {
         setEmuRescanBusy(false)
       }
@@ -11580,7 +11616,7 @@ onDossierInfo={(info) => {
     </div>
   </footer>
 ) : (
-  <footer className="statusbar"><span className="statusbar-item statusbar-terminal"><TerminalSquare size={13} style={{ color: 'var(--accent, #d6ff4b)', opacity: 0.9 }} /> {scannerStatus ? <span className="inline-flex items-center gap-1.5"><span className="pulse-dot" /> {scannerStatus}</span> : 'Ready'}</span>{globalSyncRunning && (<span className="statusbar-item statusbar-sync-active" title="Artwork & metadata sync in progress"><span className="pulse-dot" /><span>{globalSyncProgress?.gameTitle ? `Syncing: ${globalSyncProgress.gameTitle} (${globalSyncProgress.current}/${globalSyncProgress.total})${globalSyncProgress.formattedTransfer ? ` • ${globalSyncProgress.formattedTransfer}` : ''}` : (globalSyncProgress?.message || `Syncing artwork (${globalSyncProgress?.current || 0}/${globalSyncProgress?.total || 0})...`)}</span><button type="button" onClick={handleCancelGlobalSync} className="statusbar-cancel-btn" title="Cancel sync immediately"><X size={11} /> Cancel</button></span>)}{guideSyncStatus?.running && (<span className="statusbar-item statusbar-sync-active" title="Strategy guides downloading from StrategyWiki in progress"><span className="pulse-dot" /><span>{guideSyncStatus.progress?.title ? `Downloading Guides: ${guideSyncStatus.progress.title} (${guideSyncStatus.progress.current}/${guideSyncStatus.progress.total})` : 'Downloading Guides from StrategyWiki...'}</span><button type="button" onClick={() => window.api?.guides?.cancelBatch?.()} className="statusbar-cancel-btn" title="Cancel guide download"><X size={11} /> Cancel</button></span>)}<span className="statusbar-item statusbar-storage"><HardDrive size={11} style={{ color: 'var(--accent, #d6ff4b)', opacity: 0.85 }} /> Offline · Local storage</span>{isVoiceListening && (<span className="statusbar-item statusbar-voice-listening" style={{ color: 'var(--accent, #d6ff4b)' }}><span className="pulse-dot" style={{ background: 'var(--accent, #d6ff4b)', boxShadow: '0 0 8px var(--accent-glow, rgba(214, 255, 75, 0.6))' }} /> Listening (PTT)...</span>)}{connectedGamepad && (<><span className="statusbar-item statusbar-gamepad" title={`Connected Controller: ${connectedGamepad}`}><Gamepad2 size={12} style={{ color: 'var(--accent, #d6ff4b)' }} /><span>{connectedGamepad}</span></span><span className="statusbar-item statusbar-shortcuts" title="Controller Navigation Shortcuts"><span className="statusbar-shortcut-item"><GamepadGlyph button="A" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> Select</span><span className="statusbar-shortcut-item"><GamepadGlyph button="B" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> {isDetailView ? 'Library' : 'Back'}</span><span className="statusbar-shortcut-item"><GamepadGlyph button="X" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> {isDetailView ? 'Launch' : 'Status'}</span><span className="statusbar-shortcut-item"><GamepadGlyph button="Y" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> Fav</span><span className="statusbar-shortcut-item"><GamepadGlyph button="LB/RB" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> {isDetailView ? 'Tabs' : 'Views'}</span>{isDetailView && <span className="statusbar-shortcut-item"><GamepadGlyph button="LT/RT" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> Games</span>}</span></>)}<span className="statusbar-item statusbar-version">Version 1.4.8</span></footer>
+  <footer className="statusbar"><span className="statusbar-item statusbar-terminal"><TerminalSquare size={13} style={{ color: 'var(--accent, #d6ff4b)', opacity: 0.9 }} /> {scannerStatus ? <span className="inline-flex items-center gap-1.5"><span className="pulse-dot" /> {scannerStatus}</span> : 'Ready'}</span>{globalSyncRunning && (<span className="statusbar-item statusbar-sync-active" title="Artwork & metadata sync in progress"><span className="pulse-dot" /><span>{globalSyncProgress?.gameTitle ? `Syncing: ${globalSyncProgress.gameTitle} (${globalSyncProgress.current}/${globalSyncProgress.total})${globalSyncProgress.formattedTransfer ? ` • ${globalSyncProgress.formattedTransfer}` : ''}` : (globalSyncProgress?.message || `Syncing artwork (${globalSyncProgress?.current || 0}/${globalSyncProgress?.total || 0})...`)}</span><button type="button" onClick={handleCancelGlobalSync} className="statusbar-cancel-btn" title="Cancel sync immediately"><X size={11} /> Cancel</button></span>)}{guideSyncStatus?.running && (<span className="statusbar-item statusbar-sync-active" title="Strategy guides downloading from StrategyWiki in progress"><span className="pulse-dot" /><span>{guideSyncStatus.progress?.title ? `Downloading Guides: ${guideSyncStatus.progress.title} (${guideSyncStatus.progress.current}/${guideSyncStatus.progress.total})` : 'Downloading Guides from StrategyWiki...'}</span><button type="button" onClick={() => window.api?.guides?.cancelBatch?.()} className="statusbar-cancel-btn" title="Cancel guide download"><X size={11} /> Cancel</button></span>)}<span className="statusbar-item statusbar-storage"><HardDrive size={11} style={{ color: 'var(--accent, #d6ff4b)', opacity: 0.85 }} /> Offline · Local storage</span>{isVoiceListening && (<span className="statusbar-item statusbar-voice-listening" style={{ color: 'var(--accent, #d6ff4b)' }}><span className="pulse-dot" style={{ background: 'var(--accent, #d6ff4b)', boxShadow: '0 0 8px var(--accent-glow, rgba(214, 255, 75, 0.6))' }} /> Listening (PTT)...</span>)}{connectedGamepad && (<><span className="statusbar-item statusbar-gamepad" title={`Connected Controller: ${connectedGamepad}`}><Gamepad2 size={12} style={{ color: 'var(--accent, #d6ff4b)' }} /><span>{connectedGamepad}</span></span><span className="statusbar-item statusbar-shortcuts" title="Controller Navigation Shortcuts"><span className="statusbar-shortcut-item"><GamepadGlyph button="A" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> Select</span><span className="statusbar-shortcut-item"><GamepadGlyph button="B" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> {isDetailView ? 'Library' : 'Back'}</span><span className="statusbar-shortcut-item"><GamepadGlyph button="X" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> {isDetailView ? 'Launch' : 'Status'}</span><span className="statusbar-shortcut-item"><GamepadGlyph button="Y" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> Fav</span><span className="statusbar-shortcut-item"><GamepadGlyph button="LB/RB" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> {isDetailView ? 'Tabs' : 'Views'}</span>{isDetailView && <span className="statusbar-shortcut-item"><GamepadGlyph button="LT/RT" glyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /> Games</span>}</span></>)}<span className="statusbar-item statusbar-version">Version 1.4.81</span></footer>
 )}</main>
     </div><VirtualKeyboard isOpen={oskOpen} value={query} onChange={(val) => { setQuery(val); setDebouncedQuery(val); setGamepadIndex(0); if (view === 'system' || view === 'today' || view === 'about') setSidebarView('all'); }} onDone={() => { setOskOpen(false); setFocusZone('grid'); setGamepadIndex(0); }} onClose={() => { setOskOpen(false); setFocusZone('grid'); setGamepadIndex(0); }} activeRow={oskRow} activeCol={oskCol} matchCount={filteredGames.length} isGamepadMode={isGamepadMode} gamepadGlyphStyle={gamepadGlyphStyle} connectedGamepad={connectedGamepad} /><SettingsModal isOpen={settingsModalOpen} onClose={() => setSettingsModalOpen(false)} initialTab={settingsModalTab} initialStorageDrive={settingsStorageDrive} isGamepadMode={isGamepadMode} settingsSection={settingsSection} settingsCategoryIndex={settingsCategoryIndex} settingsContentIndex={settingsContentIndex} onSettingsTabChange={(tabId) => { setSettingsModalTab(tabId); const idx = SETTINGS_TAB_IDS.indexOf(tabId); if (idx >= 0) setSettingsCategoryIndex(idx); }} gamepadGlyphStyle={gamepadGlyphStyle} onGamepadGlyphStyleChange={handleGamepadGlyphStyleChange} consoleAudioEnabled={consoleAudioEnabled} onToggleConsoleAudio={handleToggleConsoleAudio} stats={stats} health={libraryHealth} backupsList={backupsList} backupBusy={backupBusy} restoreBusy={restoreBusy} onBackupNow={handleBackupNow} onOpenBackupsFolder={handleOpenBackupsFolder} onOpenBackupsManager={handleOpenBackupsManager} onExport={handleExport} onBackupCache={handleBackupCache} onRestoreCache={handleRestoreCache} onPurge={() => setPurgeOpen(true)} onRefresh={() => loadData({ preserveScroll: true })} connectedGamepad={connectedGamepad} hiddenGames={hiddenGames} onRestoreHidden={(game) => updateHiddenState(game, false)} activityLog={activityLog} activityLoading={activityLoading} onRefreshActivity={fetchSystemHealthAndActivity} layoutTheme={layoutTheme} onLayoutThemeChange={handleLayoutThemeChange} sourcesPlacement={sourcesPlacement} onSourcesPlacementChange={handleSourcesPlacementChange} colorPalette={colorPalette} onColorPaletteChange={handleColorPaletteChange} onTriggerIntroPreview={() => { setSettingsModalOpen(false); setShowIntro(true); }} aiUserEnabled={aiUserEnabled} onToggleAiUserEnabled={handleToggleAiUserEnabled} aiInstalled={aiInstalled} isBigPictureMode={isBigPictureMode} onExitBigPicture={() => handleToggleBigPicture(false)} /><AiAssistantDrawer
         open={aiDrawerOpen}

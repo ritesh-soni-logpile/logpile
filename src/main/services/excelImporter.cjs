@@ -241,7 +241,7 @@ function processWorkbook(workbook, sourceIdentifier, onProgress) {
       const record = parseRow(row, sheetName)
       if (record) { records.push(record); imported += 1 }
     }
-    sheetSummaries.push({ sheet: sheetName, rows: rows.length, imported })
+    sheetSummaries.push({ sheet: sheetName, rows: rawRows.length, imported })
     emitProgress(onProgress, { source: 'catalog', phase: 'importing', current: sheetIndex + 1, total: sheets.length, message: `Imported ${imported} title${imported === 1 ? '' : 's'} from ${sheetName}.` })
   })
   return { filePath: sourceIdentifier, sheets: sheetSummaries, records, totalRows: records.length }

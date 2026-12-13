@@ -15,6 +15,7 @@ import {
   Play,
   Gamepad2,
   Camera,
+  AlertTriangle,
 } from 'lucide-react'
 
 const cn = (...classes) => classes.filter(Boolean).join(' ')

@@ -263,12 +263,15 @@ function findRecommendationCandidates(arg1, arg2, arg3) {
 
   let maxHours = null
   let minHours = null
-  const underMatch = p.match(/\b(?:under|less than|within|around)\s+(\d+)\s*(?:h|hrs|hours)?\b/i)
+  const underMatch = p.match(/\b(?:under|less than|within|below|max(?:imum)? of|at most)\s+(\d+)\s*(?:h|hrs|hours)\b/i)
     || p.match(/\b(\d+)\s*(?:h|hrs|hours)\s*(?:or less|max)\b/i)
+  const minsMatch = p.match(/\b(\d+)\s*(?:min|mins|minutes?)\b/i)
+  const quickMinutes = minsMatch ? Number(minsMatch[1]) : null
+  const isQuickSession = Boolean((quickMinutes && quickMinutes <= 90) || /\b(short|quick|bite[- ]sized|snack|fast|short game|short games|quick session)\b/i.test(p))
   if (underMatch) {
     maxHours = Number(underMatch[1])
-  } else if (/\b(short|quick|bite-sized|snack|fast|short game|short games)\b/i.test(p)) {
-    maxHours = 10
+  } else if (isQuickSession) {
+    maxHours = quickMinutes && quickMinutes <= 45 ? 8 : 12
   } else if (/\b(long|epic|massive|deep|huge)\b/i.test(p)) {
     minHours = 25
   }
@@ -276,7 +279,7 @@ function findRecommendationCandidates(arg1, arg2, arg3) {
   const GENRES = [
     'rpg', 'shooter', 'fps', 'action', 'horror', 'scary', 'adventure',
     'strategy', 'indie', 'simulation', 'sports', 'racing', 'puzzle',
-    'open world', 'survival', 'stealth', 'platformer'
+    'open world', 'survival', 'stealth', 'platformer', 'fighting', 'roguelike', 'arcade'
   ]
   const matchedGenre = GENRES.find((g) => p.includes(g))
 
@@ -287,7 +290,8 @@ function findRecommendationCandidates(arg1, arg2, arg3) {
     statusCondition = "AND (status = 'playing' OR backlog_status = 'playing')"
   }
 
-  const preferInstalled = !/\b(ready to install|not installed|download|backlog catalog)\b/i.test(p)
+  const explicitlyNoDownload = /\b(?:don'?t|do not|dont|no|without|avoid|skip)\s+(?:want\s+(?:to\s+)?)?downl?o?a?d/i.test(p)
+  const preferInstalled = explicitlyNoDownload || !/\b(ready to install|not installed|backlog catalog|to download)\b/i.test(p)
 
   let whereClauses = ['is_utility = 0', 'is_dlc = 0', 'is_hidden = 0']
   const params = []
@@ -325,30 +329,41 @@ function findRecommendationCandidates(arg1, arg2, arg3) {
   try {
     let rows = db.prepare(sql).all(...params, safeLimit)
 
+    // First relaxation: keep is_installed = 1 (never recommend uninstalled when player wants installed/no-download)
     if (rows.length < 2 && preferInstalled) {
-      const relaxedWhere = ['is_utility = 0', 'is_dlc = 0', 'is_hidden = 0']
-      const relaxedParams = []
+      const installedRelaxed = ['is_utility = 0', 'is_dlc = 0', 'is_hidden = 0', 'is_installed = 1']
+      const installedParams = []
       if (matchedGenre) {
         const cleanG = matchedGenre === 'fps' ? 'shooter' : matchedGenre === 'scary' ? 'horror' : matchedGenre
-        relaxedWhere.push('(LOWER(genre) LIKE ? OR LOWER(genres) LIKE ?)')
-        relaxedParams.push(`%${cleanG}%`, `%${cleanG}%`)
+        installedRelaxed.push('(LOWER(genre) LIKE ? OR LOWER(genres) LIKE ?)')
+        installedParams.push(`%${cleanG}%`, `%${cleanG}%`)
       }
-      const fallbackSql = `
+      const orderExpr = isQuickSession ? 'COALESCE(hltb_main_hours, 99) ASC, RANDOM()' : 'RANDOM()'
+      rows = db.prepare(`
         SELECT id, canonical_title, genre, hltb_main_hours, play_time_seconds, status, is_installed
         FROM games
-        WHERE ${relaxedWhere.join(' AND ')}
-        ORDER BY is_installed DESC, RANDOM()
+        WHERE ${installedRelaxed.join(' AND ')}
+        ORDER BY ${orderExpr}
         LIMIT ?
-      `
-      rows = db.prepare(fallbackSql).all(...relaxedParams, safeLimit)
+      `).all(...installedParams, safeLimit)
     }
 
-    if (rows.length === 0) {
+    if (rows.length === 0 && preferInstalled) {
       rows = db.prepare(`
         SELECT id, canonical_title, genre, hltb_main_hours, play_time_seconds, status, is_installed
         FROM games
         WHERE is_utility = 0 AND is_dlc = 0 AND is_hidden = 0 AND is_installed = 1
-        ORDER BY RANDOM()
+        ORDER BY ${isQuickSession ? 'COALESCE(hltb_main_hours, 99) ASC, RANDOM()' : 'RANDOM()'}
+        LIMIT ?
+      `).all(safeLimit)
+    }
+
+    if (rows.length === 0 && !explicitlyNoDownload) {
+      rows = db.prepare(`
+        SELECT id, canonical_title, genre, hltb_main_hours, play_time_seconds, status, is_installed
+        FROM games
+        WHERE is_utility = 0 AND is_dlc = 0 AND is_hidden = 0
+        ORDER BY is_installed DESC, RANDOM()
         LIMIT ?
       `).all(safeLimit)
     }

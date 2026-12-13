@@ -298,22 +298,149 @@ export function saveCustomThemes(themes) {
 }
 
 /**
+ * Copyable prompt + schema guide so any local or cloud AI model can create a complete
+ * Logpile Theme JSON (App Palette + Welcome Screen + Custom CSS + Performance HUD).
+ */
+export const AI_THEME_CREATION_GUIDE = `Create a Logpile dark-mode theme as ONE valid JSON object using this flat schema:
+{
+  "name": "Crimson Ronin",
+  "tagline": "Midnight Kyoto Neon & Steel",
+  "category": "Action Cyber",
+  "accent": "#ef4444",
+  "secondaryAccent": "#f59e0b",
+  "baseBg": "#08060a",
+  "surfaceBg": "#140e16",
+  "borderRadius": "8px",
+  "fontFamily": "sans-serif",
+  "badge": "RONIN",
+  "icon": "sword",
+  "welcomeWordmark": "CRIMSON RONIN",
+  "welcomeSubtitle": "BLADE CALIBRATED · READY TO LAUNCH",
+  "welcomeAudio": "tactical",
+  "particleStyle": "rain"
+}
+Rules: baseBg & surfaceBg must stay dark (#040406-#181b24). fontFamily: sans-serif|serif|monospace. icon: sword|shield|flame|crosshair|skull|eye|sparkles|compass|feather|terminal. welcomeAudio: cinematic|kinetic|playful|atmospheric|competitive|cyberpunk|synthwave|matrix|gameboy|pipboy|tactical. particleStyle: stars|rain|glitch|grid|pixels|scanlines|ember.
+Output ONLY JSON (or drop full { id, name, palette, welcome, customCss, fpsHud } JSON).`
+
+function normalizeThemeHex(hex, fallback) {
+  return /^#[0-9a-fA-F]{6}$/.test(String(hex || '').trim()) ? String(hex).trim() : fallback
+}
+
+function hexAlpha(hex, alpha) {
+  const clean = normalizeThemeHex(hex, '#d6ff4b')
+  const r = parseInt(clean.slice(1, 3), 16)
+  const g = parseInt(clean.slice(3, 5), 16)
+  const b = parseInt(clean.slice(5, 7), 16)
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+}
+
+function contrastHex(hex) {
+  const clean = normalizeThemeHex(hex, '#d6ff4b')
+  const r = parseInt(clean.slice(1, 3), 16)
+  const g = parseInt(clean.slice(3, 5), 16)
+  const b = parseInt(clean.slice(5, 7), 16)
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.55 ? '#06070a' : '#ffffff'
+}
+
+/**
+ * Accepts either a full Logpile theme JSON ({ id, name, palette, welcome?, customCss?, fpsHud? })
+ * or the simplified flat AI schema ({ name, accent, baseBg, ... }) and normalizes it cleanly.
+ */
+export function normalizeImportedTheme(raw) {
+  if (!raw || typeof raw !== 'object') {
+    throw new Error('Invalid theme object.')
+  }
+  if (raw.id && raw.name && raw.palette && typeof raw.palette === 'object') {
+    return raw
+  }
+  if (!raw.name || !(raw.accent || raw.primary_color || raw.palette)) {
+    throw new Error('Invalid theme format. Required: name and palette (or accent hex).')
+  }
+  const name = String(raw.name).trim().slice(0, 40)
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 28) || 'custom'
+  const id = String(raw.id || `custom-${slug}-${Date.now().toString().slice(-4)}`)
+  const accent = normalizeThemeHex(raw.accent || raw.primary_color, '#d6ff4b')
+  const sec = normalizeThemeHex(raw.secondaryAccent || raw.secondary_color, accent)
+  const base = normalizeThemeHex(raw.baseBg, '#08090d')
+  const surface = normalizeThemeHex(raw.surfaceBg, '#13161f')
+  const card = normalizeThemeHex(raw.cardBg, surface)
+  const borderRadius = typeof raw.borderRadius === 'string' && /^\d{1,2}px$/.test(raw.borderRadius.trim()) ? raw.borderRadius.trim() : '8px'
+  const fontFamily = ['sans-serif', 'serif', 'monospace'].includes(String(raw.fontFamily || '').toLowerCase())
+    ? String(raw.fontFamily).toLowerCase()
+    : 'sans-serif'
+  const badge = String(raw.badge || name.slice(0, 4)).trim().slice(0, 6).toUpperCase() || 'LOG'
+  const icon = String(raw.icon || 'sparkles').toLowerCase()
+  const tagline = String(raw.tagline || 'Custom AI Theme').trim().slice(0, 80)
+  const contrast = contrastHex(accent)
+
+  return {
+    format: 'logpile-complete-theme',
+    id,
+    name,
+    author: String(raw.author || 'Community Creator'),
+    tagline,
+    version: String(raw.version || '1.0.0'),
+    category: String(raw.category || 'Custom AI Suite'),
+    isCustomTheme: true,
+    palette: raw.palette || {
+      base,
+      surface,
+      surfaceHover: '#1f2430',
+      card,
+      textPrimary: '#f8fafc',
+      textSecondary: '#cbd5e1',
+      textMuted: '#94a3b8',
+      accent,
+      accentGlow: hexAlpha(accent, 0.34),
+      accentContrast: contrast,
+      borderColor: hexAlpha(accent, 0.22),
+      borderHover: hexAlpha(sec, 0.65),
+      badgeBg: hexAlpha(accent, 0.16),
+      badgeText: accent,
+    },
+    welcome: raw.welcome || {
+      wordmark: String(raw.welcomeWordmark || name).trim().slice(0, 32).toUpperCase(),
+      tagline,
+      subtitle: String(raw.welcomeSubtitle || `${tagline.toUpperCase()} · READY TO PLAY`).trim().slice(0, 64),
+      accent,
+      glow: hexAlpha(sec, 0.38),
+      audio: String(raw.welcomeAudio || 'cinematic').toLowerCase(),
+      particleStyle: String(raw.particleStyle || 'stars').toLowerCase(),
+      fontFamily,
+      badge,
+    },
+    customCss: typeof raw.customCss === 'string' ? raw.customCss : `.poster-card { border-radius: ${borderRadius} !important; border-color: ${hexAlpha(accent, 0.25)} !important; }\n.launch-button, .primary-button { background: linear-gradient(135deg, ${accent} 0%, ${sec} 100%) !important; color: ${contrast} !important; border-radius: ${borderRadius} !important; }`,
+    fpsHud: raw.fpsHud || {
+      style: id,
+      badge,
+      icon,
+      fontFamily,
+      accentColor: accent,
+      secondaryColor: sec,
+      animation: 'none',
+      background: `linear-gradient(135deg, ${surface}f5, ${base}fc)`,
+      border: `1px solid ${hexAlpha(accent, 0.55)}`,
+      borderRadius,
+      boxShadow: `0 0 16px ${hexAlpha(accent, 0.28)}`,
+    },
+  }
+}
+
+/**
  * Import a validated theme object into local storage
  */
 export function importCustomTheme(theme) {
-  if (!theme || !theme.id || !theme.name || !theme.palette) {
-    throw new Error('Invalid theme format. Required: id, name, and palette object.')
-  }
+  const normalized = normalizeImportedTheme(theme)
 
   const existing = getCustomThemes()
-  const filtered = existing.filter((t) => t.id !== theme.id)
-  const updated = [...filtered, theme]
+  const filtered = existing.filter((t) => t.id !== normalized.id)
+  const updated = [...filtered, normalized]
   saveCustomThemes(updated)
 
   // Auto-enable newly imported theme in Sanctuary dropdown
   const enabled = getEnabledAddonIds()
-  if (!enabled.includes(theme.id)) {
-    saveEnabledAddonIds([...enabled, theme.id])
+  if (!enabled.includes(normalized.id)) {
+    saveEnabledAddonIds([...enabled, normalized.id])
   }
 
   return updated
@@ -396,7 +523,7 @@ export function exportCustomThemes(themeIds = null) {
 
   return JSON.stringify({
     format: 'logpile-theme-export',
-    version: '1.4.8',
+    version: '1.4.81',
     exportDate: new Date().toISOString(),
     count: toExport.length,
     themes: toExport
@@ -413,9 +540,10 @@ export function importCustomThemesFromJson(jsonStrOrObj) {
     const validThemes = []
 
     for (const item of rawList) {
-      if (item && item.id && item.name && item.palette) {
-        importCustomTheme(item)
-        validThemes.push(item)
+      if (item && typeof item === 'object' && (item.palette || (item.name && (item.accent || item.primary_color)))) {
+        const normalized = normalizeImportedTheme(item)
+        importCustomTheme(normalized)
+        validThemes.push(normalized)
       }
     }
 

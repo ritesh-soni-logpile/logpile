@@ -1,6 +1,7 @@
 const Database = require('better-sqlite3')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 const { fileURLToPath } = require('node:url')
 const { isUtilityTitle, isHiddenByDefaultTitle, isDlcTitle, isDlcException } = require('../src/main/services/utilityRules.cjs')
@@ -18,17 +19,38 @@ function getElectronSafeStorage() {
   return null
 }
 
+function isSecretEncryptionAvailable() {
+  return Boolean(getElectronSafeStorage())
+}
+
+function getLocalFallbackKey() {
+  let userName = 'user'
+  try {
+    userName = os.userInfo().username || 'user'
+  } catch {}
+  const seed = `${os.hostname()}|${userName}|${os.homedir()}|logpile-vault-v1`
+  return crypto.scryptSync(seed, 'logpile-local-salt', 32)
+}
+
 function encryptSecret(plainText) {
   const clean = String(plainText || '').trim()
   if (!clean) return ''
-  if (clean.startsWith('enc:')) return clean
+  if (clean.startsWith('enc:') || clean.startsWith('enc2:')) return clean
   const safeStorage = getElectronSafeStorage()
-  if (!safeStorage) return clean
+  if (safeStorage) {
+    try {
+      const buf = safeStorage.encryptString(clean)
+      return `enc:${buf.toString('base64')}`
+    } catch {}
+  }
   try {
-    const buf = safeStorage.encryptString(clean)
-    return `enc:${buf.toString('base64')}`
+    const iv = crypto.randomBytes(12)
+    const cipher = crypto.createCipheriv('aes-256-gcm', getLocalFallbackKey(), iv)
+    const enc = Buffer.concat([cipher.update(clean, 'utf8'), cipher.final()])
+    const tag = cipher.getAuthTag()
+    return `enc2:${iv.toString('base64')}:${tag.toString('base64')}:${enc.toString('base64')}`
   } catch {
-    return clean
+    return ''
   }
 }
 
@@ -46,11 +68,33 @@ function decryptSecret(db, settingKey, rawValue) {
       return ''
     }
   }
-  // Auto-migrate legacy plaintext secret to DPAPI-encrypted storage
-  if (safeStorage && db && settingKey) {
+  if (val.startsWith('enc2:')) {
+    try {
+      const parts = val.slice(5).split(':')
+      if (parts.length !== 3) return ''
+      const iv = Buffer.from(parts[0], 'base64')
+      const tag = Buffer.from(parts[1], 'base64')
+      const data = Buffer.from(parts[2], 'base64')
+      const decipher = crypto.createDecipheriv('aes-256-gcm', getLocalFallbackKey(), iv)
+      decipher.setAuthTag(tag)
+      const dec = Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8')
+      // Upgrade to OS keyring / DPAPI if now available
+      if (safeStorage && db && settingKey && dec) {
+        try {
+          const upgraded = `enc:${safeStorage.encryptString(dec).toString('base64')}`
+          db.prepare('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(settingKey, upgraded)
+        } catch {}
+      }
+      return dec
+    } catch {
+      return ''
+    }
+  }
+  // Auto-migrate legacy plaintext secret to encrypted storage
+  if (db && settingKey) {
     try {
       const encrypted = encryptSecret(val)
-      if (encrypted.startsWith('enc:')) {
+      if (encrypted.startsWith('enc:') || encrypted.startsWith('enc2:')) {
         db.prepare('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(settingKey, encrypted)
       }
     } catch {}
@@ -330,6 +374,13 @@ function reconcileSteamAppIds(db) {
 function getAppSetting(db, key, fallback = null) {
   const row = db.prepare('SELECT value FROM app_settings WHERE key = ?').get(key)
   return row ? row.value : fallback
+}
+
+function setAppSetting(db, key, value, isSecret = false) {
+  if (!db || !key) return
+  const str = String(value ?? '').trim()
+  const stored = isSecret && str ? encryptSecret(str) : str
+  db.prepare('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, stored)
 }
 
 function autoHideSupportEntriesEnabled(db) {
@@ -1703,4 +1754,4 @@ function markSourceUninstalled(db, { gameId, platform, storeName, platformGameId
   return { updated: true }
 }
 
-module.exports = { createDatabase, openDatabase, getActiveDatabase, seedIfEmpty, getGames, setGameHidden, updateGameStatus, updateGameMetadata, updateGameHltb, recordPlaySession, deleteGames, bulkUpdateGames, moveGameCategory, bulkMoveGameCategory, bulkSetGameHidden, getLibrarySettings, setLibrarySettings, getActivityLog, logActivity, logNetworkActivity, getNetworkActivityLog, getNetworkActivityStats, clearNetworkActivityLog, insertKnowledgeChunk, searchGameKnowledge, hasGuide, deleteGameKnowledge, findRecommendationCandidates, resolveGameByQuery, findGameEntityInText, getAppConfig, setAppConfig, getLibraryHealth, getRandomInstalledGame, getLibraryStats, exportLibraryCsv, exportSelectedCsv, purgeLibrary, enforceUtilityClassification, enforceDlcClassification, reconcileSteamAppIds, consolidateDuplicateGames, getUserCaptures, addUserCapture, deleteUserCapture, insertTechKnowledge, searchTechKnowledge, recordSaveBackup, getSaveBackups, deleteSaveBackup, updateGameSavePath, updateGameModProfile, updateCheckpointNote, markSourceUninstalled, toPortablePath, resolvePortablePath }
+module.exports = { createDatabase, openDatabase, getActiveDatabase, seedIfEmpty, getGames, setGameHidden, updateGameStatus, updateGameMetadata, updateGameHltb, recordPlaySession, deleteGames, bulkUpdateGames, moveGameCategory, bulkMoveGameCategory, bulkSetGameHidden, getLibrarySettings, setLibrarySettings, getAppSetting, setAppSetting, encryptSecret, decryptSecret, isSecretEncryptionAvailable, getActivityLog, logActivity, logNetworkActivity, getNetworkActivityLog, getNetworkActivityStats, clearNetworkActivityLog, insertKnowledgeChunk, searchGameKnowledge, hasGuide, deleteGameKnowledge, findRecommendationCandidates, resolveGameByQuery, findGameEntityInText, getAppConfig, setAppConfig, getLibraryHealth, getRandomInstalledGame, getLibraryStats, exportLibraryCsv, exportSelectedCsv, purgeLibrary, enforceUtilityClassification, enforceDlcClassification, reconcileSteamAppIds, consolidateDuplicateGames, getUserCaptures, addUserCapture, deleteUserCapture, insertTechKnowledge, searchTechKnowledge, recordSaveBackup, getSaveBackups, deleteSaveBackup, updateGameSavePath, updateGameModProfile, updateCheckpointNote, markSourceUninstalled, toPortablePath, resolvePortablePath }

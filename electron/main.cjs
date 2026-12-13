@@ -205,20 +205,11 @@ async function performDatabaseBackup(db, userDataPath) {
     // 1. Native better-sqlite3 non-blocking backup API
     await db.backup(dbBackupPath)
 
-    const possibleArtDirs = [
-      path.join(userDataPath, 'artwork_database'),
-      path.join(userDataPath, 'artwork'),
-      path.join(userDataPath, 'art_cache'),
-      path.join(userDataPath, 'artwork_cache'),
-    ]
-    const sourceArtDir = possibleArtDirs.find((d) => fs.existsSync(d) && fs.statSync(d).isDirectory())
-    if (sourceArtDir) {
-      try {
-        await fs.promises.cp(sourceArtDir, artBackupDir, { recursive: true })
-      } catch (err) {
-        console.warn('[Backup] Artwork cache backup copy warning:', err?.message)
-      }
-    }
+    // 2. Cap rolling DB snapshots at 10 and remove legacy bloated artwork_cache-* backup folders
+    try {
+      const { pruneDatabaseBackups } = require('../src/main/services/storageOptimizerService.cjs')
+      await pruneDatabaseBackups(userDataPath, 10)
+    } catch {}
 
     // 3. Store last-backup timestamp in app_config
     setAppConfig(db, 'last_backup_timestamp', String(now))
@@ -226,9 +217,9 @@ async function performDatabaseBackup(db, userDataPath) {
 
     // 4. Log backup event in activity_log
     logActivity(db, 'backup', null, {
-      message: `Database snapshot and artwork backup created in /backups/`,
+      message: `Database snapshot created in /backups/`,
       dbPath: path.basename(dbBackupPath),
-      artPath: sourceArtDir ? path.basename(artBackupDir) : null,
+      artPath: null,
       timestamp: now,
     })
 
@@ -237,7 +228,7 @@ async function performDatabaseBackup(db, userDataPath) {
       timestamp: now,
       dbSnapshot: path.basename(dbBackupPath),
       dbPath: dbBackupPath,
-      artPath: sourceArtDir ? artBackupDir : null,
+      artPath: null,
     }
   } catch (err) {
     console.error('[Backup] performDatabaseBackup FAILED:', err)
@@ -3482,7 +3473,81 @@ function registerIpc() {
     }
   });
 
-  ipcMain.handle('ai:getStatus', () => getModelStatus(app));
+  ipcMain.handle('ai:getStatus', () => getModelStatus(app, db));
+  ipcMain.handle('ai:getProviderConfig', () => {
+    const { getAiProviderConfig, AI_PROVIDER_PRESETS } = require('../src/main/services/aiProviderClient.cjs')
+    return { config: getAiProviderConfig(db, { includeSecret: false }), presets: AI_PROVIDER_PRESETS }
+  })
+  ipcMain.handle('ai:saveProviderConfig', (_event, cfg) => {
+    const { saveAiProviderConfig } = require('../src/main/services/aiProviderClient.cjs')
+    return saveAiProviderConfig(db, cfg)
+  })
+  ipcMain.handle('ai:listServerModels', async (_event, provider, endpoint) => {
+    const { listLocalServerModels } = require('../src/main/services/aiProviderClient.cjs')
+    return listLocalServerModels(provider, endpoint)
+  })
+  ipcMain.handle('ai:testProvider', async (_event, cfg) => {
+    const { testAiProviderConnection } = require('../src/main/services/aiProviderClient.cjs')
+    return testAiProviderConnection(cfg, db)
+  })
+
+  ipcMain.handle('storageOptimizer:getFootprint', async () => {
+    const { getDataFootprint, ARTWORK_QUALITY_PRESETS, DEFAULT_PRESET_ID } = require('../src/main/services/storageOptimizerService.cjs')
+    const { getAppSetting } = require('../electron/db.cjs')
+    const footprint = await getDataFootprint(app.getPath('userData'))
+    const preset = getAppSetting(db, 'artwork_quality_preset', DEFAULT_PRESET_ID) || DEFAULT_PRESET_ID
+    return { footprint, preset, presets: ARTWORK_QUALITY_PRESETS }
+  })
+  ipcMain.handle('storageOptimizer:setPreset', (_event, presetId) => {
+    const { setAppSetting } = require('../electron/db.cjs')
+    const { getPreset } = require('../src/main/services/storageOptimizerService.cjs')
+    const resolved = getPreset(presetId).id
+    setAppSetting(db, 'artwork_quality_preset', resolved, false)
+    return { preset: resolved }
+  })
+  ipcMain.handle('storageOptimizer:compressArtwork', async (_event, presetId) => {
+    const { compressArtworkCache, getPreset } = require('../src/main/services/storageOptimizerService.cjs')
+    const { setAppSetting } = require('../electron/db.cjs')
+    const resolved = getPreset(presetId).id
+    if (db) setAppSetting(db, 'artwork_quality_preset', resolved, false)
+    const result = await compressArtworkCache(db, app.getPath('userData'), {
+      preset: resolved,
+      onProgress: (p) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('storageOptimizer:progress', p)
+        }
+      },
+    })
+    if (mainWindow && !mainWindow.isDestroyed() && result.bytesSaved > 0) {
+      mainWindow.webContents.send('library:updated', { reason: 'artwork-optimized' })
+    }
+    return result
+  })
+  ipcMain.handle('storageOptimizer:pruneBackups', async () => {
+    const { pruneDatabaseBackups } = require('../src/main/services/storageOptimizerService.cjs')
+    return pruneDatabaseBackups(app.getPath('userData'), 10)
+  })
+  ipcMain.handle('storageOptimizer:deleteTarget', async (_event, targetKey) => {
+    const { deleteCleanupTarget } = require('../src/main/services/storageOptimizerService.cjs')
+    return deleteCleanupTarget(app.getPath('userData'), targetKey)
+  })
+
+  ipcMain.handle('storeSync:syncSteamOwned', async (_event, payload) => {
+    const { syncSteamOwnedBySteamId } = require('../src/main/services/storeSyncService.cjs')
+    const res = await syncSteamOwnedBySteamId(db, payload)
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('library:updated', { reason: 'store-sync' })
+    }
+    return res
+  })
+  ipcMain.handle('storeSync:syncGogOwned', async () => {
+    const { syncGogOwnedFromLocalCache } = require('../src/main/services/storeSyncService.cjs')
+    const res = await syncGogOwnedFromLocalCache(db)
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('library:updated', { reason: 'store-sync' })
+    }
+    return res
+  })
   ipcMain.handle('ai:askQuestion', async (_event, userPrompt, activeGameTitle, options = {}) => {
     let libraryContext = null;
     const isUtility = (t) => !t || /wallpaper engine|soundpad|steam|epic games|ea app|ubisoft connect|discord|obs|lossless scaling|occt/i.test(t);
@@ -3568,6 +3633,34 @@ function registerIpc() {
           }
         }
 
+        let sampleInstalled = [];
+        let samplePlaying = [];
+        try {
+          sampleInstalled = db.prepare(`
+            SELECT canonical_title, genre, hltb_main_hours, play_time_seconds, status, is_favorite
+            FROM games
+            WHERE is_installed = 1 AND is_utility = 0 AND is_dlc = 0 AND is_hidden = 0
+            ORDER BY is_favorite DESC, COALESCE(last_played, 0) DESC, play_time_seconds DESC
+            LIMIT 14
+          `).all().map((g) => ({
+            title: g.canonical_title,
+            genre: g.genre || '',
+            storyHours: g.hltb_main_hours || null,
+            hoursPlayed: Math.round(((g.play_time_seconds || 0) / 3600) * 10) / 10,
+            status: g.status || 'unplayed',
+          }));
+          samplePlaying = db.prepare(`
+            SELECT canonical_title, play_time_seconds
+            FROM games
+            WHERE is_utility = 0 AND is_dlc = 0 AND is_hidden = 0 AND (status = 'playing' OR backlog_status = 'playing')
+            ORDER BY COALESCE(last_played, 0) DESC
+            LIMIT 6
+          `).all().map((g) => ({
+            title: g.canonical_title,
+            hoursPlayed: Math.round(((g.play_time_seconds || 0) / 3600) * 10) / 10,
+          }));
+        } catch {}
+
         libraryContext = {
           totalGames: stats?.visibleGames || 0,
           visibleGames: stats?.visibleGames || 0,
@@ -3575,7 +3668,10 @@ function registerIpc() {
           installedGamesCount: stats?.visibleInstalledGames || 0,
           dlcCount: stats?.dlcGames || 0,
           utilityCount: stats?.utilityTools || 0,
+          completedCount: stats?.completedGames || 0,
           totalDatabaseRecords: stats?.totalGames || 0,
+          sampleInstalled,
+          samplePlaying,
           activeGame: activeGameDetails ? {
             id: activeGameDetails.id,
             title: activeGameDetails.canonical_title,
@@ -3628,15 +3724,20 @@ function registerIpc() {
     }
   });
   ipcMain.handle('ai:parseFilter', async (_event, text) => {
-    return await parseLibraryFilterIntent(text, { app });
+    return await parseLibraryFilterIntent(text, { app, db });
   });
 
   ipcMain.handle('ai:generateHudTheme', async (_event, userPrompt, gameInfo = null, options = {}) => {
-    return await generateHudThemeDesign(userPrompt, gameInfo, { ...options, app });
+    return await generateHudThemeDesign(userPrompt, gameInfo, { ...options, app, db });
   });
 
   ipcMain.handle('ai:generateCssTheme', async (_event, userPrompt, options = {}) => {
-    return await generateCssThemeDesign(userPrompt, { ...options, app });
+    return await generateCssThemeDesign(userPrompt, { ...options, app, db });
+  });
+
+  ipcMain.handle('ai:generateFullTheme', async (_event, userPrompt, gameInfo = null, options = {}) => {
+    const { generateFullThemeSuite } = require('../src/main/services/aiService.cjs')
+    return await generateFullThemeSuite(userPrompt, gameInfo, { ...options, app, db });
   });
 
   ipcMain.handle('ai:selectModelFile', async () => {
@@ -4306,7 +4407,7 @@ app.whenReady().then(() => {
 
       const response = await net.fetch(pathToFileURL(realDiskPath).href)
       const headers = new Headers(response.headers)
-      headers.set('Cache-Control', 'public, max-age=31536000, immutable')
+      headers.set('Cache-Control', 'no-cache')
       return new Response(response.body, {
         status: response.status,
         statusText: response.statusText,
@@ -4353,6 +4454,22 @@ app.whenReady().then(() => {
       console.warn('[Guides] Initial scan notice:', gErr?.message)
     }
   }, 150)
+
+  // Non-blocking auto-debloat migration on v1.4.81+ upgrade (caps backups and shrinks oversized artwork)
+  setTimeout(() => {
+    try {
+      const { runAutoStorageDebloatIfNeeded } = require('../src/main/services/storageOptimizerService.cjs')
+      const { getAppSetting } = require('../electron/db.cjs')
+      const preset = getAppSetting(db, 'artwork_quality_preset', '2k') || '2k'
+      runAutoStorageDebloatIfNeeded(db, app.getPath('userData'), { preset })
+        .then((res) => {
+          if (res && !res.skipped && res.totalBytesSaved > 0 && mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('library:updated', { reason: 'auto-debloat', bytesSaved: res.totalBytesSaved })
+          }
+        })
+        .catch(() => {})
+    } catch {}
+  }, 4500)
 
   // Lightweight Steam steamapps watcher for automatic Steam Move / install / uninstall sync
   try {

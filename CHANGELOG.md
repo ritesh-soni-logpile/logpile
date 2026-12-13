@@ -4,6 +4,25 @@ All notable changes to [Logpile](https://github.com/ritesh-soni-logpile/logpile)
 
 ---
 
+## [v1.4.81] — 2026-12-13
+
+### Storage Debloat, 2K/4K Artwork Compressor, Multi-Provider AI & Complete Theme Suite
+- **Publisher Launchers Cleanup:** Filtered all 25 emulators out of **Publisher Launchers** and Desktop storefront dropdowns so emulators live strictly inside the **Emulators** tab without bloating the PC sidebar.
+- **Storage Debloat & Atomic Artwork Compressor:**
+  - Stopped `performDatabaseBackup` from copying `artwork_database` into `backups/` on every DB snapshot and capped `backups/` at the **10 newest `.db` snapshots**.
+  - Added a non-blocking startup migration (`storage_debloat_version = 1.4.81`) that prunes legacy `artwork_cache-*` backup folders and shrinks oversized hero/cover/grid artwork while skipping transparent `-logo` and `-icon` files, writing atomically, updating DB URLs before cleanup, and keeping `onError` card/thumbnail fallbacks.
+  - Added **App Data Footprint & Artwork Compressor** in **Settings → Backups & Activity** with **1080p Space Saver**, **2K Balanced (Recommended)**, and **4K Sharp** presets.
+- **Multi-Provider AI & Library Grounding (`Settings → AI & Voice`):**
+  - Added support for **Ollama**, **LM Studio**, **Google Gemini**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, and **Custom OpenAI-compatible** endpoints (including NVIDIA NIM / reasoning models with `<think>` cleanup and `reasoning_content` fallback) alongside built-in offline GGUF.
+  - Grounded **AI Companion** chat, **Smart Filter**, **Library Recommender**, **Theme CSS Studio**, and **FPS HUD Studio** in your selected provider and actual library inventory (with short-session installed-only picks and casual-greeting handling).
+- **Complete AI Theme Suite + Welcome Splash (`Settings → Themes & Addons`):**
+  - Added **Create App + Welcome + HUD (.json)** to generate and apply a full matching **App Palette + Animated Welcome Splash + FPS HUD** bundle from one prompt using any local or online model, plus JSON export and a built-in **AI Theme Schema & Prompt Guide** for external AI tools.
+- **Security Hardening & Stability Fixes:**
+  - Restricted saved API keys inside the Electron main process (never returned over IPC), forced `https://` for remote AI hosts, added `enc2:` machine-scoped AES-256-GCM fallback encryption when an OS keyring is unavailable, injected a strict production CSP in `app-dist/index.html`, and fixed `Settings`, `Game Dossier`, and Excel import reference crashes.
+- **Optional Owned-Library Sync (No Passwords):** Added opt-in **SteamID64** Web API sync and **GOG Galaxy local cache (`galaxy-2.0.db`)** sync in **Settings → Backups & Activity** to import owned uninstalled games without storing store passwords.
+
+---
+
 ## [v1.4.8] — 2026-12-10
 
 ### All 25 Emulators with Dedicated Console UIs, Master ROMs Root & Linux Beta

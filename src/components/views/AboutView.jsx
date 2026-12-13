@@ -32,14 +32,14 @@ export function AboutView() {
                   Logpile Desktop
                 </h1>
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.12)] text-[var(--accent)] shadow-[0_0_14px_var(--accent-glow)]">
-                  v1.4.8
+                  v1.4.81
                 </span>
               </div>
               <p className="text-lg text-[var(--text-secondary)] mt-1.5">An offline-first, private personal game sanctuary &amp; library manager.</p>
             </div>
             <div className="flex flex-col items-start sm:items-end gap-1.5 shrink-0 pt-1">
               <div className="flex items-center gap-3">
-                <span className="text-xs font-medium text-[var(--text-muted)]">Current build: 1.4.8</span>
+                <span className="text-xs font-medium text-[var(--text-muted)]">Current build: 1.4.81</span>
                 <a
                   href="https://github.com/ritesh-soni-logpile/logpile/releases"
                   target="_blank"
@@ -181,8 +181,8 @@ export function AboutView() {
               <strong> Logpile does not provide, distribute, or host any game files, and does not condone piracy.</strong> Users must legally own and provide their own software.
             </p>
             <p>
-              Internet connectivity is solely used to query public APIs (IGDB and SteamGridDB) to retrieve metadata and artwork for the user's personal display. 
-              Logpile does not collect, store, or transmit telemetry or personal data to any external servers. All library data is stored locally on your machine.
+              Internet connectivity is strictly opt-in to query public game APIs (SteamGridDB, IGDB, Steam, HowLongToBeat, PCGamingWiki), run optional SteamID64 library sync, or connect an AI provider you configure.
+              Logpile does not collect, store, or transmit telemetry or personal data to any developer or tracking servers. All library data stays locally on your machine.
             </p>
             <p>
               All game titles, artwork, logos, and trademarks are the property of their respective copyright holders.

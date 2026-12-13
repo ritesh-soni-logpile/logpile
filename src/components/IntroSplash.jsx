@@ -59,8 +59,8 @@ function playThemeAudio(theme = 'cinematic', isMuted = false, addon = null) {
     masterGain.gain.setValueAtTime(0.001, now)
     masterGain.connect(ctx.destination)
 
-    // Normalize theme string
-    const t = (theme || 'cinematic').toLowerCase()
+    // Normalize theme string (prefer custom addon welcome audio if provided)
+    const t = (addon?.welcome?.audio || theme || 'cinematic').toLowerCase()
 
     // ==========================================
     // 1. CINEMATIC: Netflix / Apple TV Luxe Bloom
@@ -728,25 +728,74 @@ export function IntroSplash({ layoutTheme = 'cinematic', isDataLoaded = false, o
         ctx.fillRect(0, sweepY, width, 4)
       }
       // -----------------------------------------------------------
-      // 10. STEAM 2004 / NORD FROST / CUSTOM ADDONS
+      // 10. CUSTOM ADDONS (Supports AI welcome.particleStyle + palette accent)
       // -----------------------------------------------------------
       else if (activeAddon) {
-        const accent = activeAddon.palette?.accent || '#38bdf8'
-        particles.forEach((p) => {
-          p.z -= 3.5
-          if (p.z <= 0) p.z = width
-
-          const k = 220 / p.z
-          const px = p.x * k + cx
-          const py = p.y * k + cy
-
-          if (px >= 0 && px <= width && py >= 0 && py <= height) {
+        const accent = activeAddon.welcome?.accent || activeAddon.palette?.accent || '#38bdf8'
+        const pStyle = (activeAddon.welcome?.particleStyle || 'stars').toLowerCase()
+        if (pStyle === 'rain') {
+          ctx.fillStyle = 'rgba(4, 6, 10, 0.35)'
+          ctx.fillRect(0, 0, width, height)
+          ctx.font = '12px monospace'
+          particles.forEach((p) => {
+            p.y += p.speed * 2.5
+            if (p.y > height / 2) p.y = -height / 2
             ctx.fillStyle = accent
-            ctx.beginPath()
-            ctx.arc(px, py, p.size * (1 - p.z / width) * 2.2, 0, Math.PI * 2)
-            ctx.fill()
+            ctx.fillText(p.char, cx + p.x, cy + p.y)
+          })
+        } else if (pStyle === 'glitch' || pStyle === 'scanlines') {
+          ctx.fillStyle = 'rgba(7, 8, 14, 0.4)'
+          ctx.fillRect(0, 0, width, height)
+          particles.forEach((p) => {
+            p.x += p.speed * 6
+            if (p.x > width / 2) p.x = -width / 2
+            ctx.fillStyle = accent
+            ctx.fillRect(cx + p.x, cy + p.y, p.size * 3, 1.5)
+          })
+          const sweepY = (Math.sin(elapsed * 5) * 0.5 + 0.5) * height
+          ctx.globalAlpha = 0.16
+          ctx.fillStyle = accent
+          ctx.fillRect(0, sweepY, width, 3)
+          ctx.globalAlpha = 1
+        } else if (pStyle === 'grid') {
+          ctx.globalAlpha = 0.18
+          ctx.strokeStyle = accent
+          ctx.lineWidth = 1
+          for (let i = -width; i <= width * 2; i += 70) {
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(i, height); ctx.stroke()
           }
-        })
+          for (let y = cy + 12; y < height; y += 20) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke()
+          }
+          ctx.globalAlpha = 1
+        } else {
+          particles.forEach((p) => {
+            if (pStyle === 'ember' || pStyle === 'pixels') {
+              p.y -= p.speed * 0.9
+              if (p.y < -height / 2) p.y = height / 2
+              ctx.globalAlpha = Math.max(0.25, Math.min(0.85, p.opacity))
+              ctx.fillStyle = accent
+              if (pStyle === 'pixels') {
+                ctx.fillRect(Math.floor((cx + p.x) / 8) * 8, Math.floor((cy + p.y) / 8) * 8, 6, 6)
+              } else {
+                ctx.beginPath(); ctx.arc(cx + p.x, cy + p.y, p.size * 1.5, 0, Math.PI * 2); ctx.fill()
+              }
+              ctx.globalAlpha = 1
+            } else {
+              p.z -= 3.5
+              if (p.z <= 0) p.z = width
+              const k = 220 / p.z
+              const px = p.x * k + cx
+              const py = p.y * k + cy
+              if (px >= 0 && px <= width && py >= 0 && py <= height) {
+                ctx.fillStyle = accent
+                ctx.beginPath()
+                ctx.arc(px, py, p.size * (1 - p.z / width) * 2.2, 0, Math.PI * 2)
+                ctx.fill()
+              }
+            }
+          })
+        }
       }
       // -----------------------------------------------------------
       // 11. DEFAULT CINEMATIC: 3D Warp Starfield
@@ -839,8 +888,12 @@ export function IntroSplash({ layoutTheme = 'cinematic', isDataLoaded = false, o
           ) : tKey.includes('oled') ? (
             <span className="brand-wordmark-oled">LOGPILE</span>
           ) : activeAddon ? (
-            <span style={{ color: activeAddon.palette?.accent || '#ffffff' }}>
-              {activeAddon.name.toUpperCase()}
+            <span style={{
+              color: activeAddon.welcome?.accent || activeAddon.palette?.accent || '#ffffff',
+              fontFamily: activeAddon.welcome?.fontFamily === 'serif' ? 'Georgia, serif' : activeAddon.welcome?.fontFamily === 'monospace' ? 'Consolas, monospace' : undefined,
+              letterSpacing: '0.12em',
+            }}>
+              {(activeAddon.welcome?.wordmark || activeAddon.name || 'LOGPILE').toUpperCase()}
             </span>
           ) : (
             <>
@@ -859,10 +912,10 @@ export function IntroSplash({ layoutTheme = 'cinematic', isDataLoaded = false, o
         <div className="intro-brand-tagline">
           {activeAddon ? (
             <>
-              <Zap size={12} style={{ color: activeAddon.palette?.accent || '#d6ff4b' }} />
-              <span>{activeAddon.tagline ? activeAddon.tagline.toUpperCase() : activeAddon.name.toUpperCase()}</span>
+              <Zap size={12} style={{ color: activeAddon.welcome?.accent || activeAddon.palette?.accent || '#d6ff4b' }} />
+              <span>{(activeAddon.welcome?.subtitle || activeAddon.tagline || activeAddon.name).toUpperCase()}</span>
               <span className="intro-tagline-dot">·</span>
-              <span>{activeAddon.category ? activeAddon.category.toUpperCase() : 'COMMUNITY ADDON'}</span>
+              <span>{(activeAddon.welcome?.badge || activeAddon.category || 'CUSTOM THEME').toUpperCase()}</span>
             </>
           ) : tKey === 'kinetic' ? (
             <>

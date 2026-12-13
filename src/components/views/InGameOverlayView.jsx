@@ -1151,7 +1151,13 @@ function InGameOverlayView() {
           <span>
             {mode === 'guide'
               ? '⚡ Fast Guide Mode · 0 MB RAM · Zero game lag'
-              : `${activePersona.icon} Gaming AI (${activePersona.name}) · ${aiStatus.installed ? 'Up and running · Offline CPU · 0 VRAM' : 'Offline · No Model Loaded'}`}
+              : `${activePersona.icon} Gaming AI (${activePersona.name}) · ${
+                  aiStatus.installed
+                    ? (aiStatus.provider && aiStatus.provider !== 'local'
+                        ? `${aiStatus.provider.toUpperCase()} (${aiStatus.modelName || 'active'})`
+                        : 'Up and running · Offline CPU · 0 VRAM')
+                    : 'No Model / Provider Configured'
+                }`}
           </span>
           <span>Press <kbd style={{ padding: '1px 5px', background: 'rgba(255,255,255,0.1)', borderRadius: '3px', color: 'var(--text-primary)', fontSize: '10px' }}>Esc</kbd> to {activeGameInfo.isPlaying ? 'return to game' : 'close'}</span>
         </div>

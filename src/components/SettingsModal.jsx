@@ -63,6 +63,8 @@ const HUD_PREVIEW_TELEMETRY = {
 }
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import SettingsAiProviderCard from './SettingsAiProviderCard'
+import SettingsStorageOptimizerCard from './SettingsStorageOptimizerCard'
 import {
   Search,
   SlidersHorizontal,
@@ -90,6 +92,7 @@ import {
   Trash2,
   FileDown,
   Archive,
+  ArrowRightLeft,
   UploadCloud,
   ExternalLink,
   Coffee,
@@ -148,7 +151,8 @@ import {
   installBundledTheme,
   applyCustomCss,
   getCustomCss,
-  generatePresetThemeCss
+  generatePresetThemeCss,
+  AI_THEME_CREATION_GUIDE
 } from '../utils/themeAddons'
 import {
   searchThemeRag,
@@ -534,6 +538,8 @@ export function SettingsModal({
   const [themeGenerating, setThemeGenerating] = useState(false)
   const [customCssNotice, setCustomCssNotice] = useState('')
   const [showCssCheatSheet, setShowCssCheatSheet] = useState(false)
+  const [fullThemePreview, setFullThemePreview] = useState(null)
+  const [showThemeSchemaGuide, setShowThemeSchemaGuide] = useState(false)
   const bundledThemes = useMemo(() => getBundledCommunityThemes(), [])
 
   const [snapBusy, setSnapBusy] = useState(false)
@@ -897,6 +903,65 @@ export function SettingsModal({
       setSnapBusy(false)
       setTimeout(() => setSnapNotice(''), 5000)
     }
+  }
+
+  const handleGenerateFullThemeSuite = async (promptOverride) => {
+    const text = (promptOverride !== undefined ? promptOverride : cssThemePrompt).trim()
+    if (!text) return
+    setThemeGenerating(true)
+    setCustomCssNotice('Designing complete App + Welcome + Performance HUD theme JSON...')
+    try {
+      const res = await window.api?.ai?.generateFullTheme?.(text)
+      if (res?.success && res?.themePackage) {
+        setFullThemePreview(res.themePackage)
+        if (res.themePackage.customCss) {
+          setCustomCssCode(res.themePackage.customCss)
+        }
+        setCustomCssNotice(`Ready: "${res.themePackage.name}" (${res.source || 'AI'}) — preview App, Welcome Screen & FPS HUD below, then Apply or Export .json!`)
+      } else {
+        setCustomCssNotice('Could not generate theme suite.')
+      }
+    } catch (err) {
+      setCustomCssNotice(err?.message || 'Failed to generate complete theme suite.')
+    } finally {
+      setThemeGenerating(false)
+    }
+  }
+
+  const handleApplyFullThemeSuite = (pkg) => {
+    if (!pkg) return
+    try {
+      importCustomTheme(pkg)
+      setCustomThemes(getCustomThemes())
+      setEnabledAddonIds(getEnabledAddonIds())
+      if (pkg.customCss) {
+        setCustomCssCode(pkg.customCss)
+        applyCustomCss(pkg.customCss)
+      }
+      if (pkg.fpsHud?.style || pkg.id) {
+        const hudId = pkg.fpsHud?.style || pkg.id
+        setFpsStyle(hudId)
+        handleUpdateShortcutSetting({ fpsStyle: hudId })
+      }
+      onLayoutThemeChange?.(pkg.id)
+      setAddonNotice(`Activated full theme suite "${pkg.name}" (App UI + Welcome Splash + FPS HUD)!`)
+      setTimeout(() => setAddonNotice(''), 5000)
+    } catch (err) {
+      setCustomCssNotice(err?.message || 'Failed to apply theme suite.')
+    }
+  }
+
+  const handleExportThemeJson = (pkg) => {
+    if (!pkg) return
+    const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${pkg.id || 'logpile-theme'}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+    setAddonNotice(`Exported ${pkg.id || 'logpile-theme'}.json`)
+    setTimeout(() => setAddonNotice(''), 3500)
   }
 
   const handleApplyCustomCss = (code) => {
@@ -1861,13 +1926,13 @@ export function SettingsModal({
     { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, desc: 'Global hotkeys, Excel conflict safety, and navigation bindings' },
     { id: 'hud', label: 'Performance HUD', icon: Gauge, desc: 'In-game framerate overlay, custom metric toggles, styles, and live preview' },
     { id: 'theme-studio', label: 'FPS HUD Themes', icon: WandSparkles, desc: 'Generate custom in-game overlay HUD styles tailored to games or aesthetic prompts' },
-    { id: 'ai', label: 'AI & Voice', icon: Bot, desc: 'Offline gaming intelligence, local RAM auto-unload, and hands-free voice controls' },
+    { id: 'ai', label: 'AI & Voice', icon: Bot, desc: 'Offline GGUF, Ollama / LM Studio, optional API keys, and hands-free voice controls' },
     { id: 'metadata', label: 'Metadata & Keys', icon: KeyRound, desc: 'SteamGridDB & IGDB credentials, plus library bulk enrichment' },
     { id: 'system', label: 'System & Specs', icon: Cpu, desc: 'Hardware specifications, disk storage capacity, and engine diagnostics' },
     { id: 'storage', label: 'Storage', icon: HardDrive, desc: 'Drive storage manager and safe game mover across all launchers' },
-    { id: 'emulators', label: 'Emulators', icon: Tv, desc: 'Auto-detect PCSX2, Dolphin, and PPSSPP, map ROM folders, and link save backups' },
+    { id: 'emulators', label: 'Emulators', icon: Tv, desc: 'Auto-detect all 25 emulators, Master ROMs Root, and link save backups' },
     { id: 'gamepad', label: 'Controller', icon: Gamepad2, desc: 'Seamless controller navigation across your library, dossiers, and overlay' },
-    { id: 'backups', label: 'Backups & Activity', icon: Database, desc: 'Point-in-time SQLite snapshots, CSV catalog export, and audit trail' },
+    { id: 'backups', label: 'Backups & Activity', icon: Database, desc: 'App data footprint, 2K/4K artwork compressor, owned sync, SQLite snapshots & logs' },
     { id: 'hidden', label: 'Hidden Apps', icon: EyeOff, desc: 'Support packages, DLC, and manually hidden titles excluded from main view' },
     { id: 'about', label: 'About Logpile', icon: CircleHelp, desc: 'Version info, offline manifesto, independent creator support, and MIT license' },
   ]
@@ -1925,7 +1990,7 @@ export function SettingsModal({
 
           <div className="settings-sidebar-footer">
             <span>Logpile Desktop</span>
-            <span className="settings-card-badge">v1.4.8</span>
+            <span className="settings-card-badge">v1.4.81</span>
           </div>
         </aside>
 
@@ -2675,19 +2740,83 @@ export function SettingsModal({
                           gap: '6px',
                           padding: '7px 14px',
                           borderRadius: '6px',
-                          background: 'var(--accent, #d6ff4b)',
-                          border: 'none',
-                          color: '#000',
+                          background: 'rgba(255, 255, 255, 0.1)',
+                          border: '1px solid rgba(255, 255, 255, 0.16)',
+                          color: '#fff',
                           fontSize: '11px',
                           fontWeight: 700,
                           cursor: themeGenerating || !cssThemePrompt.trim() ? 'not-allowed' : 'pointer',
                           opacity: themeGenerating || !cssThemePrompt.trim() ? 0.6 : 1
                         }}
                       >
+                        <Code size={12} />
+                        <span>CSS Only</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={themeGenerating || !cssThemePrompt.trim()}
+                        onClick={() => handleGenerateFullThemeSuite()}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '7px 14px',
+                          borderRadius: '6px',
+                          background: 'var(--accent, #d6ff4b)',
+                          border: 'none',
+                          color: '#000',
+                          fontSize: '11px',
+                          fontWeight: 800,
+                          cursor: themeGenerating || !cssThemePrompt.trim() ? 'not-allowed' : 'pointer',
+                          opacity: themeGenerating || !cssThemePrompt.trim() ? 0.6 : 1
+                        }}
+                      >
                         <WandSparkles size={12} />
-                        <span>{themeGenerating ? 'Generating...' : 'Synthesize Theme'}</span>
+                        <span>{themeGenerating ? 'Designing Suite...' : 'Create App + Welcome + HUD (.json)'}</span>
                       </button>
                     </div>
+
+                    {fullThemePreview && (
+                      <div style={{ marginTop: '12px', padding: '12px', borderRadius: '8px', background: fullThemePreview.palette?.base || '#090b10', border: `1px solid ${fullThemePreview.palette?.accent || 'var(--accent)'}55`, display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                          <div>
+                            <strong style={{ fontSize: '13px', color: fullThemePreview.palette?.accent || '#fff' }}>{fullThemePreview.name}</strong>
+                            <div style={{ fontSize: '11px', color: '#cbd5e1' }}>
+                              Welcome Splash: <code>{fullThemePreview.welcome?.wordmark}</code> · Audio: <code>{fullThemePreview.welcome?.audio}</code> · Particles: <code>{fullThemePreview.welcome?.particleStyle}</code>
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button
+                              type="button"
+                              onClick={() => handleApplyFullThemeSuite(fullThemePreview)}
+                              className="primary-button small-button"
+                            >
+                              <Check size={12} />
+                              <span>Apply App + Welcome + HUD</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleExportThemeJson(fullThemePreview)}
+                              className="outline-button small-button"
+                            >
+                              <Download size={12} />
+                              <span>Export .json</span>
+                            </button>
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                          <div style={{ display: 'flex', gap: '4px' }}>
+                            {[fullThemePreview.palette?.base, fullThemePreview.palette?.surface, fullThemePreview.palette?.accent, fullThemePreview.fpsHud?.secondaryColor].filter(Boolean).map((c, idx) => (
+                              <span key={idx} title={c} style={{ width: 16, height: 16, borderRadius: 4, background: c, border: '1px solid rgba(255,255,255,0.2)' }} />
+                            ))}
+                          </div>
+                          <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)' }}>
+                            HUD Style: <strong style={{ color: fullThemePreview.fpsHud?.accentColor }}>{fullThemePreview.fpsHud?.badge}</strong> ({fullThemePreview.fpsHud?.fontFamily})
+                          </div>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Quick Preset Chips */}
                     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginTop: '10px' }}>
@@ -2981,15 +3110,23 @@ export function SettingsModal({
                             const reader = new FileReader()
                             reader.onload = (evt) => {
                               try {
-                                const parsed = JSON.parse(evt.target?.result || '{}')
-                                if (parsed.id && parsed.name && parsed.palette) {
-                                  importCustomTheme(parsed)
+                                const res = importCustomThemesFromJson(evt.target?.result || '{}')
+                                if (res?.success && res.count > 0) {
+                                  const latest = res.themes[res.themes.length - 1]
                                   setCustomThemes(getCustomThemes())
                                   setEnabledAddonIds(getEnabledAddonIds())
-                                  onLayoutThemeChange?.(parsed.id)
-                                  setAddonNotice(`Successfully installed theme: ${parsed.name}`)
+                                  if (latest?.customCss) {
+                                    setCustomCssCode(latest.customCss)
+                                    applyCustomCss(latest.customCss)
+                                  }
+                                  if (latest?.fpsHud?.style) {
+                                    setFpsStyle(latest.fpsHud.style)
+                                    handleUpdateShortcutSetting({ fpsStyle: latest.fpsHud.style })
+                                  }
+                                  if (latest?.id) onLayoutThemeChange?.(latest.id)
+                                  setAddonNotice(`Successfully installed theme (${res.count}): ${latest?.name || 'Custom Theme'}`)
                                 } else {
-                                  setAddonNotice('Invalid theme format. File must contain id, name, and palette.')
+                                  setAddonNotice(res?.error || 'Invalid theme JSON. Required: name + palette or flat AI accent schema.')
                                 }
                               } catch {
                                 setAddonNotice('Failed to read theme JSON file.')
@@ -3039,6 +3176,41 @@ export function SettingsModal({
                         <span>Export Current Theme</span>
                       </button>
                     </div>
+                  </div>
+
+                  {/* AI Theme Creation Guide (Schema + Copyable Prompt for Local or Frontier Models) */}
+                  <div style={{ marginBottom: '12px', padding: '10px 12px', borderRadius: '6px', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                      <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                        AI Theme Creation Guide (Works with 2B Local GGUF, Ollama, Nemotron, Claude &amp; GPT)
+                      </span>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(AI_THEME_CREATION_GUIDE)
+                            setAddonNotice('Copied AI Theme JSON schema guide to clipboard!')
+                            setTimeout(() => setAddonNotice(''), 3000)
+                          }}
+                          className="outline-button small-button"
+                        >
+                          <Copy size={11} />
+                          <span>Copy AI Prompt &amp; Schema</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowThemeSchemaGuide((prev) => !prev)}
+                          className="outline-button small-button"
+                        >
+                          <span>{showThemeSchemaGuide ? 'Hide Guide' : 'Show How It Works'}</span>
+                        </button>
+                      </div>
+                    </div>
+                    {showThemeSchemaGuide && (
+                      <pre style={{ marginTop: '10px', marginBottom: 0, padding: '10px', borderRadius: '6px', background: 'rgba(0,0,0,0.45)', border: '1px solid rgba(255,255,255,0.08)', color: '#a5f3fc', fontSize: '10.5px', whiteSpace: 'pre-wrap', lineHeight: 1.45, fontFamily: 'Consolas, monospace' }}>
+                        {AI_THEME_CREATION_GUIDE}
+                      </pre>
+                    )}
                   </div>
 
                   {addonNotice && (
@@ -3854,7 +4026,11 @@ export function SettingsModal({
                       <div style={{ minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <strong style={{ fontSize: '12.5px', color: aiStatus?.installed ? '#ffffff' : 'var(--text-primary)' }}>
-                            {aiStatus?.installed ? `Active Model: ${aiStatus.modelFileName || 'Custom GGUF'}` : 'No Local AI Model Attached (Optional)'}
+                            {aiStatus?.installed
+                              ? (aiStatus.provider && aiStatus.provider !== 'local'
+                                  ? `Active Provider: ${aiStatus.provider.toUpperCase()} (${aiStatus.modelName || 'custom'})`
+                                  : `Active Model: ${aiStatus.modelName || aiStatus.modelFileName || 'Local GGUF'}`)
+                              : 'No AI Model Configured (Optional)'}
                           </strong>
                           <span className="settings-card-badge" style={{
                             background: aiStatus?.installed ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255, 255, 255, 0.08)',
@@ -3865,8 +4041,10 @@ export function SettingsModal({
                         </div>
                         <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '2px 0 0', lineHeight: 1.4 }}>
                           {aiStatus?.installed
-                            ? `Running locally via node-llama-cpp (${aiExecutionMode === 'cpu-safe' ? 'CPU Only' : aiExecutionMode === 'gamer-balanced' ? 'Partial GPU' : 'Full GPU'}).`
-                            : 'Logpile can generate themes immediately using its offline preset engine. Attach any .gguf model (Hermes, Llama, Qwen) for AI design.'}
+                            ? (aiStatus.provider && aiStatus.provider !== 'local'
+                                ? `Using configured ${aiStatus.provider} API/Server from Settings → AI & Voice.`
+                                : `Running locally via node-llama-cpp (${aiExecutionMode === 'cpu-safe' ? 'CPU Only' : aiExecutionMode === 'gamer-balanced' ? 'Partial GPU' : 'Full GPU'}).`)
+                            : 'Logpile can generate themes using its offline preset engine, or attach a .gguf / connect Ollama or an API key in AI & Voice.'}
                         </p>
                       </div>
                     </div>
@@ -4404,13 +4582,14 @@ export function SettingsModal({
             {/* TAB 3: AI COMPANION & VOICE */}
             {activeTab === 'ai' && (
               <div className="settings-tab-pane">
+                <SettingsAiProviderCard />
                 <div className="settings-card">
                   <div className="settings-card-header">
                     <div>
-                      <strong className="settings-card-title">Offline Gaming Assistant Personality</strong>
-                      <small className="settings-card-subtitle">Local CPU/GPU inference with zero cloud dependencies</small>
+                      <strong className="settings-card-title">Gaming Assistant Personality &amp; Local Controls</strong>
+                      <small className="settings-card-subtitle">Persona tuning, visibility switch, GPU offload &amp; RAM auto-unload for offline GGUF</small>
                     </div>
-                    <span className="settings-card-badge">100% Offline</span>
+                    <span className="settings-card-badge">Private by Design</span>
                   </div>
 
                   {/* Master AI Visibility & Enablement Toggle */}
@@ -5252,6 +5431,7 @@ export function SettingsModal({
             {/* TAB 7: BACKUPS & DATABASE & ACTIVITY */}
             {activeTab === 'backups' && (
               <div className="settings-tab-pane">
+                <SettingsStorageOptimizerCard onAfterChange={() => { onRefresh?.(); onRefreshActivity?.() }} />
                 {/* Backups & Snapshots - Image 3 Fix: Primary button for Backup Now */}
                 <div className="settings-card">
                   <div className="settings-card-header">
@@ -5785,7 +5965,7 @@ export function SettingsModal({
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <h3 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Logpile Desktop</h3>
-                        <span className="settings-version-tag">v1.4.8</span>
+                        <span className="settings-version-tag">v1.4.81</span>
                       </div>
                       <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '4px 0 0' }}>
                         An offline-first, private personal game sanctuary &amp; library manager.
@@ -5920,7 +6100,7 @@ export function SettingsModal({
                     Logpile is an offline-first library manager designed to organize legally acquired local applications. <strong>Logpile does not provide, distribute, or host game files, and does not condone piracy.</strong>
                   </p>
                   <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-                    Internet connectivity is strictly opt-in and restricted to fetching visual artwork and metadata from public APIs (IGDB and SteamGridDB) using personal API keys. Logpile transmits zero telemetry or behavioral data to external servers.
+                    Internet connectivity is strictly opt-in for fetching metadata/artwork (SteamGridDB, IGDB, Steam, HLTB, PCGamingWiki), optional SteamID64 library sync, or connecting your own chosen AI server/API key. Logpile never sends data or telemetry to any Logpile or tracking servers.
                   </p>
                 </div>
 

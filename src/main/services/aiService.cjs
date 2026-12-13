@@ -715,7 +715,7 @@ function resolveModelPath(app) {
   return null
 }
 
-function getModelStatus(app) {
+function getModelStatus(app, db = null) {
   const modelsDir = getModelsDirectory(app)
   const modelPath = resolveModelPath(app)
   const exists = Boolean(modelPath && fs.existsSync(modelPath))
@@ -727,13 +727,40 @@ function getModelStatus(app) {
       modelName = path.basename(modelPath)
     } catch {}
   }
+  const localModelInstalled = exists && sizeMb > 50
+
+  let provider = 'local'
+  let externalReady = false
+  let activeModelName = modelName
+  try {
+    let targetDb = db
+    if (!targetDb) {
+      const { getActiveDatabase } = require('../../../electron/db.cjs')
+      targetDb = getActiveDatabase()
+    }
+    if (targetDb) {
+      const { AI_PROVIDER_PRESETS, getAiProviderConfig } = require('./aiProviderClient.cjs')
+      const cfg = getAiProviderConfig(targetDb, { includeSecret: false })
+      provider = cfg.provider || 'local'
+      if (provider !== 'local') {
+        const preset = AI_PROVIDER_PRESETS[provider] || {}
+        const hasCred = preset.requiresKey ? Boolean(cfg.hasApiKey) : Boolean(cfg.endpoint)
+        externalReady = Boolean(hasCred && cfg.model)
+        if (cfg.model) activeModelName = cfg.model
+      }
+    }
+  } catch {}
+
   return {
-    installed: exists && sizeMb > 50,
+    installed: provider === 'local' ? localModelInstalled : externalReady,
+    localModelInstalled,
+    externalReady,
+    provider,
     modelPath: modelPath || path.join(modelsDir, '<your-model>.gguf'),
     modelsDir,
-    modelName,
-    sizeMb,
-    isLoaded: Boolean(context),
+    modelName: activeModelName,
+    sizeMb: provider === 'local' ? sizeMb : 0,
+    isLoaded: provider === 'local' ? Boolean(context) : externalReady,
   }
 }
 
@@ -892,6 +919,106 @@ async function acquireSequence(mdl, ctx) {
   return context.getSequence()
 }
 
+async function runAiCompletion({ app = null, db = null, systemPrompt = '', userPrompt = '', maxTokens = 320, temperature = 0.3 } = {}) {
+  let targetDb = db
+  if (!targetDb) {
+    try {
+      const { getActiveDatabase } = require('../../../electron/db.cjs')
+      targetDb = getActiveDatabase()
+    } catch {}
+  }
+
+  let providerCfg = null
+  try {
+    const { getAiProviderConfig } = require('./aiProviderClient.cjs')
+    providerCfg = getAiProviderConfig(targetDb, { includeSecret: true })
+  } catch {}
+
+  if (providerCfg?.provider && providerCfg.provider !== 'local') {
+    const { callExternalAiChat } = require('./aiProviderClient.cjs')
+    const text = await callExternalAiChat({
+      provider: providerCfg.provider,
+      endpoint: providerCfg.endpoint,
+      apiKey: providerCfg.apiKey,
+      model: providerCfg.model,
+      systemPrompt,
+      userPrompt,
+      maxTokens: Math.max(Number(maxTokens) || 320, 650),
+      temperature,
+    })
+    return { text, source: providerCfg.provider }
+  }
+
+  const st = getModelStatus(app, targetDb)
+  if (!st?.localModelInstalled || !st?.modelPath) {
+    return { text: null, source: 'none' }
+  }
+
+  let sequence = null
+  let session = null
+  try {
+    isInferring = true
+    if (unloadTimer) {
+      clearTimeout(unloadTimer)
+      unloadTimer = null
+    }
+    const loaded = await ensureEngineLoaded(app)
+    sequence = await acquireSequence(loaded.model, loaded.context)
+    const { LlamaChatSession } = await getLlamaModule()
+    session = new LlamaChatSession({
+      contextSequence: sequence,
+      systemPrompt,
+    })
+    const text = await session.prompt(userPrompt, { maxTokens, temperature })
+    return { text, source: 'local-llm' }
+  } finally {
+    isInferring = false
+    try { if (session) await session.dispose?.() } catch {}
+    try { if (sequence && !sequence.disposed) await sequence.dispose() } catch {}
+    if (unloadPending) {
+      unloadPending = false
+      unloadEngine().catch(() => {})
+    } else {
+      resetUnloadTimer()
+    }
+  }
+}
+
+function buildLibrarySnapshotBlock(libraryContext, candidates = []) {
+  if (!libraryContext && (!candidates || candidates.length === 0)) return ''
+  const parts = []
+  if (libraryContext) {
+    parts.push(
+      `[User Library Data: ${libraryContext.installedGamesCount || 0} installed, ${libraryContext.visibleGames || 0} total games, ${libraryContext.readyToInstall || 0} ready-to-install, ${libraryContext.completedCount || 0} completed]`
+    )
+    if (libraryContext.activeGame?.title) {
+      parts.push(
+        `[Selected/Active Game: "${libraryContext.activeGame.title}" (${libraryContext.activeGame.genre || 'Game'}, ${libraryContext.activeGame.hoursPlayed || 0}h played)]`
+      )
+    }
+    if (Array.isArray(libraryContext.samplePlaying) && libraryContext.samplePlaying.length > 0) {
+      parts.push(
+        `[Currently Playing: ${libraryContext.samplePlaying.map((g) => `${g.title} (${g.hoursPlayed}h)`).join(', ')}]`
+      )
+    }
+    if (Array.isArray(libraryContext.sampleInstalled) && libraryContext.sampleInstalled.length > 0) {
+      const sampleStr = libraryContext.sampleInstalled
+        .slice(0, 12)
+        .map((g) => `${g.title} (${g.genre || 'Game'}${g.storyHours ? `, ~${g.storyHours}h HLTB` : ''}${g.hoursPlayed ? `, ${g.hoursPlayed}h played` : ''})`)
+        .join('; ')
+      parts.push(`[Installed Sample Titles: ${sampleStr}]`)
+    }
+  }
+  if (Array.isArray(candidates) && candidates.length > 0) {
+    const cStr = candidates.slice(0, 6).map((c) => {
+      const timeStr = c.storyHours ? `~${c.storyHours}h story` : 'installed'
+      return `${c.title} (${timeStr}, ${c.genre || 'Action'}, played ${c.hoursPlayed || 0}h) [id: ${c.id}]`
+    }).join('; ')
+    parts.push(`[Matching Installed Candidates: ${cStr}]`)
+  }
+  return parts.join('\n') + (parts.length ? '\n' : '')
+}
+
 async function askGamingAssistant(app, userPrompt, activeGameTitle = '', libraryContext = null, options = {}) {
   if (!userPrompt || typeof userPrompt !== 'string') {
     throw new Error('Please enter a question.')
@@ -919,19 +1046,22 @@ async function askGamingAssistant(app, userPrompt, activeGameTitle = '', library
     return formatActionResponse(directAction)
   }
 
-  const isExplicitSummary = /^(?:summarize\s+(?:my\s+)?library)$/i.test(userPrompt.trim())
+  const trimmedPrompt = userPrompt.trim()
+  const isGreetingOrChitChat = /^(?:hey+|hi+|hello+|yo+|sup(?:\s+bro|\s+dude|\s+man|\s+mate)?|what'?s up|wassup|how are you|good morning|good evening|good night|thanks|thank you|cool|nice|ok|okay)[?!.\s]*$/i.test(trimmedPrompt)
+  const isExplicitSummary = /^(?:summarize\s+(?:my\s+)?library)$/i.test(trimmedPrompt) || /\b(?:how many games|library stats|my library|what games do i (?:own|have)|what'?s installed)\b/i.test(trimmedPrompt)
   const isRejectionOrReaction = /\b(trash|garbage|jank|janky|shit|crap|sucks?|hate (it|this)|looks? like (trash|garbage|shit|crap|jank|ass)|not this|anything else|something else|skip|pass|next|nah|no way|fuck this|bad|terrible|awful)\b/i.test(userPrompt)
-  const isRecommendationQuery = !isExplicitSummary && (
+  const isRecommendationQuery = !isGreetingOrChitChat && (
     isRejectionOrReaction ||
-    /\b(what (should|can|to) (i|we) play|recommend|suggest|what game|which game|pick a game|something to play|have \d+ (mins|minutes|hrs|hours)|time to play|short games?|quick game|rpgs?|under \d+|backlog|unplayed|cozy|chill|fast|quick|short|relaxing|scary|horror|action|fps|rpg)\b/i.test(userPrompt)
+    /\b(what (should|can|to) (i|we) play|recommend|suggest|what game|which game|pick (a|one|me)|something to play|nothing to play|bored|have \d+\s*(?:min|mins|minutes?|hrs?|hours?)|only have \d+|time to play|short games?|quick game|quick session|don'?t want to downl?o?a?d|without downloading|rpgs?|under \d+|backlog|unplayed|cozy|chill|fast|quick|short|relaxing|scary|horror|action|fps|rpg)\b/i.test(userPrompt)
   )
 
   let promptContext = ''
   let candidates = []
 
-  if (isExplicitSummary) {
-    if (libraryContext) {
-      promptContext = `[Library: ${libraryContext.installedGamesCount || 0} installed (${libraryContext.visibleGames || 0} total)]\n`
+  if (isExplicitSummary || isGreetingOrChitChat) {
+    promptContext = buildLibrarySnapshotBlock(libraryContext)
+    if (isGreetingOrChitChat) {
+      promptContext += `Greet the player back naturally in character (${activePersona.name}) in 1-2 short punchy sentences. Never ask "what game are we playing?" cleanly unless relevant — you can offer to pick an installed game or check their library.\n`
     }
   } else if (isRecommendationQuery) {
     try {
@@ -946,42 +1076,39 @@ async function askGamingAssistant(app, userPrompt, activeGameTitle = '', library
         }
         const rawCandidates = findRecommendationCandidates(targetDb, queryForCandidates, 6)
         const excludedTitle = (typeof activeGameTitle === 'string' ? activeGameTitle : activeGameTitle?.title) || ''
-        candidates = rawCandidates.filter(c => !excludedTitle || c.title.toLowerCase() !== excludedTitle.toLowerCase()).slice(0, 3)
+        candidates = rawCandidates.filter(c => !excludedTitle || c.title.toLowerCase() !== excludedTitle.toLowerCase()).slice(0, 4)
         if (candidates.length === 0) {
-          candidates = rawCandidates.slice(0, 3)
+          candidates = rawCandidates.slice(0, 4)
         }
       }
     } catch (recErr) {
       console.warn('[AI] Error querying recommendation candidates:', recErr.message)
     }
 
+    const groundedBlock = buildLibrarySnapshotBlock(libraryContext, candidates)
     if (candidates && candidates.length > 0) {
-      const formattedCandidates = candidates.slice(0, 3).map((c) => {
-        const timeStr = c.storyHours ? `~${c.storyHours}h story` : 'focused story'
-        return `${c.title} (${timeStr}, ${c.genre}) [id: ${c.id}]`
-      }).join('; ')
       if (isRejectionOrReaction) {
         const rejectedTitle = (typeof activeGameTitle === 'string' ? activeGameTitle : activeGameTitle?.title) || 'that game'
         if (activePersona.id === 'coop') {
-          promptContext = `Candidate Games: [${formattedCandidates}]\nThe player strongly dislikes "${rejectedTitle}" (said it looks like trash/jank). AGREE with their reaction with authentic gamer humor and banter. Pitch one candidate game as a way better pick that actually slaps. Output 1 to 2 punchy sentences followed by the VIEW_DOSSIER action block. Never insult the human player.\n`
+          promptContext = `${groundedBlock}The player dislikes "${rejectedTitle}". AGREE with their reaction with authentic gamer banter. Pick ONE installed candidate from above that fits better and tell them why in 1-2 punchy sentences, then output the VIEW_DOSSIER action block. Never invent games not in the list above.\n`
         } else {
-          promptContext = `Candidate Games: [${formattedCandidates}]\nThe player rejected "${rejectedTitle}". Recommend an alternative from the candidates in 1 short sentence, followed by the VIEW_DOSSIER action block.\n`
+          promptContext = `${groundedBlock}The player rejected "${rejectedTitle}". Recommend ONE candidate from the list above in 1-2 short sentences, followed by the VIEW_DOSSIER action block.\n`
         }
       } else if (activePersona.id === 'coop') {
-        promptContext = `Candidate Games: [${formattedCandidates}]\nPick the single best match. Output 1 to 2 punchy sentences as a real gamer friend hyping the game or roasting its crazy challenges. Match natural gamer energy. Do NOT start with "Buddy," or "My friend,". Then output the VIEW_DOSSIER action block.\n`
+        promptContext = `${groundedBlock}Pick the single best installed match from the candidates/library above (respect their session time or preference). Output 1-2 punchy sentences as a real gamer friend without starting with "Buddy," or "My friend,". Never invent a game not listed above. Then output the VIEW_DOSSIER action block.\n`
       } else {
-        promptContext = `Candidate Games: [${formattedCandidates}]\nPick the single best match and output exactly 1 short sentence stating the title, playtime, and why to play it. Then output the VIEW_DOSSIER action block.\n`
+        promptContext = `${groundedBlock}Pick the single best installed match from the candidates/library above and output 1-2 short sentences stating the real title, playtime/length, and why to play it right now. Never invent games not listed above. Then output the VIEW_DOSSIER action block.\n`
       }
+    } else if (groundedBlock) {
+      promptContext = `${groundedBlock}Help the player pick or answer using ONLY the real titles and counts above.\n`
     }
   } else {
-    // Simple navigation, launcher commands, chat, or questions: ZERO library text!
-    promptContext = ''
+    promptContext = buildLibrarySnapshotBlock(libraryContext)
   }
 
-  const isQuestionOrKnowledge = !isRejectionOrReaction && (
-    /\?/.test(userPrompt) ||
-    /\b(?:how|where|what|why|who|when|which|whose|stuck|guide|help|walkthrough|solve|beat|defeat|kill|find|locate|get out|gwet out|pass|progress|puzzle|boss|mission|quest|tip|tips|advice|do here|need to do)\b/i.test(userPrompt) ||
-    /\b(?:planning to|planing to|thinking of|wondering|dont know|don't know|can you tell me)\b/i.test(userPrompt)
+  const isQuestionOrKnowledge = !isGreetingOrChitChat && !isRecommendationQuery && !isRejectionOrReaction && !isExplicitSummary && (
+    /\b(?:stuck|walkthrough|boss|puzzle|cipher|combo|quest|mission|beat|defeat|kill|solve|how do i|how to get|where is|unlock|build|loadout|strategy)\b/i.test(userPrompt) ||
+    (/\?/.test(userPrompt) && Boolean(activeGameTitle || /\b(?:in|for|on)\s+[a-z0-9]{3,}/i.test(userPrompt)))
   )
 
   isInferring = true
@@ -993,11 +1120,10 @@ async function askGamingAssistant(app, userPrompt, activeGameTitle = '', library
   let sequence = null
   let session = null
   try {
-    let loaded = null
-    try {
-      loaded = await ensureEngineLoaded(app)
-      sequence = await acquireSequence(loaded.model, loaded.context)
-      const { LlamaChatSession } = await getLlamaModule()
+    let fullSystemPrompt = ''
+    let useExternalProvider = false
+    let providerCfg = null
+    {
       const baseSystemPrompt = activePersona.systemPrompt || SYSTEM_PROMPT
       const cleanedBasePrompt = isQuestionOrKnowledge
         ? baseSystemPrompt
@@ -1010,12 +1136,13 @@ async function askGamingAssistant(app, userPrompt, activeGameTitle = '', library
 - For wikis, output: [Search [Specific Topic] on PCGamingWiki](https://www.pcgamingwiki.com/w/index.php?search=[Game+Title]+[Specific+Topic])
 Make sure to replace spaces in the URL with '+'.`
 
-      const fullSystemPrompt = isQuestionOrKnowledge
+      fullSystemPrompt = isQuestionOrKnowledge
         ? `${cleanedBasePrompt}
-Answer the player's gameplay, gaming, or walkthrough question directly in your persona voice. If no specific game is active or mentioned, ask which game they are playing or stuck on. Never output JSON action blocks, code blocks, or talk about scanning the library.
+Answer the player's question directly in your persona voice using ONLY the provided Library Data or Guide Context when citing owned games, counts, or playtimes. Never invent titles the user doesn't own. Never output JSON action blocks.
 
 ${dynamicWebFallbackInstruction}`
         : `${cleanedBasePrompt}
+Ground every game suggestion, count, and playtime strictly in the provided User Library Data. Never invent games not in the library snapshot.
 
 ${dynamicWebFallbackInstruction}
 
@@ -1035,23 +1162,34 @@ Switching to dashboard.
 \`\`\`
 Never output action blocks for general questions or game lore.`
 
-      session = new LlamaChatSession({
-        contextSequence: sequence,
-        systemPrompt: fullSystemPrompt,
-      })
-    } catch (engineErr) {
-      if (isRecommendationQuery && candidates && candidates.length > 0) {
-        const best = candidates[0]
-        const timeStr = best.storyHours ? `a focused ${best.storyHours}-hour ` : ''
-        const sentence = activePersona.id === 'coop'
-          ? `Let's jump into ${best.title} — it's ${timeStr}${best.genre.toLowerCase()} and badass, why the fuck wouldn't we play that?`
-          : `Try ${best.title}, ${timeStr}${best.genre.toLowerCase()} standalone story from your backlog.`
-        return formatActionResponse({
-          action: 'VIEW_DOSSIER',
-          payload: { gameId: best.id, id: best.id, title: best.title },
-        }, sentence)
+      const { getAiProviderConfig } = require('./aiProviderClient.cjs')
+      providerCfg = getAiProviderConfig(targetDb, { includeSecret: true })
+      useExternalProvider = Boolean(providerCfg.provider && providerCfg.provider !== 'local')
+    }
+
+    if (!useExternalProvider) {
+      try {
+        const loaded = await ensureEngineLoaded(app)
+        sequence = await acquireSequence(loaded.model, loaded.context)
+        const { LlamaChatSession } = await getLlamaModule()
+        session = new LlamaChatSession({
+          contextSequence: sequence,
+          systemPrompt: fullSystemPrompt,
+        })
+      } catch (engineErr) {
+        if (isRecommendationQuery && candidates && candidates.length > 0) {
+          const best = candidates[0]
+          const timeStr = best.storyHours ? `a focused ${best.storyHours}-hour ` : ''
+          const sentence = activePersona.id === 'coop'
+            ? `Let's jump into ${best.title} — it's ${timeStr}${best.genre.toLowerCase()} and badass, why the fuck wouldn't we play that?`
+            : `Try ${best.title}, ${timeStr}${best.genre.toLowerCase()} standalone story from your backlog.`
+          return formatActionResponse({
+            action: 'VIEW_DOSSIER',
+            payload: { gameId: best.id, id: best.id, title: best.title },
+          }, sentence)
+        }
+        throw engineErr
       }
-      throw engineErr
     }
 
     // Scoped guide notes if player is asking for walkthrough/guide help on a game
@@ -1150,36 +1288,50 @@ In your persona (${activePersona.name}):
     const maxTokens = options?.maxTokens || (wantsDetailed ? 450 : 160)
     let rawResponse = ''
     try {
-      let tokenCount = 0
-      let streamStartTime = null
-      const onTextChunk = (chunk) => {
-        if (!streamStartTime) streamStartTime = Date.now()
-        tokenCount++
-        const elapsedSec = (Date.now() - streamStartTime) / 1000
-        const tokPerSec = elapsedSec > 0.05 ? (tokenCount / elapsedSec).toFixed(1) : '0.0'
+      if (useExternalProvider) {
+        const { callExternalAiChat } = require('./aiProviderClient.cjs')
+        rawResponse = await callExternalAiChat({
+          provider: providerCfg.provider,
+          endpoint: providerCfg.endpoint,
+          apiKey: providerCfg.apiKey,
+          model: providerCfg.model,
+          systemPrompt: fullSystemPrompt,
+          userPrompt: prompt,
+          maxTokens,
+          onToken: options?.onToken,
+        })
+      } else {
+        let tokenCount = 0
+        let streamStartTime = null
+        const onTextChunk = (chunk) => {
+          if (!streamStartTime) streamStartTime = Date.now()
+          tokenCount++
+          const elapsedSec = (Date.now() - streamStartTime) / 1000
+          const tokPerSec = elapsedSec > 0.05 ? (tokenCount / elapsedSec).toFixed(1) : '0.0'
+          if (typeof options?.onToken === 'function') {
+            try {
+              options.onToken({ chunk, tokenCount, tokPerSec, done: false })
+            } catch {}
+          }
+        }
+
+        const promptPromise = session.prompt(prompt, {
+          maxTokens,
+          temperature: 0.3,
+          onTextChunk,
+        })
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Inference timeout')), 60000)
+        )
+        rawResponse = await Promise.race([promptPromise, timeoutPromise])
+
         if (typeof options?.onToken === 'function') {
           try {
-            options.onToken({ chunk, tokenCount, tokPerSec, done: false })
+            const elapsedSec = streamStartTime ? (Date.now() - streamStartTime) / 1000 : 0.1
+            const tokPerSec = elapsedSec > 0 ? (tokenCount / elapsedSec).toFixed(1) : '0.0'
+            options.onToken({ chunk: '', tokenCount, tokPerSec, done: true })
           } catch {}
         }
-      }
-
-      const promptPromise = session.prompt(prompt, {
-        maxTokens,
-        temperature: 0.3,
-        onTextChunk,
-      })
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('Inference timeout')), 60000)
-      )
-      rawResponse = await Promise.race([promptPromise, timeoutPromise])
-
-      if (typeof options?.onToken === 'function') {
-        try {
-          const elapsedSec = streamStartTime ? (Date.now() - streamStartTime) / 1000 : 0.1
-          const tokPerSec = elapsedSec > 0 ? (tokenCount / elapsedSec).toFixed(1) : '0.0'
-          options.onToken({ chunk: '', tokenCount, tokPerSec, done: true })
-        } catch {}
       }
     } catch (promptErr) {
       const msg = promptErr?.message || String(promptErr)
@@ -1345,59 +1497,21 @@ async function recommendFromLibrary(app, userPreferencePrompt, installedGames = 
     throw new Error('Please describe what kind of game you want to play.')
   }
 
-  isInferring = true
-  if (unloadTimer) {
-    clearTimeout(unloadTimer)
-    unloadTimer = null
-  }
+  const shuffled = [...installedGames].sort(() => 0.5 - Math.random()).slice(0, 6)
+  const candidateTitles = shuffled.map((g) => g.canonical_title || g.title).filter(Boolean)
+  const listStr = candidateTitles.length > 0 ? candidateTitles.join(', ') : 'No installed games found'
+  const prompt = `Candidate Options: [${listStr}]\nWhat I am looking for: ${userPreferencePrompt.trim()}\nRecommend one game from the candidate options in under 15 words.`
 
-  let sequence = null
-  let session = null
-  try {
-    const loaded = await ensureEngineLoaded(app)
-    sequence = await acquireSequence(loaded.model, loaded.context)
-    const { LlamaChatSession } = await getLlamaModule()
-    session = new LlamaChatSession({
-      contextSequence: sequence,
-      systemPrompt: `You are Logpile Companion. Keep replies under 10 words. Recommend only from the candidate options provided.`,
-    })
-
-    const shuffled = [...installedGames].sort(() => 0.5 - Math.random()).slice(0, 3)
-    const candidateTitles = shuffled.map((g) => g.canonical_title || g.title).filter(Boolean)
-    const listStr = candidateTitles.length > 0 ? candidateTitles.join(', ') : 'No installed games found'
-
-    const prompt = `Candidate Options: [${listStr}]\nWhat I am looking for: ${userPreferencePrompt.trim()}\nRecommend one game from the candidate options in under 10 words.`
-
-    let response = ''
-    try {
-      response = await session.prompt(prompt, {
-        maxTokens: 64,
-        temperature: 0.3,
-      })
-    } catch (promptErr) {
-      const msg = promptErr?.message || String(promptErr)
-      if (/disposed|abort|context/i.test(msg)) {
-        return ''
-      }
-      throw promptErr
-    }
-
-    return scrubDisclaimers(response) || (response ? response.trim() : '')
-  } finally {
-    isInferring = false
-    try {
-      if (session) await session.dispose?.()
-    } catch {}
-    try {
-      if (sequence && !sequence.disposed) await sequence.dispose()
-    } catch {}
-    if (unloadPending) {
-      unloadPending = false
-      unloadEngine().catch(() => {})
-    } else {
-      resetUnloadTimer()
-    }
-  }
+  const res = await runAiCompletion({
+    app,
+    db: options?.db || null,
+    systemPrompt: `You are Logpile Companion. Keep replies under 15 words. Recommend only from the candidate options provided.`,
+    userPrompt: prompt,
+    maxTokens: 96,
+    temperature: 0.3,
+  })
+  const raw = res?.text || ''
+  return scrubDisclaimers(raw) || raw.trim()
 }
 
 async function askQuestion(userPrompt, activeGameTitle = '', options = {}) {
@@ -1508,61 +1622,30 @@ async function parseLibraryFilterIntent(userText, options = {}) {
   }
 
   const heuristic = extractLibraryFilterHeuristic(userText)
-
-  const app = options?.app || null
-  if (app && options.useModel !== false) {
-    let sequence = null
-    let session = null
+  if (options.useModel !== false) {
     try {
-      const status = getModelStatus(app)
-      if (status?.installed && status.modelPath) {
-        isInferring = true
-        if (unloadTimer) {
-          clearTimeout(unloadTimer)
-          unloadTimer = null
-        }
-        const loaded = await ensureEngineLoaded(app)
-        sequence = await acquireSequence(loaded.model, loaded.context)
-        const { LlamaChatSession } = await getLlamaModule()
-
-        session = new LlamaChatSession({
-          contextSequence: sequence,
-          systemPrompt: FILTER_SYSTEM_PROMPT,
-        })
-
-        let rawResponse = ''
-        try {
-          rawResponse = await session.prompt(`Extract filter criteria as JSON for query: "${userText.trim()}"`, {
-            maxTokens: 100,
-            temperature: 0.1,
-          })
-        } catch {}
-
-        const match = (rawResponse || '').match(/\{[\s\S]*?\}/)
-        if (match) {
-          const parsed = JSON.parse(match[0])
-          if (parsed && typeof parsed === 'object') {
-            const normalized = { ...parsed }
-            if (!normalized.genre && typeof parsed.genres === 'string') normalized.genre = parsed.genres
-            if (!normalized.genre && Array.isArray(parsed.genres) && typeof parsed.genres[0] === 'string') normalized.genre = parsed.genres[0]
-            if (normalized.max_hltb === undefined && typeof parsed.maxHours === 'number') normalized.max_hltb = parsed.maxHours
-            if (normalized.min_hltb === undefined && typeof parsed.minHours === 'number') normalized.min_hltb = parsed.minHours
-            if (normalized.unplayed === undefined && parsed.status === 'unplayed') normalized.unplayed = true
-            return { ...heuristic, ...normalized }
-          }
+      const { text: rawResponse } = await runAiCompletion({
+        app: options?.app || null,
+        db: options?.db || null,
+        systemPrompt: FILTER_SYSTEM_PROMPT,
+        userPrompt: `Extract filter criteria as JSON for query: "${userText.trim()}"`,
+        maxTokens: 120,
+        temperature: 0.1,
+      })
+      const match = (rawResponse || '').match(/\{[\s\S]*?\}/)
+      if (match) {
+        const parsed = JSON.parse(match[0])
+        if (parsed && typeof parsed === 'object') {
+          const normalized = { ...parsed }
+          if (!normalized.genre && typeof parsed.genres === 'string') normalized.genre = parsed.genres
+          if (!normalized.genre && Array.isArray(parsed.genres) && typeof parsed.genres[0] === 'string') normalized.genre = parsed.genres[0]
+          if (normalized.max_hltb === undefined && typeof parsed.maxHours === 'number') normalized.max_hltb = parsed.maxHours
+          if (normalized.min_hltb === undefined && typeof parsed.minHours === 'number') normalized.min_hltb = parsed.minHours
+          if (normalized.unplayed === undefined && parsed.status === 'unplayed') normalized.unplayed = true
+          return { ...heuristic, ...normalized }
         }
       }
-    } catch {} finally {
-      isInferring = false
-      try { if (session) await session.dispose?.() } catch {}
-      try { if (sequence && !sequence.disposed) await sequence.dispose() } catch {}
-      if (unloadPending) {
-        unloadPending = false
-        unloadEngine().catch(() => {})
-      } else {
-        resetUnloadTimer()
-      }
-    }
+    } catch {}
   }
 
   return heuristic
@@ -1590,128 +1673,90 @@ One-shot example:
 {"theme_name":"Witcher White Wolf","primary_color":"#ef4444","secondary_color":"#cbd5e1","background":"linear-gradient(135deg, rgba(22, 24, 32, 0.98), rgba(12, 10, 14, 0.99))","border":"1px solid rgba(148, 163, 184, 0.5)","borderRadius":"0 0 6px 0","fontFamily":"serif","icon":"sword","badge":"WOLF","tagline":"Dark fantasy Witcher steel and blood-crimson HUD"}`
 
 async function generateHudThemeDesign(userPrompt, gameInfo = null, options = {}) {
-  const app = options?.app || null
-  const status = getModelStatus(app)
-  if (!status.installed || !status.modelPath) {
-    return { success: false, error: 'Offline AI model is not attached.' }
+  let gameCtx = ''
+  if (gameInfo && typeof gameInfo === 'object') {
+    const gTitle = gameInfo.canonical_title || gameInfo.title || ''
+    const gDev = gameInfo.developer || ''
+    const gGenre = gameInfo.genre || ''
+    gameCtx = `Target Game: "${gTitle}" (${[gGenre, gDev].filter(Boolean).join(', ')})\n`
   }
 
-  let session = null
-  let sequence = null
+  const query = `${gameCtx}Design an authentic in-game HUD overlay matching aesthetic: "${(userPrompt || '').trim() || 'Heroic Game HUD'}". Output JSON:`
+
   try {
-    isInferring = true
-    if (unloadTimer) {
-      clearTimeout(unloadTimer)
-      unloadTimer = null
-    }
-
-    const loaded = await ensureEngineLoaded(app)
-    sequence = await acquireSequence(loaded.model, loaded.context)
-    const { LlamaChatSession } = await getLlamaModule()
-
-    session = new LlamaChatSession({
-      contextSequence: sequence,
+    const { text: rawResponse, source } = await runAiCompletion({
+      app: options?.app || null,
+      db: options?.db || null,
       systemPrompt: HUD_THEME_SYSTEM_PROMPT,
+      userPrompt: query,
+      maxTokens: 320,
+      temperature: 0.3,
     })
 
-    let gameCtx = ''
-    if (gameInfo && typeof gameInfo === 'object') {
-      const gTitle = gameInfo.canonical_title || gameInfo.title || ''
-      const gDev = gameInfo.developer || ''
-      const gGenre = gameInfo.genre || ''
-      gameCtx = `Target Game: "${gTitle}" (${[gGenre, gDev].filter(Boolean).join(', ')})\n`
-    }
-
-    const query = `${gameCtx}Design an authentic in-game HUD overlay matching aesthetic: "${(userPrompt || '').trim() || 'Heroic Game HUD'}". Output JSON:`
-
-    let rawResponse = ''
-    try {
-      rawResponse = await session.prompt(query, {
-        maxTokens: 320,
-        temperature: 0.3,
-      })
-    } catch (err) {
-      console.warn('[AI Theme] Prompt generation error:', err?.message)
+    if (!rawResponse) {
+      return { success: false, error: 'No AI model or provider configured.' }
     }
 
     let parsed = null
-    const balanced = extractBalancedJson(rawResponse || '')
+    const balanced = extractBalancedJson(rawResponse)
     if (balanced && balanced.jsonSub) {
-      try {
-        parsed = JSON.parse(balanced.jsonSub)
-      } catch {}
+      try { parsed = JSON.parse(balanced.jsonSub) } catch {}
     }
     if (!parsed) {
-      const match = (rawResponse || '').match(/\{[\s\S]*?\}/)
+      const match = rawResponse.match(/\{[\s\S]*?\}/)
       if (match) {
-        try {
-          parsed = JSON.parse(match[0])
-        } catch {}
+        try { parsed = JSON.parse(match[0]) } catch {}
       }
     }
 
     if (parsed && typeof parsed === 'object') {
-      try {
-        const cleanName = typeof parsed.theme_name === 'string' && parsed.theme_name.trim()
-          ? parsed.theme_name.trim().replace(/^["']|["']$/g, '').slice(0, 36)
-          : null
-        const hexRegex = /^#[0-9a-fA-F]{6}$/
-        const primaryColor = hexRegex.test(parsed.primary_color) ? parsed.primary_color : '#ef4444'
-        const secondaryColor = hexRegex.test(parsed.secondary_color) ? parsed.secondary_color : '#cbd5e1'
-        const badge = typeof parsed.badge === 'string' ? parsed.badge.trim().slice(0, 4).toUpperCase() : 'AI'
-        const allowedIcons = [
-          'sword', 'swords', 'wolf', 'warrior', 'shield', 'flame', 'skull', 'eye',
-          'sparkles', 'compass', 'feather', 'terminal', 'crown', 'potion', 'crosshair', 'target'
-        ]
-        const icon = allowedIcons.includes(String(parsed.icon || '').toLowerCase()) ? String(parsed.icon).toLowerCase() : 'crosshair'
-        const fontFamily = ['serif', 'monospace', 'sans-serif'].includes(String(parsed.fontFamily || '').toLowerCase())
-          ? String(parsed.fontFamily).toLowerCase()
-          : 'sans-serif'
+      const cleanName = typeof parsed.theme_name === 'string' && parsed.theme_name.trim()
+        ? parsed.theme_name.trim().replace(/^["']|["']$/g, '').slice(0, 36)
+        : null
+      const hexRegex = /^#[0-9a-fA-F]{6}$/
+      const primaryColor = hexRegex.test(parsed.primary_color) ? parsed.primary_color : '#ef4444'
+      const secondaryColor = hexRegex.test(parsed.secondary_color) ? parsed.secondary_color : '#cbd5e1'
+      const badge = typeof parsed.badge === 'string' ? parsed.badge.trim().slice(0, 4).toUpperCase() : 'AI'
+      const allowedIcons = [
+        'sword', 'swords', 'wolf', 'warrior', 'shield', 'flame', 'skull', 'eye',
+        'sparkles', 'compass', 'feather', 'terminal', 'crown', 'potion', 'crosshair', 'target'
+      ]
+      const icon = allowedIcons.includes(String(parsed.icon || '').toLowerCase()) ? String(parsed.icon).toLowerCase() : 'crosshair'
+      const fontFamily = ['serif', 'monospace', 'sans-serif'].includes(String(parsed.fontFamily || '').toLowerCase())
+        ? String(parsed.fontFamily).toLowerCase()
+        : 'sans-serif'
+      const background = typeof parsed.background === 'string' && !parsed.background.includes('url(') && !parsed.background.includes('javascript:')
+        ? parsed.background.trim()
+        : 'rgba(16, 20, 28, 0.96)'
+      const border = typeof parsed.border === 'string' && !parsed.border.includes('url(')
+        ? parsed.border.trim()
+        : `1px solid ${primaryColor}70`
+      const borderRadius = typeof parsed.borderRadius === 'string'
+        ? parsed.borderRadius.trim()
+        : '0 0 8px 0'
 
-          const background = typeof parsed.background === 'string' && !parsed.background.includes('url(') && !parsed.background.includes('javascript:')
-            ? parsed.background.trim()
-            : 'rgba(16, 20, 28, 0.96)'
-          const border = typeof parsed.border === 'string' && !parsed.border.includes('url(')
-            ? parsed.border.trim()
-            : `1px solid ${primaryColor}70`
-          const borderRadius = typeof parsed.borderRadius === 'string'
-            ? parsed.borderRadius.trim()
-            : '0 0 8px 0'
-
-          return {
-            success: true,
-            themeDesign: {
-              theme_name: cleanName,
-              primary_color: primaryColor,
-              secondary_color: secondaryColor,
-              background,
-              border,
-              borderRadius,
-              fontFamily,
-              icon,
-              badge,
-              tagline: typeof parsed.tagline === 'string' ? parsed.tagline.trim().slice(0, 80) : 'Custom Performance HUD',
-            },
-            raw: rawResponse
-          }
-        } catch (parseErr) {
-          console.warn('[AI Theme] JSON parse fallback:', parseErr?.message)
-        }
+      return {
+        success: true,
+        source,
+        themeDesign: {
+          theme_name: cleanName,
+          primary_color: primaryColor,
+          secondary_color: secondaryColor,
+          background,
+          border,
+          borderRadius,
+          fontFamily,
+          icon,
+          badge,
+          tagline: typeof parsed.tagline === 'string' ? parsed.tagline.trim().slice(0, 80) : 'Custom Performance HUD',
+        },
+        raw: rawResponse,
       }
+    }
 
     return { success: false, error: 'Could not extract structured JSON from model response', raw: rawResponse }
   } catch (err) {
     return { success: false, error: err?.message }
-  } finally {
-    isInferring = false
-    try { if (session) await session.dispose?.() } catch {}
-    try { if (sequence && !sequence.disposed) await sequence.dispose() } catch {}
-    if (unloadPending) {
-      unloadPending = false
-      unloadEngine().catch(() => {})
-    } else {
-      resetUnloadTimer()
-    }
   }
 }
 
@@ -1866,74 +1911,258 @@ function synthesizeOfflineCss(promptText = '') {
 }
 
 async function generateCssThemeDesign(userPrompt, options = {}) {
-  const app = options?.app || null
-  const status = getModelStatus(app)
   const fallbackCss = synthesizeOfflineCss(userPrompt)
-
-  if (!status.installed || !status.modelPath) {
-    return { success: true, css: fallbackCss, source: 'offline-synthesizer' }
-  }
-
-  let session = null
-  let sequence = null
   try {
-    isInferring = true
-    if (unloadTimer) {
-      clearTimeout(unloadTimer)
-      unloadTimer = null
-    }
-
-    const loaded = await ensureEngineLoaded(app)
-    sequence = await acquireSequence(loaded.model, loaded.context)
-    const { LlamaChatSession } = await getLlamaModule()
-
-    session = new LlamaChatSession({
-      contextSequence: sequence,
-      systemPrompt: `You are an expert CSS theme architect for the Logpile Windows game launcher.
-Generate valid, clean CSS rules. Available selectors to target:
+    const { text: rawResponse, source } = await runAiCompletion({
+      app: options?.app || null,
+      db: options?.db || null,
+      systemPrompt: `You are an expert CSS theme architect for the Logpile dark-mode game launcher.
+Generate valid, clean CSS rules. Available selectors:
 - :root (set --accent, --accent-glow, --bg-card, --border-color)
 - .poster-card (card styling, border-radius, background, box-shadow)
 - .poster-card:hover (hover elevation, border color, glow)
 - .launch-button, .primary-button (game launch button background, border-radius, font-weight, color)
 - .hero-title, .game-details h3 (typography)
-Return ONLY raw CSS code inside a \`\`\`css block without explanation.`
+Never output @import or url(http...). Return ONLY raw CSS inside a \`\`\`css block without explanation.`,
+      userPrompt: `Create a custom CSS theme based on this prompt: "${(userPrompt || '').trim() || 'Heroic Dark Theme'}".`,
+      maxTokens: 380,
+      temperature: 0.3,
     })
 
-    const query = `Create a custom CSS theme based on this prompt: "${(userPrompt || '').trim() || 'Heroic Dark Theme'}".`
-
-    let rawResponse = ''
-    try {
-      rawResponse = await session.prompt(query, {
-        maxTokens: 380,
-        temperature: 0.3,
-      })
-    } catch (err) {
-      console.warn('[AI CSS Theme] Prompt error:', err?.message)
+    if (!rawResponse) {
+      return { success: true, css: fallbackCss, source: 'offline-synthesizer' }
     }
 
-    let cssMatch = (rawResponse || '').match(/```css\s*([\s\S]*?)```/i)
+    const cssMatch = rawResponse.match(/```css\s*([\s\S]*?)```/i)
     let extractedCss = cssMatch ? cssMatch[1].trim() : ''
-    if (!extractedCss && rawResponse && rawResponse.includes('{') && rawResponse.includes('}')) {
+    if (!extractedCss && rawResponse.includes('{') && rawResponse.includes('}')) {
       extractedCss = rawResponse.trim()
     }
-
     if (extractedCss && extractedCss.length > 20) {
-      return { success: true, css: extractedCss, source: 'local-llm' }
+      return { success: true, css: extractedCss, source: source || 'ai' }
+    }
+    return { success: true, css: fallbackCss, source: 'offline-synthesizer' }
+  } catch {
+    return { success: true, css: fallbackCss, source: 'offline-synthesizer' }
+  }
+}
+
+const COMPLETE_THEME_SCHEMA_PROMPT = `Design a dark-mode Logpile game launcher theme (App UI + Welcome Splash + FPS HUD).
+Output ONLY ONE flat valid JSON object with these exact keys (no markdown fences, no explanation):
+{
+  "name": "Short 2-4 word theme name",
+  "tagline": "Short evocative tagline",
+  "category": "Theme style category",
+  "accent": "#RRGGBB bright accent color",
+  "secondaryAccent": "#RRGGBB secondary glow hex",
+  "baseBg": "#RRGGBB very dark background (#040406 to #12151c)",
+  "surfaceBg": "#RRGGBB dark card surface (#0c0e14 to #1d222c)",
+  "borderRadius": "2px | 6px | 8px | 12px | 16px",
+  "fontFamily": "sans-serif | serif | monospace",
+  "badge": "2-6 letter uppercase HUD/welcome badge",
+  "icon": "sword | shield | flame | crosshair | skull | eye | sparkles | compass | feather | terminal",
+  "welcomeWordmark": "Short uppercase splash title (e.g. 'CRIMSON RONIN')",
+  "welcomeSubtitle": "Short uppercase splash tagline (e.g. 'BLADE CALIBRATED · READY TO PLAY')",
+  "welcomeAudio": "cinematic | kinetic | playful | atmospheric | competitive | cyberpunk | synthwave | matrix | gameboy | pipboy",
+  "particleStyle": "stars | rain | glitch | grid | pixels | scanlines | ember"
+}
+Example:
+{"name":"Crimson Ronin","tagline":"Midnight Kyoto Neon & Steel","category":"Action Cyber","accent":"#ef4444","secondaryAccent":"#f59e0b","baseBg":"#08060a","surfaceBg":"#140e16","borderRadius":"6px","fontFamily":"sans-serif","badge":"RONIN","icon":"sword","welcomeWordmark":"CRIMSON RONIN","welcomeSubtitle":"BLADE CALIBRATED · READY TO LAUNCH","welcomeAudio":"tactical","particleStyle":"rain"}`
+
+function clampHexDarkBg(hex, fallbackHex) {
+  if (!/^#[0-9a-fA-F]{6}$/.test(String(hex || '').trim())) return fallbackHex
+  const clean = String(hex).trim()
+  const r = parseInt(clean.slice(1, 3), 16)
+  const g = parseInt(clean.slice(3, 5), 16)
+  const b = parseInt(clean.slice(5, 7), 16)
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+  if (lum > 0.28) return fallbackHex // Enforce mandatory Dark Mode readability
+  return clean
+}
+
+function hexToRgba(hex, alpha) {
+  const clean = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : '#d6ff4b'
+  const r = parseInt(clean.slice(1, 3), 16)
+  const g = parseInt(clean.slice(3, 5), 16)
+  const b = parseInt(clean.slice(5, 7), 16)
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+}
+
+function contrastTextForHex(hex) {
+  const clean = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : '#d6ff4b'
+  const r = parseInt(clean.slice(1, 3), 16)
+  const g = parseInt(clean.slice(3, 5), 16)
+  const b = parseInt(clean.slice(5, 7), 16)
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+  return lum > 0.55 ? '#06070a' : '#ffffff'
+}
+
+function buildCompleteThemePackage(rawSpec = {}, userPrompt = '', gameInfo = null) {
+  const promptTrim = String(userPrompt || '').trim()
+  const gTitle = gameInfo?.canonical_title || gameInfo?.title || ''
+  const name = String(rawSpec?.name || rawSpec?.theme_name || '').trim().slice(0, 38)
+    || (gTitle ? `${gTitle} Sanctuary` : (promptTrim ? promptTrim.slice(0, 28) : 'Custom Sanctuary'))
+  const slugBase = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'custom'
+  const id = `custom-${slugBase}-${Date.now().toString().slice(-4)}`
+
+  const accent = /^#[0-9a-fA-F]{6}$/.test(String(rawSpec?.accent || rawSpec?.primary_color || '').trim())
+    ? String(rawSpec?.accent || rawSpec?.primary_color).trim()
+    : '#f59e0b'
+  const secondary = /^#[0-9a-fA-F]{6}$/.test(String(rawSpec?.secondaryAccent || rawSpec?.secondary_color || '').trim())
+    ? String(rawSpec?.secondaryAccent || rawSpec?.secondary_color).trim()
+    : accent
+  const base = clampHexDarkBg(rawSpec?.baseBg || rawSpec?.base, '#08090d')
+  const surface = clampHexDarkBg(rawSpec?.surfaceBg || rawSpec?.surface, '#13161f')
+  const card = clampHexDarkBg(rawSpec?.cardBg || surface, '#0f121a')
+  const borderRadius = typeof rawSpec?.borderRadius === 'string' && /^\d{1,2}px$/.test(rawSpec.borderRadius.trim())
+    ? rawSpec.borderRadius.trim()
+    : '8px'
+  const fontFamily = ['sans-serif', 'serif', 'monospace'].includes(String(rawSpec?.fontFamily || '').toLowerCase())
+    ? String(rawSpec.fontFamily).toLowerCase()
+    : 'sans-serif'
+  const allowedIcons = ['sword', 'swords', 'wolf', 'warrior', 'shield', 'flame', 'skull', 'eye', 'sparkles', 'compass', 'feather', 'terminal', 'crown', 'potion', 'crosshair', 'target']
+  const icon = allowedIcons.includes(String(rawSpec?.icon || '').toLowerCase()) ? String(rawSpec.icon).toLowerCase() : 'sparkles'
+  const badge = String(rawSpec?.badge || name.slice(0, 4)).trim().slice(0, 6).toUpperCase() || 'LOG'
+  const tagline = String(rawSpec?.tagline || `Inspired by ${promptTrim || name}`).trim().slice(0, 80)
+  const category = String(rawSpec?.category || 'Custom AI Suite').trim().slice(0, 40)
+
+  const welcomeWordmark = String(rawSpec?.welcomeWordmark || name).trim().slice(0, 32).toUpperCase()
+  const welcomeSubtitle = String(rawSpec?.welcomeSubtitle || `${tagline.toUpperCase()} · READY TO PLAY`).trim().slice(0, 64)
+  const allowedAudio = ['cinematic', 'kinetic', 'playful', 'atmospheric', 'competitive', 'cyberpunk', 'synthwave', 'matrix', 'gameboy', 'pipboy', 'tactical']
+  const welcomeAudio = allowedAudio.includes(String(rawSpec?.welcomeAudio || '').toLowerCase())
+    ? String(rawSpec.welcomeAudio).toLowerCase()
+    : 'cinematic'
+  const allowedParticles = ['stars', 'rain', 'glitch', 'grid', 'pixels', 'scanlines', 'ember']
+  const particleStyle = allowedParticles.includes(String(rawSpec?.particleStyle || '').toLowerCase())
+    ? String(rawSpec.particleStyle).toLowerCase()
+    : 'stars'
+
+  const contrast = contrastTextForHex(accent)
+  const customCss = `/* Logpile Complete Theme: ${name} */
+:root {
+  --accent: ${accent} !important;
+  --accent-glow: ${hexToRgba(accent, 0.34)} !important;
+  --bg-base: ${base} !important;
+  --bg-surface: ${surface} !important;
+  --bg-card: ${card} !important;
+  --border-color: ${hexToRgba(accent, 0.22)} !important;
+}
+.poster-card {
+  border-radius: ${borderRadius} !important;
+  background: ${card} !important;
+  border: 1px solid ${hexToRgba(accent, 0.25)} !important;
+}
+.poster-card:hover {
+  border-color: ${secondary} !important;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.8), 0 0 22px ${hexToRgba(accent, 0.32)} !important;
+  transform: translateY(-4px) scale(1.02) !important;
+}
+.launch-button, .primary-button {
+  background: linear-gradient(135deg, ${accent} 0%, ${secondary} 100%) !important;
+  border-radius: ${borderRadius} !important;
+  color: ${contrast} !important;
+  font-weight: 800 !important;
+}
+.hero-title, .game-details h3 {
+  font-family: ${fontFamily === 'serif' ? 'Georgia, serif' : fontFamily === 'monospace' ? 'Consolas, monospace' : 'Outfit, system-ui, sans-serif'} !important;
+}`
+
+  return {
+    format: 'logpile-complete-theme',
+    id,
+    name,
+    author: 'Logpile Theme Studio',
+    tagline,
+    version: '1.0.0',
+    category,
+    isCustomTheme: true,
+    palette: {
+      base,
+      surface,
+      surfaceHover: '#1f2430',
+      card,
+      textPrimary: '#f8fafc',
+      textSecondary: '#cbd5e1',
+      textMuted: '#94a3b8',
+      accent,
+      accentGlow: hexToRgba(accent, 0.34),
+      accentContrast: contrast,
+      borderColor: hexToRgba(accent, 0.22),
+      borderHover: hexToRgba(secondary, 0.65),
+      badgeBg: hexToRgba(accent, 0.16),
+      badgeText: accent,
+    },
+    welcome: {
+      wordmark: welcomeWordmark,
+      tagline,
+      subtitle: welcomeSubtitle,
+      accent,
+      glow: hexToRgba(secondary, 0.38),
+      audio: welcomeAudio,
+      particleStyle,
+      fontFamily,
+      badge,
+    },
+    customCss,
+    fpsHud: {
+      style: id,
+      badge,
+      icon,
+      fontFamily,
+      accentColor: accent,
+      secondaryColor: secondary,
+      animation: 'none',
+      background: `linear-gradient(135deg, ${surface}f5, ${base}fc)`,
+      border: `1px solid ${hexToRgba(accent, 0.55)}`,
+      borderRadius,
+      boxShadow: `0 0 16px ${hexToRgba(accent, 0.28)}`,
+    },
+  }
+}
+
+async function generateFullThemeSuite(userPrompt, gameInfo = null, options = {}) {
+  const gTitle = gameInfo?.canonical_title || gameInfo?.title || ''
+  const gContext = gTitle ? `Inspired by game "${gTitle}" (${gameInfo.genre || 'Game'}). ` : ''
+  const promptText = `${gContext}Theme request: "${(userPrompt || '').trim() || 'Dark futuristic gaming sanctuary'}". Output flat JSON:`
+
+  try {
+    const { text: rawResponse, source } = await runAiCompletion({
+      app: options?.app || null,
+      db: options?.db || null,
+      systemPrompt: COMPLETE_THEME_SCHEMA_PROMPT,
+      userPrompt: promptText,
+      maxTokens: 360,
+      temperature: 0.35,
+    })
+
+    let parsed = null
+    if (rawResponse) {
+      const balanced = extractBalancedJson(rawResponse)
+      if (balanced?.jsonSub) {
+        try { parsed = JSON.parse(balanced.jsonSub) } catch {}
+      }
+      if (!parsed) {
+        const m = rawResponse.match(/\{[\s\S]*?\}/)
+        if (m) {
+          try { parsed = JSON.parse(m[0]) } catch {}
+        }
+      }
     }
 
-    return { success: true, css: fallbackCss, source: 'offline-synthesizer' }
+    const themePackage = buildCompleteThemePackage(parsed || {}, userPrompt, gameInfo)
+    return {
+      success: true,
+      source: parsed ? (source || 'ai') : 'preset-builder',
+      themePackage,
+      raw: rawResponse || '',
+    }
   } catch (err) {
-    console.warn('[AI CSS Theme] Fallback to offline synthesizer:', err?.message)
-    return { success: true, css: fallbackCss, source: 'offline-synthesizer' }
-  } finally {
-    isInferring = false
-    try { if (session) await session.dispose?.() } catch {}
-    try { if (sequence && !sequence.disposed) await sequence.dispose() } catch {}
-    if (unloadPending) {
-      unloadPending = false
-      unloadEngine().catch(() => {})
-    } else {
-      resetUnloadTimer()
+    const themePackage = buildCompleteThemePackage({}, userPrompt, gameInfo)
+    return {
+      success: true,
+      source: 'preset-builder',
+      themePackage,
+      warning: err?.message,
     }
   }
 }
@@ -1947,6 +2176,8 @@ module.exports = {
   getExecutionMode,
   generateHudThemeDesign,
   generateCssThemeDesign,
+  generateFullThemeSuite,
+  buildCompleteThemePackage,
   askQuestion,
   askGamingAssistant,
   recommendFromLibrary,

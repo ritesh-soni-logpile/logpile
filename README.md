@@ -1,5 +1,5 @@
 # Logpile — Best Free Offline PC Game Launcher & Library Manager (Playnite Alternative)
-> **The lightweight, open-source PC game launcher, library manager, emulator frontend, and game saver for Windows (plus Linux Beta). Built as an offline alternative to Playnite and GOG Galaxy. Unify games across Steam, Epic, GOG, 25 console emulators, and portable SSDs with automatic save backups, HowLongToBeat backlog tracking, 50+ custom HUD overlays, and zero cloud tracking.**
+> **The lightweight, open-source PC game launcher, library manager, emulator frontend, and game saver for Windows (plus Linux Beta). Built as an offline alternative to Playnite and GOG Galaxy. Unify games across Steam, Epic, GOG, 25 console emulators, and portable SSDs with automatic save backups, HowLongToBeat backlog tracking, 66 custom HUD overlays, 2K/4K artwork compression, optional Ollama/API AI chat, and zero cloud tracking.**
 
 [![Release](https://img.shields.io/github/v/release/ritesh-soni-logpile/logpile?style=for-the-badge&color=22c55e)](https://github.com/ritesh-soni-logpile/logpile/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%2B%20Linux%20Beta-blue?style=for-the-badge&logo=windows)](https://github.com/ritesh-soni-logpile/logpile/releases/latest)
@@ -10,12 +10,12 @@
 [![AlternativeTo](https://img.shields.io/badge/AlternativeTo-Listed-267ecb?style=for-the-badge)](https://alternativeto.net/software/logpile-desktop/about/)
 
 <p align="center">
-  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.8/Logpile.Setup.1.4.8.exe">
-    <img src="https://img.shields.io/badge/Download-Installer%20(.exe)%20--%20v1.4.8-2ea44f?style=for-the-badge&logo=windows" alt="Download Installer" />
+  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.81/Logpile.Setup.1.4.81.exe">
+    <img src="https://img.shields.io/badge/Download-Installer%20(.exe)%20--%20v1.4.81-2ea44f?style=for-the-badge&logo=windows" alt="Download Installer" />
   </a>
   &nbsp;&nbsp;
-  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.8/Logpile-1.4.8-win.zip">
-    <img src="https://img.shields.io/badge/Download-Portable%20(.zip)%20--%20v1.4.8-0969da?style=for-the-badge&logo=zip" alt="Download Portable" />
+  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.81/Logpile-1.4.81-win.zip">
+    <img src="https://img.shields.io/badge/Download-Portable%20(.zip)%20--%20v1.4.81-0969da?style=for-the-badge&logo=zip" alt="Download Portable" />
   </a>
 </p>
 
@@ -32,14 +32,16 @@
 Most PC game launchers and library managers are storefronts first. They run heavy web browsers in the background, demand account logins just to view games on your own drives, and break when Windows shifts an external SSD from `D:` to `E:`. They also leave you guessing whether a shared Steam Family title is actually free to play before you launch it.
 
 Logpile is built for gamers who want the best offline PC game launcher, library manager, and game saver:
-- **Playnite & GOG Galaxy Alternative:** Discovers and launches your games directly from disk without store logins, third-party sync plugins, or memory bloat.
-- **22+ Storefronts & Custom Folders:** Deep scanning across Steam, Epic Games (v1 + v2), GOG, Xbox / Game Pass, EA App, Ubisoft Connect, Amazon Games, Battle.net, Riot, itch.io, Netmarble, LoadingBay, HoYoPlay, and portable SSD game directories.
+- **Playnite & GOG Galaxy Alternative:** Discovers and launches your installed games directly from disk without mandatory store logins, third-party sync plugins, or memory bloat. Optional owned-library sync (SteamID64 / GOG local cache) is opt-in only.
+- **25 PC Storefronts + Linux Stores:** Deep scanning across Steam, Epic Games (v1 + v2), GOG, Xbox / Game Pass, EA App, Ubisoft Connect, Amazon Games, Battle.net, Riot, itch.io, Netmarble, LoadingBay, HoYoPlay, Linux Heroic/Lutris/Bottles/Flatpak, and portable SSD game directories.
 - **Duplicate Installs Advisor:** Detects multi-store duplicates (e.g. Steam + Epic + Game Pass copies), advises which to keep, and shows reclaimable disk space.
-- **Automated Game Saver:** Automatically monitors local game save folders and creates rolling timestamped ZIP backups before every session.
+- **App Data Debloat & 2K/4K Artwork Compressor:** Auto-prunes old database snapshots cleanly and lets you choose `1080p`, `2K`, or `4K` artwork quality without losing gigabytes to duplicate `.png`/`.jpg` cache files.
+- **Automated Game Saver:** Automatically monitors local game save folders and creates rolling timestamped ZIP backups after play sessions.
 - **Portable SSD Path Healing:** Automatically updates drive letters and portable paths so games keep working when you plug your SSD into another PC.
-- **50+ Themed Performance HUDs:** Custom in-game FPS and hardware telemetry overlays powered by Intel PresentMon that pull 0.0% idle GPU power when minimized.
+- **66 Themed Performance HUDs:** Custom in-game FPS and hardware telemetry overlays powered by Intel PresentMon with zero game DLL injection.
+- **Optional Local or Cloud AI Chat:** Run a built-in offline `.gguf` model, connect Ollama / LM Studio, or plug in your own encrypted Gemini, OpenAI, Claude, or OpenRouter API key.
 - **HowLongToBeat Backlog Tracker:** Built-in Excel and CSV backlog import with campaign debt calculation.
-- **100% Offline & Private:** Open-source MIT license, zero network telemetry, and zero background services.
+- **Private by Design:** Open-source MIT license, zero tracking, and zero Logpile telemetry servers.
 
 ---
 
@@ -52,10 +54,10 @@ Logpile is built for gamers who want the best offline PC game launcher, library 
 <details>
 <summary><strong>View comparison table as text</strong></summary>
 
-| Feature | Logpile v1.4.8 | Steam | Playnite | GOG Galaxy | LaunchBox |
+| Feature | Logpile v1.4.81 | Steam | Playnite | GOG Galaxy | LaunchBox |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Local Game Detection** | **Zero logins:** Scans drives & folders directly | Store account login required | Account logins required for library sync | GOG account login required | Account logins or store tokens required |
-| **PC Store & Launcher Coverage** | **22+ Stores & Custom Folders:** Steam, Epic, GOG, Xbox, EA, Ubisoft, Amazon, Itch.io, Battle.net, Riot, Heroic, Lutris, Flatpak & more | Steam only | Via store plugins | Via community integrations | Via store imports |
+| **Local Game Detection** | **No mandatory logins:** Installed games scan drives directly; owned-game sync is optional | Store account login required | Account logins required for library sync | GOG account login required | Account logins or store tokens required |
+| **PC Store & Launcher Coverage** | **25 Stores + Linux & Folders:** Steam, Epic, GOG, Xbox, EA, Ubisoft, Amazon, Itch.io, Battle.net, Riot, Heroic, Lutris, Flatpak & more | Steam only | Via store plugins | Via community integrations | Via store imports |
 | **Duplicate Installs Advisor** | **Built-in:** Detects multi-store installs, suggests which to keep/uninstall & shows reclaimable GB | No | Manual / no advisor | No | No |
 | **Bulk Backlog Import** | **Built-in:** Import entire uninstalled library via Excel / CSV | No (Single manual shortcut only) | Plugin required | No | Plugin required |
 | **Portable Drive Path Healing** | **Built-in:** Auto-adapts when drive letters change (`D:` to `E:`) | Breaks on drive letter change | Breaks on drive letter change | Breaks on drive letter change | Breaks on drive letter change |
@@ -63,14 +65,15 @@ Logpile is built for gamers who want the best offline PC game launcher, library 
 | **Live Steam Family Status** | **Yes:** Checks if shared game is free to play before launch | In-app store client only | No live check | No live check | No live check |
 | **Automated Save Backups** | **Built-in:** Automatic rolling local ZIP archives | Cloud only (for supported games) | Plugin required (e.g. Ludusavi) | Cloud only (for supported games) | Plugin required |
 | **Offline Strategy Guides** | **Built-in:** Offline guide, map & tip viewer | Community web browser tabs only | External browser links only | External browser links only | External browser links only |
-| **Themed Performance HUD** | **50+ Custom Styles:** PresentMon + HWiNFO in-game overlays (zero DLL injection) | Basic plain text FPS counter | Third-party tools needed (RTSS) | Basic plain text FPS counter | Third-party tools needed |
+| **Themed Performance HUD** | **66 Custom Styles:** PresentMon + HWiNFO in-game overlays (zero DLL injection) | Basic plain text FPS counter | Third-party tools needed (RTSS) | Basic plain text FPS counter | Third-party tools needed |
 | **Theme Studio & Custom CSS** | **Built-in:** Live CSS injector, natural language synthesis, 8 community themes | No | Third-party skin plugins | No | Themes via community themes |
 | **Full Page & 4K Brag Snaps** | **Built-in:** Continuous vertical dossier, dashboard & settings capture + 4K UHD gallery posters | Basic desktop screenshot | Screenshot plugins | Basic screenshot | Basic screenshot |
 | **Big Picture Console Mode** | **5 Theme Worlds:** Distinct 10-foot UIs, Couch OSK, Adaptive Glyphs & Voice AI | One fixed layout | Fullscreen mode (theme-dependent) | No | Paid Big Box mode |
 | **Emulator Mode** | **All 25 Consoles & Frontends:** Dedicated console UIs (PS1–PS4, Switch, Xbox/360, Nintendo, Atari, RetroArch, ares, ES-DE), dual Master Roots & save ZIPs | Manual non-Steam shortcuts only | Manual emulator setup | No | Built-in importer (paid Big Box for console UI) |
 | **OS & Handheld Support** | **Windows + Linux Beta:** Windows Installer/ZIP + AppImage, `.deb` & `.tar.gz` (Steam Deck / SteamOS, Bazzite) | Win, Linux, macOS, SteamOS | Windows only | Windows & macOS | Windows & Android |
 | **Controller Auto-Detect** | **Yes:** Instant plug-and-play detection | Big Picture mode or manual setup | Wake-up button press required | Manual setup / limited | Wake-up button press required |
-| **Privacy & Offline First** | **100% Offline:** MIT open source, zero logins, zero tracking | Closed source, store accounts & tracking | Open source, relies on store logins | Closed source, accounts & telemetry | Closed source, logins for metadata |
+| **AI & Storage Control** | **Local + Optional APIs & Debloat:** Offline `.gguf`, Ollama, LM Studio, own API keys + `1080p/2K/4K` artwork compressor & SteamID64/GOG cache sync | Cloud saves & store sync | Third-party plugins | Account cloud sync | Manual metadata & paid features |
+| **Privacy & Offline First** | **MIT Open Source:** Zero tracking, encrypted local keys, opt-in network calls only | Closed source, store accounts & tracking | Open source, relies on store logins | Closed source, accounts & telemetry | Closed source, logins for metadata |
 
 </details>
 
@@ -125,8 +128,8 @@ Manage your library storage and gain deep visibility into your backlog distribut
 
 ---
 
-### 4. 50+ Themed Performance HUD Overlays
-Logpile includes over 50 custom in-game telemetry HUDs powered by Intel PresentMon (DirectX 11/12 & Vulkan). Zero DLL injection, true 1% lows, frame time velocity, and 0.0% idle GPU usage.
+### 4. 66 Themed Performance HUD Overlays
+Logpile includes 66 built-in in-game telemetry HUD styles powered by Intel PresentMon (DirectX 11/12 & Vulkan) on Windows and `hwmon`/battery telemetry on Linux, with zero game DLL injection and true 1% lows.
 
 <p align="center">
   <img src="docs/assets/hud-showcase.png" alt="Logpile Themed Performance HUD Showcase" width="100%" />
@@ -152,16 +155,18 @@ Export your game sanctuary into balanced high-resolution gallery posters across 
 
 ---
 
-## What's New in v1.4.8
+## What's New in v1.4.81
 
-### All 25 Emulators with Dedicated Console UIs, Master ROMs Root & Linux Beta
-- **All 25 Consoles & Frontends with Structurally Distinct Console UIs:** Every supported emulator now renders inside its own authentic console interface instead of shared templates—covering **PS1–PS4** (DuckStation, PCSX2, RPCS3, shadPS4), **PSP & PS Vita** (PPSSPP, Vita3K), **Nintendo** (Mesen, bsnes, N64 RMG, Dolphin, Cemu, mGBA, melonDS, Lime 3DS, Switch Eden), **Xbox** (xemu, Xenia Canary), **Atari** (Stella 2600, a7800, Handy Lynx, Altirra 800XL, BigPEmu Jaguar), and multi-system frontends (**RetroArch Ozone**, **ares Cover-Flow**, **ES-DE Marquee**).
-- **Separate Master Emulators & Master ROMs Root Selectors (`Settings → Emulators`):** Point **Master Emulators Root** and **Master ROMs Root** at different folders or drives while still auto-mapping all 25 consoles, alongside searchable, collapsible per-emulator `.exe`, ROM folder, save folder, and extra launch-arg overrides.
-- **Linux Beta (Desktop, Steam Deck / SteamOS, Bazzite, ChimeraOS):** Added `.AppImage`, `.deb`, and `.tar.gz` build targets alongside native Linux **Steam**, **Heroic**, **Lutris**, **Bottles**, and **Flatpak** game discovery, `.AppImage` / binary emulator detection across all 25 emulators, and Linux drive/temp/process reading (`osPlatform.cjs`).
+### Storage Debloat, 2K/4K Artwork Compressor, Multi-Provider AI & Publisher List Fix
+- **App Data Debloat & 2K/4K Artwork Compressor (`Settings → Backups & Activity`):** Stopped every DB snapshot from duplicating the whole artwork cache into `backups/` (auto-capped at 10 DB snapshots), runs a non-blocking cleanup once after updating, and lets you compress artwork cleanly to **1080p**, **2K (Recommended)**, or **4K**.
+- **Multi-Provider AI (`Settings → AI & Voice`):** Alongside local `.gguf` models, you can now connect **Ollama**, **LM Studio**, **Google Gemini**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, or any HTTPS OpenAI-compatible server with keys encrypted locally (and never sent back to the UI).
+- **Optional Owned-Library Sync (`No Passwords`):** Opt-in **SteamID64** Web API sync and local **GOG Galaxy (`galaxy-2.0.db`)** sync for importing uninstalled owned games without giving Logpile store passwords.
+- **Publisher Launchers Cleanup:** Emulators now stay cleanly inside the **Emulators** view instead of cluttering the PC **Publisher Launchers** sidebar.
+- **Included from `v1.4.8`:** All 25 emulators & frontends with distinct console UIs, dual Master Emulators + Master ROMs Root selectors, and Linux Beta (`AppImage`, `.deb`, `.tar.gz`).
 
 > **Note on Emulator & Linux Testing:** All 25 emulators were tested with free homebrew ROMs and automated unit tests (`tests/emulators.test.cjs`), not full commercial game backups; Linux builds and scanners were tested via mocked unit tests (`tests/linuxPort.test.cjs`) ahead of live USB/handheld hardware testing for `v1.5.0`. If you run into any bugs with your own ROMs or Linux distro, please open an issue on GitHub.
 
-👉 **[View Full Version History & Changelog (v1.3.5 - v1.4.8)](CHANGELOG.md)**
+👉 **[View Full Version History & Changelog (v1.3.5 - v1.4.81)](CHANGELOG.md)**
 
 ---
 
@@ -178,9 +183,9 @@ Export your game sanctuary into balanced high-resolution gallery posters across 
 
 ### For Gamers
 1. Grab the latest installer, portable ZIP, or Linux Beta package from [Releases](https://github.com/ritesh-soni-logpile/logpile/releases/latest):
-   - **Windows Installer:** [`Logpile.Setup.1.4.8.exe`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.8/Logpile.Setup.1.4.8.exe)
-   - **Windows Portable (.zip):** [`Logpile-1.4.8-win.zip`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.8/Logpile-1.4.8-win.zip)
-   - **Linux Beta:** Grab the `.AppImage`, `.deb`, or `.tar.gz` asset directly from [v1.4.8 Releases](https://github.com/ritesh-soni-logpile/logpile/releases/tag/v1.4.8) (built via GitHub Actions).
+   - **Windows Installer:** [`Logpile.Setup.1.4.81.exe`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.81/Logpile.Setup.1.4.81.exe)
+   - **Windows Portable (.zip):** [`Logpile-1.4.81-win.zip`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.81/Logpile-1.4.81-win.zip)
+   - **Linux Beta:** Grab the `.AppImage`, `.deb`, or `.tar.gz` asset directly from [v1.4.81 Releases](https://github.com/ritesh-soni-logpile/logpile/releases/tag/v1.4.81) (built via GitHub Actions).
 2. Extract or install to any internal drive or portable SSD (`logpile_data/` stores all assets self-contained).
 3. *(Optional)* Drop any quantized `.gguf` model into the `/models` directory to enable offline conversational backlog guidance.
 
@@ -199,7 +204,7 @@ Logpile runs local GGUF models via `node-llama-cpp` for conversational backlog g
 
 > **Hardware Guard Tip:** Enable automatic AI memory purge in Settings to clear loaded models from RAM/VRAM the moment a game launches.
 >
-> **Security & Privacy (DPAPI Key Encryption):** Your SteamGridDB and IGDB API keys are encrypted locally using Windows DPAPI (`safeStorage`) tied to your Windows user account on that PC. Even if you share your `logpile.db` or backup snapshot for troubleshooting, your API keys cannot be read by others (if you move a portable SSD to a different PC, you'll simply re-enter your API keys on that machine). All Electron windows also run with `sandbox: true` and `contextIsolation: true`.
+> **Security & Privacy (Encrypted Key Storage):** Your SteamGridDB, IGDB, and optional Cloud AI API keys are encrypted locally using OS Keyring / Windows DPAPI (`safeStorage`, with an `enc2:` AES-256-GCM fallback if a Linux keyring daemon is absent) and stay inside the main Electron process. Remote AI endpoints enforce HTTPS (plain HTTP is allowed only for local Ollama / LM Studio on `localhost`), and production builds enforce a strict Content-Security-Policy with `sandbox: true` and `contextIsolation: true`. Even if you share your `logpile.db` for troubleshooting, DPAPI-encrypted keys cannot be decrypted by others.
 >
 > **Windows SmartScreen & UAC Note:** Logpile is an independent open-source project and its `.exe` installer is currently unsigned, so Windows Defender SmartScreen may show *"Windows protected your PC"* on first run (click **More info → Run anyway**). Additionally, some standalone games and native uninstallers (`unins000.exe` / `UninstallString`) require Windows Administrator privileges; Logpile never bypasses UAC—it triggers the standard Windows UAC prompt when needed (or when using **Run as Administrator**) and notifies you if admin access is cancelled or unavailable.
 

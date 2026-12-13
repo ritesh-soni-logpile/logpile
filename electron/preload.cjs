@@ -179,6 +179,10 @@ contextBridge.exposeInMainWorld('api', {
   },
   ai: {
     getStatus: () => ipcRenderer.invoke('ai:getStatus'),
+    getProviderConfig: () => ipcRenderer.invoke('ai:getProviderConfig'),
+    saveProviderConfig: (cfg) => ipcRenderer.invoke('ai:saveProviderConfig', cfg),
+    listServerModels: (provider, endpoint) => ipcRenderer.invoke('ai:listServerModels', provider, endpoint),
+    testProvider: (cfg) => ipcRenderer.invoke('ai:testProvider', cfg),
     selectModelFile: () => ipcRenderer.invoke('ai:selectModelFile'),
     attachModelFile: (filePath, action) => ipcRenderer.invoke('ai:attachModelFile', filePath, action),
     setExecutionMode: (mode) => ipcRenderer.invoke('ai:setExecutionMode', mode),
@@ -192,6 +196,7 @@ contextBridge.exposeInMainWorld('api', {
     parseFilter: (text) => ipcRenderer.invoke('ai:parseFilter', text),
     generateHudTheme: (userPrompt, gameInfo, options) => ipcRenderer.invoke('ai:generateHudTheme', userPrompt, gameInfo, options),
     generateCssTheme: (prompt, options) => ipcRenderer.invoke('ai:generateCssTheme', prompt, options),
+    generateFullTheme: (prompt, gameInfo, options) => ipcRenderer.invoke('ai:generateFullTheme', prompt, gameInfo, options),
     onToken: (callback) => {
       if (typeof callback !== 'function') return () => {}
       const listener = (_event, payload) => callback(payload)
@@ -304,6 +309,23 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.on('storage:moveProgress', handler)
       return () => ipcRenderer.removeListener('storage:moveProgress', handler)
     },
+  },
+  storageOptimizer: {
+    getFootprint: () => ipcRenderer.invoke('storageOptimizer:getFootprint'),
+    setPreset: (presetId) => ipcRenderer.invoke('storageOptimizer:setPreset', presetId),
+    compressArtwork: (presetId) => ipcRenderer.invoke('storageOptimizer:compressArtwork', presetId),
+    pruneBackups: () => ipcRenderer.invoke('storageOptimizer:pruneBackups'),
+    deleteTarget: (targetKey) => ipcRenderer.invoke('storageOptimizer:deleteTarget', targetKey),
+    onProgress: (callback) => {
+      if (typeof callback !== 'function') return () => {}
+      const handler = (_event, data) => callback(data)
+      ipcRenderer.on('storageOptimizer:progress', handler)
+      return () => ipcRenderer.removeListener('storageOptimizer:progress', handler)
+    },
+  },
+  storeSync: {
+    syncSteamOwned: (payload) => ipcRenderer.invoke('storeSync:syncSteamOwned', payload),
+    syncGogOwned: () => ipcRenderer.invoke('storeSync:syncGogOwned'),
   },
   emulators: {
     getDefinitions: () => ipcRenderer.invoke('emulators:getDefinitions'),

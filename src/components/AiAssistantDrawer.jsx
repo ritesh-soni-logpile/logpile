@@ -836,10 +836,18 @@ export function AiAssistantDrawer({
                 <h3 className="ai-drawer-title">AI Companion</h3>
                 <span className={`ai-drawer-badge ${!modelStatus?.installed ? 'ai-drawer-badge-byom' : ''}`}>
                   <span className={`ai-drawer-pulse ${!modelStatus?.installed ? 'ai-drawer-pulse-amber' : ''}`} />
-                  {modelStatus?.installed ? 'Offline & Ready' : 'BYOM · No Model'}
+                  {!modelStatus?.installed
+                    ? 'BYOM · No Model'
+                    : modelStatus?.provider && modelStatus.provider !== 'local'
+                      ? `${modelStatus.provider.toUpperCase()} · Ready`
+                      : 'Offline & Ready'}
                 </span>
               </div>
-              <p className="ai-drawer-sub">100% Offline · Private Companion · Auto-Unloads</p>
+              <p className="ai-drawer-sub">
+                {modelStatus?.provider && modelStatus.provider !== 'local'
+                  ? `Provider: ${modelStatus.provider} (${modelStatus.modelName || 'custom'}) · Key stays encrypted`
+                  : '100% Offline · Private Companion · Auto-Unloads'}
+              </p>
             </div>
           </div>
 
@@ -1058,7 +1066,7 @@ export function AiAssistantDrawer({
                 </div>
                 <h4 className="ai-byom-title">Bring Your Own Model (BYOM)</h4>
                 <p className="ai-byom-desc">
-                  Logpile is 100% offline and stays lightweight with zero bloated downloads. Drop any standard <code className="ai-byom-code">.gguf</code> model file into your models folder to activate your companion.
+                  Drop a local <code className="ai-byom-code">.gguf</code> model into your models folder, or connect Ollama, LM Studio, or your own API key in <strong>Settings &rarr; AI &amp; Voice</strong>.
                 </p>
 
                 <div className="ai-byom-actions">
@@ -1241,7 +1249,7 @@ export function AiAssistantDrawer({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={
                   modelStatus && !modelStatus.installed
-                    ? 'Add a .gguf model into the models folder to chat...'
+                    ? 'Add a .gguf model or set an AI provider in Settings -> AI & Voice...'
                     : activeGame?.canonical_title
                     ? `Ask about ${activeGame.canonical_title} or library...`
                     : 'Ask what to play, game lore, tips...'
@@ -1272,7 +1280,11 @@ export function AiAssistantDrawer({
             </form>
             <div className="ai-drawer-guarantee">
               <ShieldCheck size={11} className="text-[var(--accent)]" />
-              <span>Runs locally on CPU/GPU · Unloads instantly on close or game launch</span>
+              <span>
+                {modelStatus?.provider && modelStatus.provider !== 'local'
+                  ? `Connected via ${modelStatus.provider} · Zero Logpile telemetry or third-party tracking`
+                  : 'Runs locally on CPU/GPU · Unloads instantly on close or game launch'}
+              </span>
             </div>
 
             {/* Console Controller Navigation Legend */}
