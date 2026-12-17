@@ -767,8 +767,8 @@ async function downloadImage(url, destination, signal = null, options = {}) {
   let buffer = Buffer.from(await res.arrayBuffer())
   if (signal?.aborted) throw new Error('Download aborted')
 
-  const isAnimOrIcon = /\.(?:webm|mp4|gif)$/i.test(finalDest) || /-icon\.[a-z0-9]+$/i.test(finalDest)
-  if (!isAnimOrIcon) {
+  const isAnim = /\.(?:webm|mp4|gif)$/i.test(finalDest)
+  if (!isAnim) {
     try {
       const { optimizeImageBuffer, DEFAULT_PRESET_ID } = require('./storageOptimizerService.cjs')
       let presetId = options?.qualityPreset || DEFAULT_PRESET_ID
@@ -776,11 +776,19 @@ async function downloadImage(url, destination, signal = null, options = {}) {
         const { getAppSetting } = require('../../../electron/db.cjs')
         presetId = getAppSetting(options.db, 'artwork_quality_preset', DEFAULT_PRESET_ID) || DEFAULT_PRESET_ID
       }
-      const kind = /-hero\./i.test(finalDest) ? 'hero' : 'cover'
+      const kind = /-hero\./i.test(finalDest)
+        ? 'hero'
+        : /-logo\./i.test(finalDest)
+          ? 'logo'
+          : /-icon\./i.test(finalDest)
+            ? 'icon'
+            : 'cover'
       const opt = optimizeImageBuffer(buffer, kind, presetId)
       if (opt.changed && opt.buffer) {
         buffer = opt.buffer
-        finalDest = finalDest.replace(/\.[a-zA-Z0-9]+$/, `.${opt.ext || 'jpg'}`)
+        if (opt.ext) {
+          finalDest = finalDest.replace(/\.[a-zA-Z0-9]+$/, `.${opt.ext}`)
+        }
       }
     } catch {}
   }

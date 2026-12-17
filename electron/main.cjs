@@ -3482,9 +3482,12 @@ function registerIpc() {
     const { saveAiProviderConfig } = require('../src/main/services/aiProviderClient.cjs')
     return saveAiProviderConfig(db, cfg)
   })
-  ipcMain.handle('ai:listServerModels', async (_event, provider, endpoint) => {
+  ipcMain.handle('ai:listServerModels', async (_event, provider, endpoint, inlineApiKey) => {
     const { listLocalServerModels } = require('../src/main/services/aiProviderClient.cjs')
-    return listLocalServerModels(provider, endpoint)
+    return listLocalServerModels(provider, endpoint, {
+      apiKey: typeof inlineApiKey === 'string' ? inlineApiKey : '',
+      db,
+    })
   })
   ipcMain.handle('ai:testProvider', async (_event, cfg) => {
     const { testAiProviderConnection } = require('../src/main/services/aiProviderClient.cjs')
@@ -4455,7 +4458,7 @@ app.whenReady().then(() => {
     }
   }, 150)
 
-  // Non-blocking auto-debloat migration on v1.4.81+ upgrade (caps backups and shrinks oversized artwork)
+  // Non-blocking auto-debloat migration on v1.4.82+ upgrade (caps backups and shrinks oversized artwork + PNG logos)
   setTimeout(() => {
     try {
       const { runAutoStorageDebloatIfNeeded } = require('../src/main/services/storageOptimizerService.cjs')

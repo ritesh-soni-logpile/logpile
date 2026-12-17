@@ -4,6 +4,20 @@ All notable changes to [Logpile](https://github.com/ritesh-soni-logpile/logpile)
 
 ---
 
+## [v1.4.82] — 2026-12-18
+
+### App Bundle Debloat, Transparent PNG Logo Compression & Magnitude LAN/Tailscale Support
+- **Transparent PNG Logo & Icon Compression (`1080p / 2K / 4K`):**
+  - Updated `optimizeImageBuffer` and `compressArtworkCache` to resize oversized `-logo.png` and `-icon.png` assets while keeping full PNG alpha transparency (`toPNG()`), and fixed `artworkService.cjs` so newly downloaded logos stay transparent PNGs instead of turning into JPEGs.
+  - Bumped startup migration (`storage_debloat_version = 1.4.82-logos`) to shrink multi-megabyte cached logos cleanly and update SQLite `logo_url` alongside `cover_url` and `hero_url`.
+  - Fixed a byte-accounting bug where skipped logo/icon sizes caused repeated compression runs to report untouched files as "saved" MB (`0` real changes now honestly reports `0.0 MB saved`).
+- **App Package Debloat:** Moved Vite-bundled frontend UI packages (`react`, `react-dom`, `react-icons`, `lucide-react`, `@fontsource/outfit`, `@tanstack/react-virtual`, `clsx`, `tailwind-merge`) out of runtime dependencies into `devDependencies` and excluded MSVC/C++ compiler intermediates (`obj/`, `deps/`, `*.iobj`, `*.ipdb`, `*.lib`, `*.pdb`, `*.map`, `*.d.ts`) from Electron packaging — cutting `app.asar` + `app.asar.unpacked` from **269.4 MB down to 108.7 MB** (`-160.7 MB`).
+- **Magnitude, Local LAN & Tailscale AI Endpoints (`Settings → AI & Voice`):**
+  - Allowed plain `http://` AI endpoints on private LAN subnets (`192.168.x.x`, `10.x.x.x`, `172.16.0.0/12`, `*.local`) and Tailscale (`100.64.0.0/10`, `*.ts.net`) alongside `localhost`, while keeping strict HTTPS enforcement for all public remote AI hosts.
+  - Passed `Authorization: Bearer` headers (inline or encrypted saved key) when clicking **Fetch Models**, plus clearer `/inference/v1` and `/v1` hints on 404 responses.
+
+---
+
 ## [v1.4.81] — 2026-12-13
 
 ### Storage Debloat, 2K/4K Artwork Compressor, Multi-Provider AI & Complete Theme Suite

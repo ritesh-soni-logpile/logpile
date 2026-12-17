@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const http = require('node:http')
 const os = require('node:os')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
@@ -18,6 +19,7 @@ const {
   getAiProviderConfig,
   saveAiProviderConfig,
   validateProviderEndpoint,
+  listLocalServerModels,
 } = require('../src/main/services/aiProviderClient.cjs')
 const { getModelStatus, buildCompleteThemePackage, askGamingAssistant } = require('../src/main/services/aiService.cjs')
 const { findRecommendationCandidates } = require('../src/main/services/indexerService.cjs')
@@ -75,9 +77,16 @@ test('v1.4.81 Storage Debloat, Multi-Provider AI & Store Sync', async (t) => {
 
       const res = await compressArtworkCache(db, tmp, { preset: '2k' })
       assert.equal(res.duplicatesRemoved, 1)
+      assert.equal(res.bytesSaved, 'PNG_DUPLICATE'.length)
       assert.equal(fs.existsSync(pngPath), false)
       assert.equal(fs.existsSync(jpgPath), true)
       assert.equal(fs.existsSync(logoPngPath), true)
+
+      // Second run with nothing left to compress or remove must report 0 bytes saved (not logo bytes!)
+      const res2 = await compressArtworkCache(db, tmp, { preset: '2k' })
+      assert.equal(res2.filesCompressed, 0)
+      assert.equal(res2.duplicatesRemoved, 0)
+      assert.equal(res2.bytesSaved, 0)
       const row = db.prepare('SELECT hero_url FROM games WHERE id = ?').get('1')
       assert.ok(row.hero_url.endsWith('pathofexile-hero.jpg'))
 
@@ -86,7 +95,7 @@ test('v1.4.81 Storage Debloat, Multi-Provider AI & Store Sync', async (t) => {
 
       const mig1 = await runAutoStorageDebloatIfNeeded(db, tmp)
       assert.equal(mig1.skipped, false)
-      assert.equal(getAppConfig(db, 'storage_debloat_version'), '1.4.81')
+      assert.equal(getAppConfig(db, 'storage_debloat_version'), '1.4.82-logos')
 
       const mig2 = await runAutoStorageDebloatIfNeeded(db, tmp)
       assert.equal(mig2.skipped, true)
@@ -160,7 +169,15 @@ test('v1.4.81 Storage Debloat, Multi-Provider AI & Store Sync', async (t) => {
     try {
       db = createDatabase(path.join(tmp, 'logpile.db'))
       assert.throws(() => validateProviderEndpoint('http://evil-remote-host.example/v1'), /HTTPS/i)
+      assert.throws(() => validateProviderEndpoint('http://172.32.0.1/v1'), /HTTPS/i)
+      assert.throws(() => validateProviderEndpoint('http://100.128.0.1/v1'), /HTTPS/i)
+      assert.throws(() => validateProviderEndpoint('http://fctest.com/v1'), /HTTPS/i)
       assert.equal(validateProviderEndpoint('http://localhost:11434/v1'), 'http://localhost:11434/v1')
+      assert.equal(validateProviderEndpoint('http://192.168.0.131:10100/inference/v1'), 'http://192.168.0.131:10100/inference/v1')
+      assert.equal(validateProviderEndpoint('http://100.101.20.30:10100/inference/v1'), 'http://100.101.20.30:10100/inference/v1')
+      assert.equal(validateProviderEndpoint('http://10.0.0.5:11434/v1'), 'http://10.0.0.5:11434/v1')
+      assert.equal(validateProviderEndpoint('http://172.16.0.10:1234/v1'), 'http://172.16.0.10:1234/v1')
+      assert.equal(validateProviderEndpoint('http://gpu-box.tailnet.ts.net/v1'), 'http://gpu-box.tailnet.ts.net/v1')
 
       const saved = saveAiProviderConfig(db, {
         provider: 'openai',
@@ -235,6 +252,59 @@ test('v1.4.81 Storage Debloat, Multi-Provider AI & Store Sync', async (t) => {
       db.close()
       db = null
     } finally {
+      try { db?.close() } catch {}
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
+  await t.test('listLocalServerModels sends Bearer auth from inline or saved encrypted API key', async () => {
+    const tmp = makeTempDir('logpile-v1481-models-')
+    let db = null
+    let server = null
+    try {
+      db = createDatabase(path.join(tmp, 'logpile.db'))
+      saveAiProviderConfig(db, {
+        provider: 'custom',
+        endpoint: 'http://127.0.0.1:10100/inference/v1',
+        model: 'qwen-35b',
+        apiKey: 'mag-saved-secret',
+      })
+
+      server = http.createServer((req, res) => {
+        if (req.url === '/inference/v1/models') {
+          if (req.headers.authorization === 'Bearer mag-inline-key') {
+            res.writeHead(200, { 'Content-Type': 'application/json' })
+            res.end(JSON.stringify({ data: [{ id: 'magnitude-35b-inline' }] }))
+            return
+          }
+          if (req.headers.authorization === 'Bearer mag-saved-secret') {
+            res.writeHead(200, { 'Content-Type': 'application/json' })
+            res.end(JSON.stringify({ data: [{ id: 'magnitude-35b-saved' }] }))
+            return
+          }
+          res.writeHead(401, { 'Content-Type': 'application/json' })
+          res.end(JSON.stringify({ error: 'Unauthorized' }))
+          return
+        }
+        res.writeHead(404).end()
+      })
+
+      await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+      const port = server.address().port
+      const base = `http://127.0.0.1:${port}/inference/v1`
+
+      const inlineRes = await listLocalServerModels('custom', base, { apiKey: 'mag-inline-key', db })
+      assert.equal(inlineRes.success, true)
+      assert.deepEqual(inlineRes.models, ['magnitude-35b-inline'])
+
+      const savedRes = await listLocalServerModels('custom', base, { db })
+      assert.equal(savedRes.success, true)
+      assert.deepEqual(savedRes.models, ['magnitude-35b-saved'])
+
+      db.close()
+      db = null
+    } finally {
+      try { await new Promise((resolve) => server?.close(resolve) || resolve()) } catch {}
       try { db?.close() } catch {}
       fs.rmSync(tmp, { recursive: true, force: true })
     }

@@ -10,12 +10,12 @@
 [![AlternativeTo](https://img.shields.io/badge/AlternativeTo-Listed-267ecb?style=for-the-badge)](https://alternativeto.net/software/logpile-desktop/about/)
 
 <p align="center">
-  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.81/Logpile.Setup.1.4.81.exe">
-    <img src="https://img.shields.io/badge/Download-Installer%20(.exe)%20--%20v1.4.81-2ea44f?style=for-the-badge&logo=windows" alt="Download Installer" />
+  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.82/Logpile.Setup.1.4.82.exe">
+    <img src="https://img.shields.io/badge/Download-Installer%20(.exe)%20--%20v1.4.82-2ea44f?style=for-the-badge&logo=windows" alt="Download Installer" />
   </a>
   &nbsp;&nbsp;
-  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.81/Logpile-1.4.81-win.zip">
-    <img src="https://img.shields.io/badge/Download-Portable%20(.zip)%20--%20v1.4.81-0969da?style=for-the-badge&logo=zip" alt="Download Portable" />
+  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.82/Logpile-1.4.82-win.zip">
+    <img src="https://img.shields.io/badge/Download-Portable%20(.zip)%20--%20v1.4.82-0969da?style=for-the-badge&logo=zip" alt="Download Portable" />
   </a>
 </p>
 
@@ -35,11 +35,11 @@ Logpile is built for gamers who want the best offline PC game launcher, library 
 - **Playnite & GOG Galaxy Alternative:** Discovers and launches your installed games directly from disk without mandatory store logins, third-party sync plugins, or memory bloat. Optional owned-library sync (SteamID64 / GOG local cache) is opt-in only.
 - **25 PC Storefronts + Linux Stores:** Deep scanning across Steam, Epic Games (v1 + v2), GOG, Xbox / Game Pass, EA App, Ubisoft Connect, Amazon Games, Battle.net, Riot, itch.io, Netmarble, LoadingBay, HoYoPlay, Linux Heroic/Lutris/Bottles/Flatpak, and portable SSD game directories.
 - **Duplicate Installs Advisor:** Detects multi-store duplicates (e.g. Steam + Epic + Game Pass copies), advises which to keep, and shows reclaimable disk space.
-- **App Data Debloat & 2K/4K Artwork Compressor:** Auto-prunes old database snapshots cleanly and lets you choose `1080p`, `2K`, or `4K` artwork quality without losing gigabytes to duplicate `.png`/`.jpg` cache files.
+- **App Data Debloat & 2K/4K Artwork Compressor:** Auto-prunes old DB snapshots cleanly and shrinks `1080p`/`2K`/`4K` covers, heroes, and oversized transparent PNG logos/icons without multi-gigabyte bloat.
 - **Automated Game Saver:** Automatically monitors local game save folders and creates rolling timestamped ZIP backups after play sessions.
 - **Portable SSD Path Healing:** Automatically updates drive letters and portable paths so games keep working when you plug your SSD into another PC.
 - **66 Themed Performance HUDs:** Custom in-game FPS and hardware telemetry overlays powered by Intel PresentMon with zero game DLL injection.
-- **Optional Local or Cloud AI Chat:** Run a built-in offline `.gguf` model, connect Ollama / LM Studio, or plug in your own encrypted Gemini, OpenAI, Claude, or OpenRouter API key.
+- **Optional Local, LAN or Cloud AI Chat:** Run a built-in offline `.gguf` model, connect Ollama / LM Studio / Magnitude over LAN or Tailscale, or plug in your own encrypted Gemini, OpenAI, Claude, or OpenRouter API key.
 - **HowLongToBeat Backlog Tracker:** Built-in Excel and CSV backlog import with campaign debt calculation.
 - **Private by Design:** Open-source MIT license, zero tracking, and zero Logpile telemetry servers.
 
@@ -54,7 +54,7 @@ Logpile is built for gamers who want the best offline PC game launcher, library 
 <details>
 <summary><strong>View comparison table as text</strong></summary>
 
-| Feature | Logpile v1.4.81 | Steam | Playnite | GOG Galaxy | LaunchBox |
+| Feature | Logpile v1.4.82 | Steam | Playnite | GOG Galaxy | LaunchBox |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Local Game Detection** | **No mandatory logins:** Installed games scan drives directly; owned-game sync is optional | Store account login required | Account logins required for library sync | GOG account login required | Account logins or store tokens required |
 | **PC Store & Launcher Coverage** | **25 Stores + Linux & Folders:** Steam, Epic, GOG, Xbox, EA, Ubisoft, Amazon, Itch.io, Battle.net, Riot, Heroic, Lutris, Flatpak & more | Steam only | Via store plugins | Via community integrations | Via store imports |
@@ -66,13 +66,13 @@ Logpile is built for gamers who want the best offline PC game launcher, library 
 | **Automated Save Backups** | **Built-in:** Automatic rolling local ZIP archives | Cloud only (for supported games) | Plugin required (e.g. Ludusavi) | Cloud only (for supported games) | Plugin required |
 | **Offline Strategy Guides** | **Built-in:** Offline guide, map & tip viewer | Community web browser tabs only | External browser links only | External browser links only | External browser links only |
 | **Themed Performance HUD** | **66 Custom Styles:** PresentMon + HWiNFO in-game overlays (zero DLL injection) | Basic plain text FPS counter | Third-party tools needed (RTSS) | Basic plain text FPS counter | Third-party tools needed |
-| **Theme Studio & Custom CSS** | **Built-in:** Live CSS injector, natural language synthesis, 8 community themes | No | Third-party skin plugins | No | Themes via community themes |
+| **Theme & HUD Studio** | **Built-in:** 1-prompt App + Welcome + FPS HUD `.json` suites, live CSS editor & 8 community themes | No | Third-party skin plugins | No | Paid / community themes |
 | **Full Page & 4K Brag Snaps** | **Built-in:** Continuous vertical dossier, dashboard & settings capture + 4K UHD gallery posters | Basic desktop screenshot | Screenshot plugins | Basic screenshot | Basic screenshot |
 | **Big Picture Console Mode** | **5 Theme Worlds:** Distinct 10-foot UIs, Couch OSK, Adaptive Glyphs & Voice AI | One fixed layout | Fullscreen mode (theme-dependent) | No | Paid Big Box mode |
 | **Emulator Mode** | **All 25 Consoles & Frontends:** Dedicated console UIs (PS1–PS4, Switch, Xbox/360, Nintendo, Atari, RetroArch, ares, ES-DE), dual Master Roots & save ZIPs | Manual non-Steam shortcuts only | Manual emulator setup | No | Built-in importer (paid Big Box for console UI) |
 | **OS & Handheld Support** | **Windows + Linux Beta:** Windows Installer/ZIP + AppImage, `.deb` & `.tar.gz` (Steam Deck / SteamOS, Bazzite) | Win, Linux, macOS, SteamOS | Windows only | Windows & macOS | Windows & Android |
 | **Controller Auto-Detect** | **Yes:** Instant plug-and-play detection | Big Picture mode or manual setup | Wake-up button press required | Manual setup / limited | Wake-up button press required |
-| **AI & Storage Control** | **Local + Optional APIs & Debloat:** Offline `.gguf`, Ollama, LM Studio, own API keys + `1080p/2K/4K` artwork compressor & SteamID64/GOG cache sync | Cloud saves & store sync | Third-party plugins | Account cloud sync | Manual metadata & paid features |
+| **AI & Storage Control** | **Local/LAN AI & 2K/4K Debloat:** GGUF, Ollama, LM Studio, Magnitude (LAN/Tailscale), own keys + PNG logo & `1080p/2K/4K` artwork shrink & SteamID64/GOG sync | Cloud saves & store sync | Third-party plugins | Account cloud sync | Manual metadata & paid features |
 | **Privacy & Offline First** | **MIT Open Source:** Zero tracking, encrypted local keys, opt-in network calls only | Closed source, store accounts & tracking | Open source, relies on store logins | Closed source, accounts & telemetry | Closed source, logins for metadata |
 
 </details>
@@ -155,18 +155,17 @@ Export your game sanctuary into balanced high-resolution gallery posters across 
 
 ---
 
-## What's New in v1.4.81
+## What's New in v1.4.82
 
-### Storage Debloat, 2K/4K Artwork Compressor, Multi-Provider AI & Publisher List Fix
-- **App Data Debloat & 2K/4K Artwork Compressor (`Settings → Backups & Activity`):** Stopped every DB snapshot from duplicating the whole artwork cache into `backups/` (auto-capped at 10 DB snapshots), runs a non-blocking cleanup once after updating, and lets you compress artwork cleanly to **1080p**, **2K (Recommended)**, or **4K**.
-- **Multi-Provider AI (`Settings → AI & Voice`):** Alongside local `.gguf` models, you can now connect **Ollama**, **LM Studio**, **Google Gemini**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, or any HTTPS OpenAI-compatible server with keys encrypted locally (and never sent back to the UI).
-- **Optional Owned-Library Sync (`No Passwords`):** Opt-in **SteamID64** Web API sync and local **GOG Galaxy (`galaxy-2.0.db`)** sync for importing uninstalled owned games without giving Logpile store passwords.
-- **Publisher Launchers Cleanup:** Emulators now stay cleanly inside the **Emulators** view instead of cluttering the PC **Publisher Launchers** sidebar.
-- **Included from `v1.4.8`:** All 25 emulators & frontends with distinct console UIs, dual Master Emulators + Master ROMs Root selectors, and Linux Beta (`AppImage`, `.deb`, `.tar.gz`).
+### App Bundle Debloat, Transparent PNG Logo Compression & Magnitude LAN/Tailscale Support
+- **Transparent PNG Logo & Icon Compression (`1080p / 2K / 4K`):** Resizes oversized multi-megabyte SteamGridDB PNG logos cleanly while keeping full alpha transparency (`toPNG()`), keeps newly downloaded logos transparent PNGs, and fixes repeat-run saved-byte reporting (`0` changes reports `0.0 MB` saved).
+- **App Bundle Debloat (`-160.7 MB`):** Moved Vite-bundled frontend icon/UI packages out of Electron runtime packaging and excluded MSVC/C++ compiler build files from `app.asar` / `app.asar.unpacked`.
+- **Magnitude, Local LAN & Tailscale AI (`Settings → AI & Voice`):** Allows plain `http://` endpoints on private LAN IPs (`192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`, `*.local`) and Tailscale (`100.64.0.0/10`, `*.ts.net`), and passes your Bearer API key on **Fetch Models** while keeping strict HTTPS on public hosts.
+- **Included from `v1.4.81`:** Complete App + Welcome + FPS HUD `.json` Theme Suite generator, 25 emulators separated from PC Publisher Launchers, `1080p/2K/4K` artwork compressor, SteamID64/GOG local cache sync, and Linux Beta (`AppImage`, `.deb`, `.tar.gz`).
 
 > **Note on Emulator & Linux Testing:** All 25 emulators were tested with free homebrew ROMs and automated unit tests (`tests/emulators.test.cjs`), not full commercial game backups; Linux builds and scanners were tested via mocked unit tests (`tests/linuxPort.test.cjs`) ahead of live USB/handheld hardware testing for `v1.5.0`. If you run into any bugs with your own ROMs or Linux distro, please open an issue on GitHub.
 
-👉 **[View Full Version History & Changelog (v1.3.5 - v1.4.81)](CHANGELOG.md)**
+👉 **[View Full Version History & Changelog (v1.3.5 - v1.4.82)](CHANGELOG.md)**
 
 ---
 
@@ -183,9 +182,9 @@ Export your game sanctuary into balanced high-resolution gallery posters across 
 
 ### For Gamers
 1. Grab the latest installer, portable ZIP, or Linux Beta package from [Releases](https://github.com/ritesh-soni-logpile/logpile/releases/latest):
-   - **Windows Installer:** [`Logpile.Setup.1.4.81.exe`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.81/Logpile.Setup.1.4.81.exe)
-   - **Windows Portable (.zip):** [`Logpile-1.4.81-win.zip`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.81/Logpile-1.4.81-win.zip)
-   - **Linux Beta:** Grab the `.AppImage`, `.deb`, or `.tar.gz` asset directly from [v1.4.81 Releases](https://github.com/ritesh-soni-logpile/logpile/releases/tag/v1.4.81) (built via GitHub Actions).
+   - **Windows Installer:** [`Logpile.Setup.1.4.82.exe`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.82/Logpile.Setup.1.4.82.exe)
+   - **Windows Portable (.zip):** [`Logpile-1.4.82-win.zip`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.82/Logpile-1.4.82-win.zip)
+   - **Linux Beta:** Grab the `.AppImage`, `.deb`, or `.tar.gz` asset directly from [v1.4.82 Releases](https://github.com/ritesh-soni-logpile/logpile/releases/tag/v1.4.82) (built via GitHub Actions).
 2. Extract or install to any internal drive or portable SSD (`logpile_data/` stores all assets self-contained).
 3. *(Optional)* Drop any quantized `.gguf` model into the `/models` directory to enable offline conversational backlog guidance.
 

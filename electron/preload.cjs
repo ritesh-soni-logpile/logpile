@@ -181,7 +181,7 @@ contextBridge.exposeInMainWorld('api', {
     getStatus: () => ipcRenderer.invoke('ai:getStatus'),
     getProviderConfig: () => ipcRenderer.invoke('ai:getProviderConfig'),
     saveProviderConfig: (cfg) => ipcRenderer.invoke('ai:saveProviderConfig', cfg),
-    listServerModels: (provider, endpoint) => ipcRenderer.invoke('ai:listServerModels', provider, endpoint),
+    listServerModels: (provider, endpoint, apiKey) => ipcRenderer.invoke('ai:listServerModels', provider, endpoint, apiKey),
     testProvider: (cfg) => ipcRenderer.invoke('ai:testProvider', cfg),
     selectModelFile: () => ipcRenderer.invoke('ai:selectModelFile'),
     attachModelFile: (filePath, action) => ipcRenderer.invoke('ai:attachModelFile', filePath, action),

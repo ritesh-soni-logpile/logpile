@@ -66,13 +66,13 @@ export default function SettingsAiProviderCard() {
     setBusy(true)
     setStatusMsg('')
     try {
-      const res = await api?.ai?.listServerModels?.(provider, endpoint)
+      const res = await api?.ai?.listServerModels?.(provider, endpoint, apiKey)
       if (res?.success && Array.isArray(res.models) && res.models.length > 0) {
         setServerModels(res.models)
         if (!model || !res.models.includes(model)) setModel(res.models[0])
-        setStatusMsg(`Found ${res.models.length} model(s) on local server.`)
+        setStatusMsg(`Found ${res.models.length} model(s) on server.`)
       } else {
-        setStatusMsg(res?.error || 'No models found. Make sure Ollama or LM Studio server is running.')
+        setStatusMsg(res?.error || 'No models found. Check that your server is running, Base URL ends with /v1 (or /inference/v1 for Magnitude), and API key is valid.')
       }
     } catch (err) {
       setStatusMsg(err?.message || 'Could not reach local server.')
@@ -157,7 +157,9 @@ export default function SettingsAiProviderCard() {
                     type="text"
                     value={endpoint}
                     onChange={(e) => setEndpoint(e.target.value)}
-                    placeholder="http://localhost:11434/v1"
+                    placeholder={provider === 'custom'
+                      ? 'http://localhost:8000/v1 or http://192.168.x.x:10100/inference/v1'
+                      : (activePreset.defaultEndpoint || 'http://localhost:11434/v1')}
                     style={{ flex: 1 }}
                   />
                   <button

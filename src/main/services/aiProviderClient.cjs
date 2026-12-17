@@ -71,9 +71,31 @@ function trimTrailingSlash(url) {
   return String(url || '').trim().replace(/\/+$/, '')
 }
 
-function isLocalhostHost(hostname) {
-  const h = String(hostname || '').toLowerCase()
-  return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]'
+function parseIpv4Octets(hostname) {
+  const m = String(hostname || '').trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
+  if (!m) return null
+  const octets = m.slice(1).map((n) => Number(n))
+  if (octets.some((n) => n < 0 || n > 255)) return null
+  return octets
+}
+
+function isLocalOrPrivateHost(hostname) {
+  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '')
+  if (!h) return false
+  if (h === 'localhost' || h === '::1') return true
+  if (h.endsWith('.local') || h.endsWith('.ts.net')) return true
+  if (h.includes(':') && (h.startsWith('fe80:') || h.startsWith('fc') || h.startsWith('fd'))) return true
+
+  const octets = parseIpv4Octets(h)
+  if (!octets) return false
+  const [a, b] = octets
+  if (a === 127) return true // Loopback 127.0.0.0/8
+  if (a === 10) return true // Private LAN 10.0.0.0/8
+  if (a === 172 && b >= 16 && b <= 31) return true // Private LAN 172.16.0.0/12
+  if (a === 192 && b === 168) return true // Private LAN 192.168.0.0/16
+  if (a === 169 && b === 254) return true // Link-local 169.254.0.0/16
+  if (a === 100 && b >= 64 && b <= 127) return true // Tailscale / CGNAT 100.64.0.0/10
+  return false
 }
 
 function validateProviderEndpoint(rawUrl) {
@@ -88,10 +110,10 @@ function validateProviderEndpoint(rawUrl) {
   if (parsed.protocol === 'https:') {
     return clean
   }
-  if (parsed.protocol === 'http:' && isLocalhostHost(parsed.hostname)) {
+  if (parsed.protocol === 'http:' && isLocalOrPrivateHost(parsed.hostname)) {
     return clean
   }
-  throw new Error('Remote AI endpoints must use HTTPS (plain HTTP is allowed only for localhost / 127.0.0.1).')
+  throw new Error('Public remote AI endpoints must use HTTPS (plain HTTP is allowed only for localhost, private LAN IPs, or Tailscale).')
 }
 
 function sanitizeErrorMessage(msg) {
@@ -144,7 +166,7 @@ function saveAiProviderConfig(db, cfg = {}) {
   return getAiProviderConfig(db, { includeSecret: false })
 }
 
-async function listLocalServerModels(provider, endpointOverride = '') {
+async function listLocalServerModels(provider, endpointOverride = '', options = {}) {
   const preset = AI_PROVIDER_PRESETS[provider] || AI_PROVIDER_PRESETS.ollama
   let base
   try {
@@ -152,10 +174,20 @@ async function listLocalServerModels(provider, endpointOverride = '') {
   } catch (err) {
     return { success: false, models: [], error: err.message }
   }
+  const stored = options?.db ? getAiProviderConfig(options.db, { includeSecret: true }) : null
+  const apiKey = String(options?.apiKey || '').trim() || stored?.apiKey || ''
+  const headers = {}
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`
   try {
-    const res = await fetch(`${base}/models`, { signal: AbortSignal.timeout(5000) })
+    const res = await fetch(`${base}/models`, {
+      headers,
+      signal: AbortSignal.timeout(5000),
+    })
     if (!res.ok) {
-      return { success: false, models: [], error: `Server returned HTTP ${res.status}` }
+      const hint = res.status === 404 && !/\/v1$/i.test(base)
+        ? ' (Check that Server Base URL ends with /v1 or /inference/v1 for Magnitude)'
+        : ''
+      return { success: false, models: [], error: `Server returned HTTP ${res.status}${hint}` }
     }
     const json = await res.json()
     const list = Array.isArray(json?.data)
@@ -271,7 +303,10 @@ async function callExternalAiChat({
     })
     const json = await res.json().catch(() => ({}))
     if (!res.ok) {
-      throw new Error(sanitizeErrorMessage(json?.error?.message || `${preset.label} error (${res.status})`))
+      const hint = res.status === 404 && !/\/v1$/i.test(base)
+        ? ' (Check that Server Base URL ends with /v1 or /inference/v1 for Magnitude)'
+        : ''
+      throw new Error(sanitizeErrorMessage((json?.error?.message || `${preset.label} error (${res.status})`) + hint))
     }
     const choiceMsg = json?.choices?.[0]?.message || {}
     rawText = choiceMsg.content || choiceMsg.reasoning_content || ''

@@ -11,18 +11,24 @@ const ARTWORK_QUALITY_PRESETS = {
     label: '1080p Space Saver',
     cover: { width: 480, height: 720, quality: 84 },
     hero: { width: 1920, height: 1080, quality: 84 },
+    logo: { width: 720, height: 360 },
+    icon: { width: 192, height: 192 },
   },
   '2k': {
     id: '2k',
     label: '2K Balanced (Recommended)',
     cover: { width: 600, height: 900, quality: 88 },
     hero: { width: 2560, height: 1440, quality: 88 },
+    logo: { width: 960, height: 480 },
+    icon: { width: 256, height: 256 },
   },
   '4k': {
     id: '4k',
     label: '4K Sharp',
     cover: { width: 750, height: 1125, quality: 90 },
     hero: { width: 3840, height: 2160, quality: 90 },
+    logo: { width: 1280, height: 640 },
+    icon: { width: 320, height: 320 },
   },
 }
 
@@ -45,33 +51,34 @@ function getNativeImage() {
 }
 
 /**
- * Resizes and compresses an image buffer to JPEG using Electron's nativeImage
- * when doing so meaningfully shrinks the file while preserving target 1080p/2K/4K bounds.
+ * Resizes and compresses an image buffer using Electron's nativeImage while preserving
+ * target 1080p/2K/4K bounds. Logos and icons stay transparent PNG; covers/heroes use JPEG.
  */
 function optimizeImageBuffer(buffer, kind = 'cover', presetId = DEFAULT_PRESET_ID) {
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
-    return { buffer, ext: 'jpg', changed: false }
+    return { buffer, ext: null, changed: false }
   }
   const nativeImage = getNativeImage()
   if (!nativeImage) {
-    return { buffer, ext: 'jpg', changed: false }
+    return { buffer, ext: null, changed: false }
   }
   const preset = getPreset(presetId)
-  const bounds = kind === 'hero' ? preset.hero : preset.cover
+  const bounds = preset[kind] || preset.cover
+  const keepAlphaPng = kind === 'logo' || kind === 'icon'
 
   let img
   try {
     img = nativeImage.createFromBuffer(buffer)
   } catch {
-    return { buffer, ext: 'jpg', changed: false }
+    return { buffer, ext: null, changed: false }
   }
   if (!img || img.isEmpty()) {
-    return { buffer, ext: 'jpg', changed: false }
+    return { buffer, ext: null, changed: false }
   }
 
   const size = img.getSize()
   if (!size || !size.width || !size.height) {
-    return { buffer, ext: 'jpg', changed: false }
+    return { buffer, ext: null, changed: false }
   }
 
   const scale = Math.min(1, bounds.width / size.width, bounds.height / size.height)
@@ -80,6 +87,14 @@ function optimizeImageBuffer(buffer, kind = 'cover', presetId = DEFAULT_PRESET_I
     const targetW = Math.max(1, Math.round(size.width * scale))
     const targetH = Math.max(1, Math.round(size.height * scale))
     processed = img.resize({ width: targetW, height: targetH, quality: 'better' })
+  }
+
+  if (keepAlphaPng) {
+    const pngBuf = processed.toPNG()
+    if (pngBuf && pngBuf.length > 0 && pngBuf.length < buffer.length * 0.92) {
+      return { buffer: pngBuf, ext: 'png', changed: true }
+    }
+    return { buffer, ext: null, changed: false }
   }
 
   const jpegBuf = processed.toJPEG(bounds.quality)
@@ -230,6 +245,7 @@ async function compressArtworkCache(db, userDataPath, options = {}) {
   // Group by asset base key (e.g. "pathofexile-hero" from "pathofexile-hero.png" + ".jpg")
   const groups = new Map()
   let bytesBefore = 0
+  let bytesAfter = 0
   for (const name of files) {
     const ext = path.extname(name).toLowerCase()
     if (!COMPRESSIBLE_EXTS.has(ext)) continue
@@ -243,13 +259,13 @@ async function compressArtworkCache(db, userDataPath, options = {}) {
     bytesBefore += size
     const stem = name.slice(0, -ext.length)
     const lowerStem = stem.toLowerCase()
-    const isIconOrLogo =
-      lowerStem.endsWith('-icon') ||
-      lowerStem.endsWith('_icon') ||
-      lowerStem.endsWith('-logo') ||
-      lowerStem.endsWith('_logo')
-    if (isIconOrLogo) continue
-    const kind = lowerStem.endsWith('-hero') || lowerStem.endsWith('_hero') ? 'hero' : 'cover'
+    const kind = (lowerStem.endsWith('-hero') || lowerStem.endsWith('_hero'))
+      ? 'hero'
+      : (lowerStem.endsWith('-logo') || lowerStem.endsWith('_logo'))
+        ? 'logo'
+        : (lowerStem.endsWith('-icon') || lowerStem.endsWith('_icon'))
+          ? 'icon'
+          : 'cover'
     if (!groups.has(stem)) groups.set(stem, { stem, kind, items: [] })
     groups.get(stem).items.push({ name, ext, full, size })
   }
@@ -258,14 +274,15 @@ async function compressArtworkCache(db, userDataPath, options = {}) {
   let filesProcessed = 0
   let filesCompressed = 0
   let duplicatesRemoved = 0
-  let bytesAfter = 0
   const pathRemaps = []
 
   const priorityOrder = { '.jpg': 0, '.jpeg': 1, '.webp': 2, '.png': 3, '.bmp': 4 }
+  const alphaPriorityOrder = { '.png': 0, '.webp': 1, '.jpg': 2, '.jpeg': 3, '.bmp': 4 }
 
   for (let i = 0; i < groupList.length; i++) {
     const grp = groupList[i]
-    grp.items.sort((a, b) => (priorityOrder[a.ext] ?? 9) - (priorityOrder[b.ext] ?? 9))
+    const order = (grp.kind === 'logo' || grp.kind === 'icon') ? alphaPriorityOrder : priorityOrder
+    grp.items.sort((a, b) => (order[a.ext] ?? 9) - (order[b.ext] ?? 9))
     const primary = grp.items[0]
     filesProcessed += grp.items.length
 
@@ -311,20 +328,23 @@ async function compressArtworkCache(db, userDataPath, options = {}) {
   }
 
   // Update SQLite cover_url / hero_url BEFORE deleting old files so UI never sees dangling paths
+  const remappedCols = new Set()
   if (db && pathRemaps.length > 0) {
     try {
-      const rows = db.prepare('SELECT id, cover_url, hero_url FROM games WHERE cover_url IS NOT NULL OR hero_url IS NOT NULL').all()
+      const rows = db.prepare('SELECT id, cover_url, hero_url, logo_url FROM games WHERE cover_url IS NOT NULL OR hero_url IS NOT NULL OR logo_url IS NOT NULL').all()
       const remapMap = new Map()
       for (const r of pathRemaps) {
         const newFileUrl = pathToFileURL(r.newFull).href
         remapMap.set(pathToFileURL(r.oldFull).href.toLowerCase(), newFileUrl)
         remapMap.set(r.oldFull.toLowerCase(), newFileUrl)
+        remappedCols.add(r.oldFull.toLowerCase())
       }
-      const updateStmt = db.prepare('UPDATE games SET cover_url = ?, hero_url = ? WHERE id = ?')
+      const updateStmt = db.prepare('UPDATE games SET cover_url = ?, hero_url = ?, logo_url = ? WHERE id = ?')
       const tx = db.transaction(() => {
         for (const row of rows) {
           let nextCover = row.cover_url
           let nextHero = row.hero_url
+          let nextLogo = row.logo_url
           let changed = false
           if (row.cover_url) {
             const resolved = resolvePortablePath(row.cover_url)
@@ -342,7 +362,15 @@ async function compressArtworkCache(db, userDataPath, options = {}) {
               changed = true
             }
           }
-          if (changed) updateStmt.run(nextCover, nextHero, row.id)
+          if (row.logo_url) {
+            const resolved = resolvePortablePath(row.logo_url)
+            const key = String(resolved || row.logo_url).toLowerCase()
+            if (remapMap.has(key)) {
+              nextLogo = toPortablePath(remapMap.get(key))
+              changed = true
+            }
+          }
+          if (changed) updateStmt.run(nextCover, nextHero, nextLogo, row.id)
         }
       })
       tx()
@@ -368,7 +396,7 @@ async function compressArtworkCache(db, userDataPath, options = {}) {
 
 async function runAutoStorageDebloatIfNeeded(db, userDataPath, options = {}) {
   if (!db || !userDataPath) return { skipped: true }
-  const targetVersion = '1.4.81'
+  const targetVersion = '1.4.82-logos'
   const current = getAppConfig(db, 'storage_debloat_version')
   if (current === targetVersion) return { skipped: true, reason: 'already-migrated' }
 
