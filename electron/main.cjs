@@ -5,22 +5,57 @@ const os = require('node:os')
 const { spawn, execFile } = require('node:child_process')
 const windowStateKeeper = require('electron-window-state')
 const { pathToFileURL } = require('node:url')
+const { resolveWritableAppDataDir } = require('./pathUtils.cjs')
 
 app.name = 'Logpile';
 if (process.platform === 'win32') {
   app.setAppUserModelId('com.logpile.app');
 }
 
-// Force all app data, databases, and caches to save alongside the executable (Zero-C-Drive)
 const isPackaged = app.isPackaged;
-const APP_DATA_DIR = isPackaged
-  ? path.join(path.dirname(app.getPath('exe')), 'logpile_data')
-  : path.join(__dirname, '..', 'logpile_data');
+const exePath = (() => {
+  try { return app.getPath('exe'); } catch { return process.execPath; }
+})();
 
-try {
-  fs.mkdirSync(APP_DATA_DIR, { recursive: true });
-} catch (err) {
-  console.error('[Storage] Failed to create APP_DATA_DIR:', err);
+// Linux AppImages mount SquashFS without SUID chrome-sandbox support and are often run
+// under Firejail, Ubuntu 24.04 AppArmor userns restrictions, or tight container /dev/shm.
+if (process.platform === 'linux') {
+  const isAppImageOrContainer =
+    Boolean(process.env.APPIMAGE) ||
+    Boolean(process.env.APPDIR) ||
+    /^\/tmp\/\.mount_/.test(exePath) ||
+    Boolean(process.env.container) ||
+    fs.existsSync('/.dockerenv');
+  if (isAppImageOrContainer) {
+    if (!process.argv.includes('--no-sandbox')) {
+      app.commandLine.appendSwitch('no-sandbox');
+    }
+    app.commandLine.appendSwitch('disable-dev-shm-usage');
+    app.commandLine.appendSwitch('disable-gpu-sandbox');
+  }
+}
+
+// Keep data portable beside the executable/AppImage when writable; fall back to XDG/AppData on read-only mounts
+let osAppDataFallback = '';
+try { osAppDataFallback = app.getPath('appData'); } catch {}
+const APP_DATA_DIR = resolveWritableAppDataDir({
+  isPackaged,
+  platform: process.platform,
+  exePath,
+  appImagePath: process.env.APPIMAGE || '',
+  devRoot: path.join(__dirname, '..'),
+  xdgDataHome: process.env.XDG_DATA_HOME || '',
+  homeDir: os.homedir(),
+  appDataPath: osAppDataFallback,
+  tmpDir: os.tmpdir(),
+});
+
+for (const sub of ['', 'session', 'temp', 'cache']) {
+  try {
+    fs.mkdirSync(sub ? path.join(APP_DATA_DIR, sub) : APP_DATA_DIR, { recursive: true });
+  } catch (err) {
+    console.error('[Storage] Failed to create APP_DATA_DIR:', err);
+  }
 }
 
 app.setPath('userData', APP_DATA_DIR);
@@ -402,8 +437,9 @@ let tray = null;
 const activeGameSessions = new Map();
 
 function getAppIconPath() {
-  const packagedPath = path.join(process.resourcesPath, 'icon.ico');
-  const devPath = path.join(__dirname, '..', 'build', 'icon.ico');
+  const iconFile = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+  const packagedPath = path.join(process.resourcesPath, iconFile);
+  const devPath = path.join(__dirname, '..', 'build', iconFile);
   if (app.isPackaged) {
     if (fs.existsSync(packagedPath)) return packagedPath;
     if (fs.existsSync(devPath)) return devPath;
@@ -416,61 +452,66 @@ function getAppIconPath() {
 
 function setupTray(win, database) {
   if (tray) return;
-  const iconPath = getAppIconPath();
+  try {
+    const iconPath = getAppIconPath();
 
-  let trayImage;
-  if (fs.existsSync(iconPath)) {
-    try {
-      const img = nativeImage.createFromPath(iconPath);
-      trayImage = (!img.isEmpty()) ? img : iconPath;
-    } catch {
-      trayImage = iconPath;
+    let trayImage;
+    if (fs.existsSync(iconPath)) {
+      try {
+        const img = nativeImage.createFromPath(iconPath);
+        trayImage = (!img.isEmpty()) ? img : iconPath;
+      } catch {
+        trayImage = iconPath;
+      }
+    } else {
+      console.warn('[Tray] Icon not found at:', iconPath);
+      trayImage = nativeImage.createEmpty();
     }
-  } else {
-    console.warn('[Tray] Icon not found at:', iconPath);
-    trayImage = nativeImage.createEmpty();
-  }
 
-  tray = new Tray(trayImage);
-  tray.setToolTip('Logpile');
+    tray = new Tray(trayImage);
+    tray.setToolTip('Logpile');
 
-  const contextMenu = Menu.buildFromTemplate([
-    {
-      label: 'Open Logpile',
-      click: () => {
-        if (win && !win.isDestroyed()) {
-          win.show();
-          win.focus();
-        }
+    const contextMenu = Menu.buildFromTemplate([
+      {
+        label: 'Open Logpile',
+        click: () => {
+          if (win && !win.isDestroyed()) {
+            win.show();
+            win.focus();
+          }
+        },
       },
-    },
-    { type: 'separator' },
-    {
-      label: 'Quit Logpile',
-      click: () => {
-        app.isQuitting = true;
-        app.quit();
+      { type: 'separator' },
+      {
+        label: 'Quit Logpile',
+        click: () => {
+          app.isQuitting = true;
+          app.quit();
+        },
       },
-    },
-  ]);
+    ]);
 
-  tray.setContextMenu(contextMenu);
-  tray.on('double-click', () => {
-    if (win && !win.isDestroyed()) {
-      win.show();
-      win.focus();
-    }
-  });
-  tray.on('click', () => {
-    if (win && !win.isDestroyed()) {
-      if (win.isVisible()) {
-        win.focus();
-      } else {
+    tray.setContextMenu(contextMenu);
+    tray.on('double-click', () => {
+      if (win && !win.isDestroyed()) {
         win.show();
         win.focus();
       }
-    }
-  });
+    });
+    tray.on('click', () => {
+      if (win && !win.isDestroyed()) {
+        if (win.isVisible()) {
+          win.focus();
+        } else {
+          win.show();
+          win.focus();
+        }
+      }
+    });
+  } catch (err) {
+    console.warn('[Tray] System tray unavailable:', err?.message);
+    tray = null;
+  }
 }
 
 const IGNORED_EXE_SUBSTRINGS = ['crash', 'unins', 'setup', 'redist', 'unitycrash', 'installer', 'autorun', '7za', 'directx', 'vcredist', 'dxwebsetup'];
@@ -1097,7 +1138,7 @@ function createOverlayWindow() {
 
 function toggleOverlay() {
   if (!overlayWindow || overlayWindow.isDestroyed()) {
-    createOverlayWindow();
+    try { createOverlayWindow() } catch (ovErr) { console.warn('[Overlay] Skipped init:', ovErr?.message) };
   }
   if (overlayWindow.isVisible()) {
     overlayWindow.hide();
@@ -1757,7 +1798,16 @@ function createWindow() {
     }
   })
 
+  const showFallbackTimer = setTimeout(() => {
+    try {
+      if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
+        mainWindow.show()
+      }
+    } catch {}
+  }, 3500)
+
   mainWindow.once('ready-to-show', () => {
+    clearTimeout(showFallbackTimer)
     mainWindow.show()
     try {
       startSteamFamilyWatcher((locks) => {
@@ -4513,7 +4563,7 @@ app.whenReady().then(() => {
       }
     }).catch(() => {})
   } catch {}
-  createOverlayWindow()
+  try { createOverlayWindow() } catch (ovErr) { console.warn('[Overlay] Skipped init:', ovErr?.message) }
   try {
     startHudGameMonitor()
     startHardwareMonitor()

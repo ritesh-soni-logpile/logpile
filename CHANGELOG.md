@@ -4,6 +4,18 @@ All notable changes to [Logpile](https://github.com/ritesh-soni-logpile/logpile)
 
 ---
 
+## [v1.4.83] — 2026-12-18
+
+### Linux AppImage Startup Fix, XDG / Read-Only Mount Fallback & AppImage Naming
+- **Linux AppImage & `.deb` Writable Storage Fallback (`resolveWritableAppDataDir`):**
+  - Fixed immediate startup exit inside AppImage SquashFS mounts (`/tmp/.mount_*`), Firejail `--read-only`, and `/opt/Logpile` `.deb` installs by probing write access before selecting `userData`, keeping `logpile_data/` beside the `.AppImage` on writable USB/folders and falling back cleanly to `$XDG_DATA_HOME/Logpile` (`~/.local/share/Logpile`) or OS temp when read-only.
+- **Linux AppImage Container & Headless Compatibility:**
+  - Enabled Chromium `--no-sandbox`, `--disable-dev-shm-usage`, and `--disable-gpu-sandbox` inside Linux AppImage/container environments so SUID `chrome-sandbox` / Ubuntu 24.04 AppArmor / Firejail restrictions no longer crash Electron at boot.
+  - Switched non-Windows app & tray icons from `.ico` to `icon.png`, guarded `Tray` creation and transparent overlay initialization on headless/tray-less setups, added a window-show safety fallback, unpacked `better_sqlite3.node` path lookup, and guarded SQLite WAL pragma on restricted filesystems.
+- **AppImageHub File Naming (`package.json`):** Updated AppImage target output to `Logpile-${version}-${arch}.${ext}` (`Logpile-1.4.83-x86_64.AppImage` without `linux-`) and added desktop `StartupWMClass` / `executableName` metadata.
+
+---
+
 ## [v1.4.82] — 2026-12-18
 
 ### App Bundle Debloat, Transparent PNG Logo Compression & Magnitude LAN/Tailscale Support

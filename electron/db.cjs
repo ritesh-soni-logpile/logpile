@@ -405,9 +405,13 @@ function enforceHiddenClassification(db) {
 function getSqliteNativeBinding() {
   const abi = process.versions?.modules
   const isWin = process.platform === 'win32'
+  const unpackedNode = process.resourcesPath
+    ? path.join(process.resourcesPath, 'app.asar.unpacked', 'node_modules', 'better-sqlite3', 'build', 'Release', 'better_sqlite3.node')
+    : null
   const candidates = [
     isWin && abi ? path.join(__dirname, 'bin', `better_sqlite3_v${abi}.node`) : null,
     isWin ? path.join(__dirname, 'bin', 'better_sqlite3.node') : null,
+    unpackedNode,
     path.join(__dirname, '..', 'node_modules', 'better-sqlite3', 'build', 'Release', 'better_sqlite3.node'),
   ].filter(Boolean)
 
@@ -440,7 +444,7 @@ function openDatabase(dbPath, options = {}) {
 function createDatabase(dbPath) {
   const db = openDatabase(dbPath)
   db.pragma('foreign_keys = ON')
-  db.pragma('journal_mode = WAL')
+  try { db.pragma('journal_mode = WAL') } catch {}
   db.exec(`
     CREATE TABLE IF NOT EXISTS games (
       id TEXT PRIMARY KEY,

@@ -11,6 +11,7 @@ const {
 } = require('../src/main/services/osPlatform.cjs')
 const { scanLinuxStores } = require('../src/main/services/scanners/linuxStoreScanner.cjs')
 const { detectEmulatorsInRoot } = require('../src/main/services/emulatorService.cjs')
+const { resolveWritableAppDataDir } = require('../electron/pathUtils.cjs')
 
 function makeTempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix))
@@ -145,5 +146,47 @@ test('v1.4.8 Linux Port & Cross-Platform Support', async (t) => {
     } finally {
       try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
     }
+  })
+
+  await t.test('resolveWritableAppDataDir keeps AppImage portable when writable and falls back to XDG/tmp on read-only mounts', () => {
+    const norm = (p) => String(p).replace(/\\/g, '/')
+
+    // 1. Read-only Firejail --read-only=$PWD around AppImage falls back to XDG_DATA_HOME/Logpile
+    const firejailFallback = resolveWritableAppDataDir({
+      isPackaged: true,
+      platform: 'linux',
+      exePath: '/tmp/.mount_Logpil1234/logpile',
+      appImagePath: '/readonly/workdir/Logpile-1.4.83-x86_64.AppImage',
+      xdgDataHome: '/home/tester/.local/share',
+      homeDir: '/home/tester',
+      tmpDir: '/tmp',
+      canWriteDir: (d) => norm(d).startsWith('/home/tester/.local/share'),
+    })
+    assert.equal(norm(firejailFallback), '/home/tester/.local/share/Logpile')
+
+    // 2. Portable USB pendrive with writable AppImage parent dir keeps logpile_data beside AppImage
+    const portableUsb = resolveWritableAppDataDir({
+      isPackaged: true,
+      platform: 'linux',
+      exePath: '/tmp/.mount_Logpil9999/logpile',
+      appImagePath: '/run/media/deck/USB/Logpile-1.4.83-x86_64.AppImage',
+      xdgDataHome: '/home/deck/.local/share',
+      homeDir: '/home/deck',
+      tmpDir: '/tmp',
+      canWriteDir: () => true,
+    })
+    assert.equal(norm(portableUsb), '/run/media/deck/USB/logpile_data')
+
+    // 3. System .deb install in /opt/Logpile skips /opt and uses ~/.local/share/Logpile (or /tmp fallback)
+    const debFallback = resolveWritableAppDataDir({
+      isPackaged: true,
+      platform: 'linux',
+      exePath: '/opt/Logpile/logpile',
+      appImagePath: '',
+      homeDir: '/home/deck',
+      tmpDir: '/tmp',
+      canWriteDir: (d) => norm(d) === '/tmp/logpile_data',
+    })
+    assert.equal(norm(debFallback), '/tmp/logpile_data')
   })
 })

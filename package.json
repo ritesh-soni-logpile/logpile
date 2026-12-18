@@ -1,6 +1,6 @@
 {
   "name": "logpile",
-  "version": "1.4.82",
+  "version": "1.4.83",
   "private": true,
   "description": "Desktop game library with local storefront scanning and catalog import",
   "author": "Corporate Introvert Gamer (Ritesh Soni)",
@@ -121,11 +121,21 @@
         "deb",
         "tar.gz"
       ],
+      "executableName": "logpile",
       "maintainer": "Corporate Introvert Gamer (Ritesh Soni) <ritesh-soni-logpile@users.noreply.github.com>",
       "icon": "build/icon.png",
       "category": "Game",
       "synopsis": "Offline-first PC & Emulator Game Launcher",
+      "desktop": {
+        "entry": {
+          "Name": "Logpile",
+          "StartupWMClass": "Logpile"
+        }
+      },
       "artifactName": "Logpile-${version}-linux-${arch}.${ext}"
+    },
+    "appImage": {
+      "artifactName": "Logpile-${version}-${arch}.${ext}"
     }
   }
 }

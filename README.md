@@ -10,12 +10,12 @@
 [![AlternativeTo](https://img.shields.io/badge/AlternativeTo-Listed-267ecb?style=for-the-badge)](https://alternativeto.net/software/logpile-desktop/about/)
 
 <p align="center">
-  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.82/Logpile.Setup.1.4.82.exe">
-    <img src="https://img.shields.io/badge/Download-Installer%20(.exe)%20--%20v1.4.82-2ea44f?style=for-the-badge&logo=windows" alt="Download Installer" />
+  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.83/Logpile.Setup.1.4.83.exe">
+    <img src="https://img.shields.io/badge/Download-Installer%20(.exe)%20--%20v1.4.83-2ea44f?style=for-the-badge&logo=windows" alt="Download Installer" />
   </a>
   &nbsp;&nbsp;
-  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.82/Logpile-1.4.82-win.zip">
-    <img src="https://img.shields.io/badge/Download-Portable%20(.zip)%20--%20v1.4.82-0969da?style=for-the-badge&logo=zip" alt="Download Portable" />
+  <a href="https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.83/Logpile-1.4.83-win.zip">
+    <img src="https://img.shields.io/badge/Download-Portable%20(.zip)%20--%20v1.4.83-0969da?style=for-the-badge&logo=zip" alt="Download Portable" />
   </a>
 </p>
 
@@ -54,7 +54,7 @@ Logpile is built for gamers who want the best offline PC game launcher, library 
 <details>
 <summary><strong>View comparison table as text</strong></summary>
 
-| Feature | Logpile v1.4.82 | Steam | Playnite | GOG Galaxy | LaunchBox |
+| Feature | Logpile v1.4.83 | Steam | Playnite | GOG Galaxy | LaunchBox |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Local Game Detection** | **No mandatory logins:** Installed games scan drives directly; owned-game sync is optional | Store account login required | Account logins required for library sync | GOG account login required | Account logins or store tokens required |
 | **PC Store & Launcher Coverage** | **25 Stores + Linux & Folders:** Steam, Epic, GOG, Xbox, EA, Ubisoft, Amazon, Itch.io, Battle.net, Riot, Heroic, Lutris, Flatpak & more | Steam only | Via store plugins | Via community integrations | Via store imports |
@@ -155,17 +155,16 @@ Export your game sanctuary into balanced high-resolution gallery posters across 
 
 ---
 
-## What's New in v1.4.82
+## What's New in v1.4.83
 
-### App Bundle Debloat, Transparent PNG Logo Compression & Magnitude LAN/Tailscale Support
-- **Transparent PNG Logo & Icon Compression (`1080p / 2K / 4K`):** Resizes oversized multi-megabyte SteamGridDB PNG logos cleanly while keeping full alpha transparency (`toPNG()`), keeps newly downloaded logos transparent PNGs, and fixes repeat-run saved-byte reporting (`0` changes reports `0.0 MB` saved).
-- **App Bundle Debloat (`-160.7 MB`):** Moved Vite-bundled frontend icon/UI packages out of Electron runtime packaging and excluded MSVC/C++ compiler build files from `app.asar` / `app.asar.unpacked`.
-- **Magnitude, Local LAN & Tailscale AI (`Settings → AI & Voice`):** Allows plain `http://` endpoints on private LAN IPs (`192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`, `*.local`) and Tailscale (`100.64.0.0/10`, `*.ts.net`), and passes your Bearer API key on **Fetch Models** while keeping strict HTTPS on public hosts.
-- **Included from `v1.4.81`:** Complete App + Welcome + FPS HUD `.json` Theme Suite generator, 25 emulators separated from PC Publisher Launchers, `1080p/2K/4K` artwork compressor, SteamID64/GOG local cache sync, and Linux Beta (`AppImage`, `.deb`, `.tar.gz`).
+### Linux AppImage Startup Fix, XDG Fallback & Package Debloat
+- **Linux AppImage & `.deb` Boot Fix:** Automatically falls back to `~/.local/share/Logpile` (or OS temp) when launched from read-only SquashFS AppImage mounts, Firejail sandboxes, or `/opt/Logpile`, while keeping `logpile_data/` beside the `.AppImage` on writable USB drives.
+- **Linux Sandbox, Tray & Icon Fixes:** Enables `--no-sandbox` / `--disable-dev-shm-usage` for Linux AppImage/container environments, uses `icon.png` on Linux, guards tray/overlay initialization on headless desktops, and outputs clean `Logpile-1.4.83-x86_64.AppImage` filenames.
+- **Included from `v1.4.82`:** App bundle debloat (`-160.7 MB`), transparent PNG logo/icon compression, Magnitude LAN + Tailscale HTTP support with Bearer model lookup, 25 emulators separated from PC Publisher Launchers, and `1080p/2K/4K` artwork compression.
 
 > **Note on Emulator & Linux Testing:** All 25 emulators were tested with free homebrew ROMs and automated unit tests (`tests/emulators.test.cjs`), not full commercial game backups; Linux builds and scanners were tested via mocked unit tests (`tests/linuxPort.test.cjs`) ahead of live USB/handheld hardware testing for `v1.5.0`. If you run into any bugs with your own ROMs or Linux distro, please open an issue on GitHub.
 
-👉 **[View Full Version History & Changelog (v1.3.5 - v1.4.82)](CHANGELOG.md)**
+👉 **[View Full Version History & Changelog (v1.3.5 - v1.4.83)](CHANGELOG.md)**
 
 ---
 
@@ -182,9 +181,9 @@ Export your game sanctuary into balanced high-resolution gallery posters across 
 
 ### For Gamers
 1. Grab the latest installer, portable ZIP, or Linux Beta package from [Releases](https://github.com/ritesh-soni-logpile/logpile/releases/latest):
-   - **Windows Installer:** [`Logpile.Setup.1.4.82.exe`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.82/Logpile.Setup.1.4.82.exe)
-   - **Windows Portable (.zip):** [`Logpile-1.4.82-win.zip`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.82/Logpile-1.4.82-win.zip)
-   - **Linux Beta:** Grab the `.AppImage`, `.deb`, or `.tar.gz` asset directly from [v1.4.82 Releases](https://github.com/ritesh-soni-logpile/logpile/releases/tag/v1.4.82) (built via GitHub Actions).
+   - **Windows Installer:** [`Logpile.Setup.1.4.83.exe`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.83/Logpile.Setup.1.4.83.exe)
+   - **Windows Portable (.zip):** [`Logpile-1.4.83-win.zip`](https://github.com/ritesh-soni-logpile/logpile/releases/download/v1.4.83/Logpile-1.4.83-win.zip)
+   - **Linux Beta:** Grab `Logpile-1.4.83-x86_64.AppImage`, `.deb`, or `.tar.gz` directly from [v1.4.83 Releases](https://github.com/ritesh-soni-logpile/logpile/releases/tag/v1.4.83) (built via GitHub Actions).
 2. Extract or install to any internal drive or portable SSD (`logpile_data/` stores all assets self-contained).
 3. *(Optional)* Drop any quantized `.gguf` model into the `/models` directory to enable offline conversational backlog guidance.
 
