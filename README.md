@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <sub>Windows code signing via <a href="https://signpath.org/">SignPath Foundation</a> (integration in progress).</sub>
+  <sub>Windows code signing via <a href="https://signpath.org/">SignPath Foundation</a> (not currently available).</sub>
 </p>
 
 <!-- Hero Demonstration -->
