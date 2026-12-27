@@ -6121,6 +6121,16 @@ export function SettingsModal({
                       <p style={{ margin: '4px 0 0', fontSize: '11px', color: 'var(--text-muted)' }}>
                         Built with React, Vite, Electron, SQLite, and Tailwind CSS. Released under the MIT License.
                       </p>
+                      <p style={{ margin: '6px 0 0', fontSize: '11px', color: 'var(--text-secondary)' }}>
+                        Website:{' '}
+                        <a href="https://logpile.in" target="_blank" rel="noreferrer" style={{ color: 'var(--accent, #d6ff4b)' }}>
+                          logpile.in
+                        </a>
+                        {' · '}Support: <span style={{ userSelect: 'all' }}>support@logpile.in</span>
+                        {' · '}Security: <span style={{ userSelect: 'all' }}>security@logpile.in</span>
+                        {' · '}Privacy: <span style={{ userSelect: 'all' }}>privacy@logpile.in</span>
+                        {' · '}General: <span style={{ userSelect: 'all' }}>hello@logpile.in</span>
+                      </p>
                     </div>
 
                     <a

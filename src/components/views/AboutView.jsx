@@ -243,6 +243,14 @@ export function AboutView() {
           </div>
           <div className="bg-[linear-gradient(135deg,rgba(255,255,255,0.04),rgba(255,255,255,0.015))] border border-[rgba(255,255,255,0.08)] rounded-2xl p-6 text-[var(--text-secondary)] text-sm space-y-3 shadow-[0_16px_36px_rgba(0,0,0,0.3)]">
             <p><strong className="text-[var(--text-primary)]">Developed by:</strong> Corporate Introvert Gamer (Ritesh Soni)</p>
+            <p><strong className="text-[var(--text-primary)]">Website:</strong>{' '}
+              <a href="https://logpile.in" target="_blank" rel="noreferrer" className="text-[var(--accent)] hover:underline">
+                https://logpile.in
+              </a>
+            </p>
+            <p><strong className="text-[var(--text-primary)]">Contact:</strong>{' '}
+              Support <code className="text-[var(--text-primary)] select-all">support@logpile.in</code> · Security <code className="text-[var(--text-primary)] select-all">security@logpile.in</code> · Privacy <code className="text-[var(--text-primary)] select-all">privacy@logpile.in</code> · Hello <code className="text-[var(--text-primary)] select-all">hello@logpile.in</code>
+            </p>
             <p><strong className="text-[var(--text-primary)]">Built with:</strong> React, Vite, Electron, Tailwind CSS, and better-sqlite3</p>
             <p><strong className="text-[var(--text-primary)]">Branding &amp; Icons:</strong> Generated via ChatGPT, upscaled via Seed-VR2</p>
             <p><strong className="text-[var(--text-primary)]">Artwork provided by:</strong> SteamGridDB</p>

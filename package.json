@@ -122,7 +122,7 @@
         "tar.gz"
       ],
       "executableName": "logpile",
-      "maintainer": "Corporate Introvert Gamer (Ritesh Soni) <ritesh-soni-logpile@users.noreply.github.com>",
+      "maintainer": "Corporate Introvert Gamer (Ritesh Soni) <support@logpile.in>",
       "icon": "build/icon.png",
       "category": "Game",
       "synopsis": "Offline-first PC & Emulator Game Launcher",
